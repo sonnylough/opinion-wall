@@ -40,7 +40,7 @@ if (!url || !serviceKey) {
 const src = readFileSync("src/data/leaders.ts", "utf8");
 const rows = [
   ...src.matchAll(
-    /^\s*\["([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", (\d+), (\d+)(?:, "([^"]+)")?\]/gm,
+    /^\s*\["([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", (\d+), (\d+)(?:, "((?:[^"\\]|\\.)*)")?\]/gm,
   ),
 ];
 if (rows.length !== 394) {
@@ -60,7 +60,9 @@ const payload = rows.map((r) => ({
   continent: r[7],
   role_en: r[8],
   role_zh: r[9],
-  photo_url: r[12] || null,
+  // The photo field is captured raw from the TS source, so unescape it
+  // (\" → ") before storing — e.g. Philip_"Brave"_Davis_(profile).jpg.
+  photo_url: r[12] ? r[12].replace(/\\(.)/g, "$1") : null,
   photo_license: r[12] ? "CC BY-SA" : null,
   org: r[7] === "Global" || r[7] === "Regional",
 }));

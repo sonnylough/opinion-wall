@@ -3,7 +3,9 @@
 import { readFileSync } from "node:fs";
 
 const src = readFileSync("src/data/leaders.ts", "utf8");
-const rows = [...src.matchAll(/^\s*\["([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", (\d+), (\d+)/gm)];
+// Same strict row pattern as supabase/seed-leaders.mjs (photo field
+// tolerates \" escapes) so the two counts can never diverge again.
+const rows = [...src.matchAll(/^\s*\["([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", (\d+), (\d+)(?:, "((?:[^"\\]|\\.)*)")?\]/gm)];
 const failures = [];
 if (rows.length !== 394) failures.push(`leader rows: expected 394, got ${rows.length}`);
 const slugs = new Set(), names = new Set();
