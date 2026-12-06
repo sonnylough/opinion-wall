@@ -382,7 +382,10 @@ export default function DetailClient({ leader }: { leader: Leader }) {
               <Link href={`/?state=${subdiv.code}`} title={subdivName(subdiv.code)} style={{ display: "inline-flex", lineHeight: 0 }}>
                 <FlagImg code={subdiv.code} width={40} height={24} ring alt={subdiv.code} />
               </Link>
-            ) : subdiv?.kind === "city" ? (
+            ) : subdiv ? (
+              // City and region flags both come from a direct URL (Wikimedia
+              // Commons) — rendered the same way, with the subdivision name
+              // as the filter tooltip.
               <Link href={`/?state=${subdiv.code}`} title={subdiv.name} style={{ display: "inline-flex", lineHeight: 0 }}>
                 <DirectFlagImg src={subdiv.src} alt={subdiv.name} />
               </Link>

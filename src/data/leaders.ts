@@ -185,44 +185,104 @@ const US_STATE_CODES: Record<string, string> = {
   "Northern Mariana Islands": "mp",
 };
 
-// Subdivision flag for a leader's detail role line (Muse v74): MAYOR FIRST
-// — only New York City is in the city set, so "Mayor of New York City"
-// resolves to the NYC city flag instead of the New York State flag — then
-// GOVERNOR (US state flag). National figures return null (no second flag).
-// State flags come from flagcdn (us-<code>); the NYC flag comes from
-// Wikimedia Commons (flagcdn serves no city flags).
+// Subdivision flag for a leader's detail role line (Muse v74, expanded
+// 2026-12-06 per Li: EVERY leader with a sub-national jurisdiction gets
+// that flag — not just governors and the NYC mayor):
+//   1. MAYOR (city flag) — the city name in the role.
+//   2. GOVERNOR (US state flag; non-US governors fall through to the
+//      region map, e.g. Anambra).
+//   3. US FEDERAL LEGISLATOR (Senator / Representative) — the state after
+//      " · " (e.g. "U.S. Representative · Minnesota" -> Minnesota).
+//   4. NON-US SUB-NATIONAL OFFICE (Premier, First Minister, or an entity
+//      president like Republika Srpska) — region flag via the map.
+// National figures return null (no second flag). US state flags come from
+// flagcdn (us-<code>); city and non-US region flags come from Wikimedia
+// Commons (flagcdn serves no city flags and no Australian state flags,
+// and us-dc is 404 there — all Commons URLs verified HTTP 302, i.e. the
+// file exists, 2026-12-06).
 export type SubdivFlagInfo =
   | { kind: "state"; code: string }
-  | { kind: "city"; code: string; src: string; name: string };
+  | { kind: "city"; code: string; src: string; name: string }
+  | { kind: "region"; code: string; src: string; name: string };
+
+// City flags (Wikimedia Commons). Keyed by the city name as it appears
+// in the English role.
+const CITY_FLAGS: Record<string, { code: string; src: string }> = {
+  "New York City": { code: "us-nyc", src: "https://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20New%20York%20City.svg?width=80" },
+  "Los Angeles": { code: "us-los-angeles", src: "https://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20Los%20Angeles%2C%20California.svg?width=80" },
+  Chicago: { code: "us-chicago", src: "https://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20Chicago%2C%20Illinois.svg?width=80" },
+  "Washington, D.C.": { code: "us-dc", src: "https://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20Washington%2C%20D.C..svg?width=80" },
+  Boston: { code: "us-boston", src: "https://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20Boston%2C%20Massachusetts.svg?width=80" },
+  "San Francisco": { code: "us-san-francisco", src: "https://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20San%20Francisco%2C%20California.svg?width=80" },
+  Warsaw: { code: "pl-warsaw", src: "https://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20Warsaw.svg?width=80" },
+};
+
+// Non-US subdivision flags (Wikimedia Commons). Keyed by the subdivision
+// name as it appears in the English role.
+const REGION_FLAGS: Record<string, { code: string; src: string }> = {
+  Anambra: { code: "ng-anambra", src: "https://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20Anambra.svg?width=80" },
+  "New South Wales": { code: "au-nsw", src: "https://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20New%20South%20Wales.svg?width=80" },
+  Victoria: { code: "au-vic", src: "https://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20Victoria%20(state).svg?width=80" },
+  "Republika Srpska": { code: "ba-srpska", src: "https://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20Republika%20Srpska.svg?width=80" },
+};
 
 // Display name for a subdivision code ("us-ca" -> "California",
-// "us-nyc" -> "New York City") — used for the filter button label.
+// "us-nyc" -> "New York City", "au-nsw" -> "New South Wales") — used for
+// the filter button label.
 export function subdivName(code: string): string {
-  if (code === "us-nyc") return "New York City";
+  for (const [name, f] of Object.entries(CITY_FLAGS)) if (f.code === code) return name;
+  for (const [name, f] of Object.entries(REGION_FLAGS)) if (f.code === code) return name;
   const entry = Object.entries(US_STATE_CODES).find(([, abbr]) => `us-${abbr}` === code);
   return entry ? entry[0] : code;
 }
 
 export function subdivisionOf(l: Leader): SubdivFlagInfo | null {
   const role = l.roleEn;
+  // Former office holders get NO subdivision flag (Li, 2026-12-06):
+  // the site lists current office holders only, so a "Former Mayor /
+  // Governor / …" is not shown with a subdivision flag. (Whether former
+  // mayors stay in the roster at all is deferred — "以后再说".)
+  if (/^former\b/i.test(role)) return null;
+  const longestFirst = (names: string[]) => [...names].sort((a, b) => b.length - a.length);
+  // 1) MAYOR FIRST — a mayor's city flag, not the state flag (so the NYC
+  // mayor gets the NYC flag, not the New York State flag).
   if (/mayor/i.test(role) || l.roleZh.includes("市长")) {
-    if (/New York City/i.test(role)) {
-      return {
-        kind: "city",
-        code: "us-nyc",
-        src: "https://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20New%20York%20City.svg?width=80",
-        name: "New York City",
-      };
+    for (const name of longestFirst(Object.keys(CITY_FLAGS))) {
+      if (role.includes(name)) {
+        const f = CITY_FLAGS[name];
+        return { kind: "city", code: f.code, src: f.src, name };
+      }
     }
     return null;
   }
+  // 2) GOVERNOR — US state flag; a non-US governor (e.g. Anambra) falls
+  // through to the region map below.
   if (/governor/i.test(role) || l.roleZh.includes("州长")) {
     const m = /^Governor of (.+)$/.exec(role);
     if (m && US_STATE_CODES[m[1]]) return { kind: "state", code: `us-${US_STATE_CODES[m[1]]}` };
     // Longest-name-first fallback (e.g. "West Virginia" before "Virginia").
-    const names = Object.keys(US_STATE_CODES).sort((a, b) => b.length - a.length);
-    for (const name of names) {
+    for (const name of longestFirst(Object.keys(US_STATE_CODES))) {
       if (role.includes(name)) return { kind: "state", code: `us-${US_STATE_CODES[name]}` };
+    }
+  }
+  // 3) US FEDERAL LEGISLATOR (Senator / Representative) — the state sits
+  // after " · " (e.g. "U.S. Representative · Minnesota").
+  if (/senator|representative/i.test(role)) {
+    const m = / · (.+)$/.exec(role);
+    if (m && US_STATE_CODES[m[1]]) return { kind: "state", code: `us-${US_STATE_CODES[m[1]]}` };
+    for (const name of longestFirst(Object.keys(US_STATE_CODES))) {
+      if (role.includes(name)) return { kind: "state", code: `us-${US_STATE_CODES[name]}` };
+    }
+  }
+  // 4) NON-US SUB-NATIONAL OFFICE — Premier, First Minister, or an entity
+  // president (e.g. Republika Srpska). Only these office types consult
+  // the region map, so a bare country name never matches by accident.
+  if (/premier|first minister|republika srpska/i.test(role)) {
+    for (const name of longestFirst(Object.keys(REGION_FLAGS))) {
+      if (role.includes(name)) {
+        const f = REGION_FLAGS[name];
+        return { kind: "region", code: f.code, src: f.src, name };
+      }
     }
   }
   return null;
@@ -751,6 +811,19 @@ export const MUSE_ORDER = [
   "jose-maria-neves", "isaac-herzog", "ferdinand-marcos-jr", "albulena-haxhiu", "mahmoud-abbas",
   "lee-jae-myung", "zoran-milanovic", "luis-abinader", "king-salman", "recep-tayyip-erdogan",
 ];
+
+// Date a leader was added to the directory (ISO date). Only leaders
+// added AFTER the launch batch are listed here; everyone else defaults
+// to the launch date 2026-12-05. Used by the Default sort's "Newest"
+// option (new-to-old). When a new leader is added, add their slug here
+// with the add date so they surface at the top of Newest.
+const ADDED_AT: Record<string, string> = {
+  "ilhan-omar": "2026-12-06",
+};
+const LAUNCH_DATE = "2026-12-05";
+export function addedDate(l: Leader): string {
+  return ADDED_AT[l.slug] ?? LAUNCH_DATE;
+}
 
 export function boardLeaders(): Leader[] {
   // Homepage board order = the Muse v74 board order, transcribed from

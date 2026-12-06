@@ -40,7 +40,19 @@ export default function Header() {
   return (
     <header style={{ borderBottom: "1px solid #e5e7eb", background: "#fff", position: "sticky", top: 0, zIndex: 50 }}>
       <div style={{ maxWidth: 1600, margin: "0 auto", padding: "10px 16px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <Link href="/" aria-label="Opinion Wall — home" style={{ display: "flex", alignItems: "center", textDecoration: "none" }}>
+        {/* Logo = home (Li, 2026-12-06): clicking it goes DIRECTLY to the
+            homepage. A plain client-side Link is not enough on its own —
+            when the homepage is already open with a filter (e.g. a state
+            or country filter), the same-route navigation does not remount
+            the page, so the filter would stay applied. So the click also
+            dispatches "ow:go-home", which the homepage listens for and
+            uses to clear its filter/search and reset pagination. */}
+        <Link
+          href="/"
+          aria-label="Opinion Wall — home"
+          onClick={() => { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("ow:go-home")); }}
+          style={{ display: "flex", alignItems: "center", textDecoration: "none" }}
+        >
           {/* Real logo (Li, 2026-12-06): orange/navy quote icon + Opinion Wall
               wordmark, 215x87 PNG. The image already carries the wordmark,
               so no duplicate text next to it. Height 40 desktop / 36

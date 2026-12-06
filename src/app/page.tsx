@@ -13,7 +13,7 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { LEADERS, boardLeaders, countriesOf, gradeFromVotes, shareFromVotes, scoreFromVotes, subdivisionOf, subdivName, Leader } from "@/data/leaders";
+import { LEADERS, boardLeaders, countriesOf, gradeFromVotes, shareFromVotes, scoreFromVotes, subdivisionOf, subdivName, addedDate, Leader } from "@/data/leaders";
 import { useApp, leaderName, countryName } from "@/lib/store";
 import { toTraditional } from "@/lib/zh-tw";
 import { CONTINENTS, CONTINENT_ZH } from "@/lib/i18n";
@@ -23,13 +23,30 @@ const PAGE = 20;
 
 type SortMode = "heat" | "positive" | "default";
 
-function LeaderCard({ leader, pos, neg }: { leader: Leader; pos: number; neg: number }) {
+function LeaderCard({ leader, pos, neg, sort }: { leader: Leader; pos: number; neg: number; sort: SortMode }) {
   const { t, lang } = useApp();
   const total = pos + neg;
   const share = shareFromVotes(pos, neg);
   const grade = gradeFromVotes(pos, neg);
   const score = scoreFromVotes(pos, neg);
   const signed = score > 0 ? `+${score}` : `${score}`;
+  // Card metric follows the sort mode (Li, 2026-12-06): Heat highlights
+  // total interactions, Positive share highlights the positive rate,
+  // Default shows the net Score.
+  const metric =
+    sort === "heat" ? (
+      <div style={{ fontSize: 13, color: "#dc2626", fontWeight: 600, marginTop: 4 }}>
+        🔥 {total} {t("interactions")}
+      </div>
+    ) : sort === "positive" ? (
+      <div style={{ fontSize: 13, color: "#16a34a", fontWeight: 600, marginTop: 4 }}>
+        {total === 0 ? t("noVotesYet") : `👍 ${share}% ${t("positiveWord")}`}
+      </div>
+    ) : (
+      <div style={{ fontSize: 13, color: "#dc2626", fontWeight: 600, marginTop: 4 }}>
+        🔥 {t("scoreWord")} {signed}
+      </div>
+    );
   return (
     <Link
       href={`/leader/${leader.slug}/`}
@@ -43,19 +60,14 @@ function LeaderCard({ leader, pos, neg }: { leader: Leader; pos: number; neg: nu
         >
           {leaderName(leader, lang)}
         </div>
+        {/* Country row (Li, 2026-12-06): NO "?" badge — a long name is
+            simply truncated with an ellipsis, and hovering the name itself
+            shows the full name (title attribute). No extra icon needed. */}
         <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: "#6b7280", marginTop: 2, minWidth: 0 }}>
           <FlagImg code={leader.countryCode} width={20} height={15} alt={countryName(leader, lang)} />
-          <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{countryName(leader, lang)}</span>
-          <span
-            title={countryName(leader, lang)}
-            style={{ flexShrink: 0, width: 16, height: 16, borderRadius: "50%", background: "#374151", color: "#fff", fontSize: 10, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center" }}
-          >
-            ?
-          </span>
+          <span title={countryName(leader, lang)} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{countryName(leader, lang)}</span>
         </div>
-        <div style={{ fontSize: 13, color: "#dc2626", fontWeight: 600, marginTop: 4 }}>
-          🔥 {t("scoreWord")} {signed}
-        </div>
+        {metric}
         <div style={{ fontSize: 12, color: "#9ca3af", marginTop: 2 }}>
           {total === 0 ? t("noVotesYet") : `PROS ${share}% / CONS ${100 - share}% · ${total} ${t("votes")}`}
         </div>
@@ -113,6 +125,9 @@ export default function HomePage() {
   const [filter, setFilter] = useState<{ type: "all" | "continent" | "country" | "org" | "state"; value: string } | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [sort, setSort] = useState<SortMode>("heat");
+  // Default sort has two sub-options (Li, 2026-12-06): "az" (photo first,
+  // then name A–Z) and "newest" (newly added first, new-to-old).
+  const [defaultMode, setDefaultMode] = useState<"az" | "newest">("az");
   const [shown, setShown] = useState(PAGE);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
@@ -137,6 +152,22 @@ export default function HomePage() {
       setFilter({ type: "state", value: state });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Logo = home (Li, 2026-12-06): the header logo dispatches "ow:go-home"
+  // on click. Same-route navigation does not remount this page, so without
+  // this the filter/search would survive the click. Reset everything to
+  // the clean homepage (no filter, no search, first page, panel closed).
+  useEffect(() => {
+    const goHome = () => {
+      setFilter(null);
+      setQuery("");
+      setShown(PAGE);
+      setPanelOpen(false);
+      window.scrollTo({ top: 0 });
+    };
+    window.addEventListener("ow:go-home", goHome);
+    return () => window.removeEventListener("ow:go-home", goHome);
   }, []);
 
   // Homepage title sizing (Muse v74): titleUnits counts capitals 0.66,
@@ -201,29 +232,60 @@ export default function HomePage() {
     return list;
   }, [board, filter, query]);
 
+  // Sort modes (Li, 2026-12-06 — three distinct browsing intents):
+  // - Heat: who is being talked about MOST (total interactions = all
+  //   votes, positive + negative). A much-discussed figure ranks first
+  //   even with a negative score. All-zero at launch keeps board order
+  //   (stable sort), so Trump / Xi / von der Leyen stay on top.
+  //   (Time-decay 24h weighting needs vote timestamps — not in
+  //   boardCounts yet; total interactions is the launch behaviour.)
+  // - Positive share: best reputation. A 5-vote minimum threshold keeps
+  //   a 1-vote 100% figure from outranking a 950/50 95% figure: leaders
+  //   with >= 5 votes rank first (by share desc), under-5s after.
+  // - Default: objective directory, two sub-options (Li, 2026-12-06):
+  //   "az" = photo first, then name A–Z; "newest" = newly added first
+  //   (new-to-old by addedDate). Both never move with votes.
   const sorted = useMemo(() => {
-    if (sort === "default") return filtered;
+    if (sort === "default") {
+      if (defaultMode === "newest") {
+        // Newest first (new-to-old); ties (same add date) by name A–Z.
+        return [...filtered].sort((a, b) => {
+          const d = addedDate(b).localeCompare(addedDate(a));
+          if (d !== 0) return d;
+          return a.nameEn.localeCompare(b.nameEn, "en");
+        });
+      }
+      return [...filtered].sort((a, b) => {
+        const pa = a.photoFile ? 0 : 1;
+        const pb = b.photoFile ? 0 : 1;
+        if (pa !== pb) return pa - pb;
+        return a.nameEn.localeCompare(b.nameEn, "en");
+      });
+    }
     const counts = boardCounts;
     const z = { pos: 0, neg: 0 };
     if (sort === "heat") {
-      // Heat = live score ranking (score desc, then total votes desc).
-      // All-zero at launch keeps board order (stable sort).
+      // Heat = total interactions desc (pos + neg), then board order.
       return [...filtered].sort((a, b) => {
         const ca = counts[a.slug] ?? z;
         const cb = counts[b.slug] ?? z;
-        const sa = ca.pos - ca.neg;
-        const sb = cb.pos - cb.neg;
-        if (sb !== sa) return sb - sa;
         return (cb.pos + cb.neg) - (ca.pos + ca.neg);
       });
     }
-    // Positive share: live positive share desc; no votes = 0, sinks last.
+    // Positive share: >= 5 votes first (share desc), under-5s after
+    // (share desc). No votes = 0 share, sinks last.
+    const MIN_VOTES = 5;
     return [...filtered].sort((a, b) => {
       const ca = counts[a.slug] ?? z;
       const cb = counts[b.slug] ?? z;
+      const ta = ca.pos + ca.neg;
+      const tb = cb.pos + cb.neg;
+      const ga = ta >= MIN_VOTES ? 0 : 1;
+      const gb = tb >= MIN_VOTES ? 0 : 1;
+      if (ga !== gb) return ga - gb;
       return shareFromVotes(cb.pos, cb.neg) - shareFromVotes(ca.pos, ca.neg);
     });
-  }, [filtered, sort, boardCounts]);
+  }, [filtered, sort, boardCounts, defaultMode]);
 
   const visible = sorted.slice(0, shown);
 
@@ -292,6 +354,25 @@ export default function HomePage() {
           {sortBtn("positive", t("sortPositiveShare"))}
           {sortBtn("default", t("sortDefault"))}
         </div>
+        {/* Default has two sub-options (Li, 2026-12-06): A–Z (photo first,
+            then name A–Z) and Newest (newly added first, new-to-old). */}
+        {sort === "default" && (
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            {(["az", "newest"] as const).map((m) => (
+              <button
+                key={m}
+                onClick={() => { setDefaultMode(m); setShown(PAGE); }}
+                aria-pressed={defaultMode === m}
+                style={{
+                  padding: "5px 12px", borderRadius: 999, cursor: "pointer", fontSize: 13, fontWeight: defaultMode === m ? 700 : 400,
+                  border: "none", background: defaultMode === m ? "#111827" : "#f3f4f6", color: defaultMode === m ? "#fff" : "#111827",
+                }}
+              >
+                {m === "az" ? t("sortAz") : t("sortNewest")}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <p style={{ fontSize: 12, color: "#6b7280", margin: "0 0 16px", lineHeight: 1.6 }}>
@@ -365,7 +446,7 @@ export default function HomePage() {
       <div className="ow-board">
         {visible.map((l) => {
           const c = boardCounts[l.slug] ?? { pos: 0, neg: 0 };
-          return <LeaderCard key={l.slug} leader={l} pos={c.pos} neg={c.neg} />;
+          return <LeaderCard key={l.slug} leader={l} pos={c.pos} neg={c.neg} sort={sort} />;
         })}
       </div>
 
