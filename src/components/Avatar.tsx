@@ -86,6 +86,25 @@ export function FlagImg({ code, width = 20, height = 15, alt, ring }: { code: st
   );
 }
 
+// Direct-URL flag image (same 24x40 box + ring as FlagImg). Used for
+// subdivision flags flagcdn does not serve — e.g. the New York City flag
+// from Wikimedia Commons. Hides itself on load error.
+export function DirectFlagImg({ src, alt }: { src: string; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) return null;
+  return (
+    <img
+      src={src}
+      alt={alt}
+      width={40}
+      height={24}
+      loading="lazy"
+      onError={() => setFailed(true)}
+      style={{ width: 40, height: 24, objectFit: "cover", borderRadius: 3, display: "inline-block", verticalAlign: "middle", flexShrink: 0, boxShadow: "0 0 0 1px rgba(0,0,0,0.15)" }}
+    />
+  );
+}
+
 // Stage lighting (Muse version, Scheme 2, 2026-12-05 — the scheme Li
 // chose: pure CSS hard-light, NOT AI relighting (Scheme 1) or WebGL
 // (Scheme 3)). Two layers per lit state, exactly the DramaticPortrait

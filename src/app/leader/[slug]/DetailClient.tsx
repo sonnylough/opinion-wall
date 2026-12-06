@@ -14,9 +14,9 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Leader, gradeFromVotes, shareFromVotes, scoreFromVotes } from "@/data/leaders";
+import { Leader, gradeFromVotes, shareFromVotes, scoreFromVotes, subdivisionOf } from "@/data/leaders";
 import { useApp, leaderName, countryName, titleName, votesFromPosts } from "@/lib/store";
-import { LeaderPhoto, UserAvatar, GhostAvatar, FlagImg } from "@/components/Avatar";
+import { LeaderPhoto, UserAvatar, GhostAvatar, FlagImg, DirectFlagImg } from "@/components/Avatar";
 import PostComposer from "@/components/PostComposer";
 import RadarChart from "@/components/RadarChart";
 import Tags from "@/components/Tags";
@@ -34,7 +34,10 @@ export default function DetailClient({ leader }: { leader: Leader }) {
   const [photoFile, setPhotoFile] = useState("");
   const [license, setLicense] = useState("Public domain");
   const [portraitMsg, setPortraitMsg] = useState("");
-  const [wallsExpanded, setWallsExpanded] = useState(false);
+  // Debate Plaza view (Muse v74): the View All button opens the plaza
+  // (in-place state, no route change) instead of expanding the walls.
+  // Detail walls always show the top 10 per side.
+  const [debateOpen, setDebateOpen] = useState(false);
 
   useEffect(() => { void loadLeaderData(leader.slug); }, [leader.slug, loadLeaderData]);
 
@@ -43,6 +46,8 @@ export default function DetailClient({ leader }: { leader: Leader }) {
   const total = pos + neg;
   const share = shareFromVotes(pos, neg);
   const grade = gradeFromVotes(pos, neg);
+  // Subdivision flag (Muse v74): US flag first, state/city flag second.
+  const subdiv = subdivisionOf(leader);
   const score = scoreFromVotes(pos, neg);
   const pros = mine.filter((p) => p.stance === "positive");
   const cons = mine.filter((p) => p.stance === "negative");
@@ -134,9 +139,10 @@ export default function DetailClient({ leader }: { leader: Leader }) {
     </article>
   );
 
-  const wallBox = (list: typeof pros, side: "positive" | "negative") => {
-    const shown = wallsExpanded ? list : list.slice(0, WALL_PAGE);
-    return (
+  const wallBox = (list: typeof pros, side: "positive" | "negative", showAll = false) => {
+    const shown = showAll ? list : list.slice(0, WALL_PAGE);
+
+  return (
       <div style={{ flex: 1, minWidth: 0, border: "1px solid #e5e7eb", borderRadius: 12, overflow: "hidden", background: "#fff" }}>
         <div style={{
           padding: "10px 12px", fontWeight: 700, fontSize: 14,
@@ -160,6 +166,77 @@ export default function DetailClient({ leader }: { leader: Leader }) {
     );
   };
 
+    // PROS/CONS bar with the center grade circle — shared by the detail
+  // page and the Debate Plaza (Li asked for the green/red bar and the
+  // center rating at the top of the plaza too).
+  const prosConsBar = (
+    <div style={{ border: "1px solid #e5e7eb", borderRadius: 12, overflow: "hidden", background: "#fff" }}>
+      <div style={{ display: "flex", alignItems: "center", padding: "14px 16px", gap: 12 }}>
+        <div style={{ flex: 1, textAlign: "left", fontWeight: 700, color: "#15803d", fontSize: 15 }}>
+          👍 {t("pros")} · {total === 0 ? "—%" : `${share}%`}
+        </div>
+        <div style={{ textAlign: "center", flexShrink: 0 }}>
+          <div style={{ width: 56, height: 56, borderRadius: "50%", background: "#111827", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26, fontWeight: 800, margin: "0 auto" }}>
+            {grade}
+          </div>
+          <div style={{ fontSize: 12, color: "#6b7280", marginTop: 4 }}>{t("overall")}</div>
+        </div>
+        <div style={{ flex: 1, textAlign: "right", fontWeight: 700, color: "#dc2626", fontSize: 15 }}>
+          {total === 0 ? "—%" : `${100 - share}%`} · {t("cons")} 👎
+        </div>
+      </div>
+      <div style={{ height: 8, display: "flex", background: "#f3f4f6" }}>
+        <div style={{ width: `${share}%`, background: "#16a34a", transition: "width .3s" }} />
+        <div style={{ flex: 1, background: total === 0 ? "#e5e7eb" : "#dc2626" }} />
+      </div>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", padding: "8px 12px", fontSize: 13, background: "#f9fafb" }}>
+        {total === 0 ? (
+          <span style={{ color: "#6b7280" }}>{t("prosConsNoVotes")}</span>
+        ) : (
+          <>
+            <span>{t("gradeLabel")} <b>{grade}</b> · {t("sortPositiveShare")}: {share}%</span>
+            <span>👍 +{pos} · 👎 −{neg} · {total} {t("votes")} · {t("scoreWord")} {score > 0 ? `+${score}` : score}</span>
+          </>
+        )}
+      </div>
+    </div>
+  );
+
+  // Debate Plaza (Muse v74, in-place state, no route): opened by the
+  // View All button. Green/red bar + center rating on top, then the
+  // two-column arena — supporters left, opponents right — with a red
+  // center line. The arena (headers + line) renders even with 0 posts,
+  // so the page is never an empty box.
+  if (debateOpen) {
+    return (
+      <>
+        <nav style={{ fontSize: 13, color: "#6b7280", marginBottom: 16 }}>
+          <Link href="/" style={{ color: "#2563eb", textDecoration: "none" }}>{t("home")}</Link>
+          {" › "}
+          <span>{countryName(leader, lang)}</span>
+          {" › "}
+          <button type="button" onClick={() => setDebateOpen(false)} style={{ background: "none", border: "none", padding: 0, cursor: "pointer", color: "#2563eb", fontSize: 13 }}>
+            {leaderName(leader, lang)}
+          </button>
+          {" › "}
+          <span style={{ color: "#111827", fontWeight: 600 }}>{t("debatePlaza")}</span>
+        </nav>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+          <h1 style={{ fontFamily: "'Noto Serif SC', 'Songti SC', 'SimSun', serif", fontSize: 24, fontWeight: 900, margin: 0, color: "#10233f" }}>{t("debatePlaza")}</h1>
+          <span style={{ fontSize: 13, color: "#6b7280" }}>{t("postsInTotal").replace("{n}", String(totalPosts))}</span>
+        </div>
+        <div style={{ marginTop: 16 }}>{prosConsBar}</div>
+        <div style={{ position: "relative", marginTop: 20 }}>
+          <div style={{ position: "absolute", left: "50%", top: 0, bottom: 0, width: 2, background: "#dc2626", opacity: 0.4, transform: "translateX(-50%)" }} />
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            {wallBox(pros, "positive", true)}
+            {wallBox(cons, "negative", true)}
+          </div>
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
       <nav style={{ fontSize: 13, color: "#6b7280", marginBottom: 16 }}>
@@ -178,12 +255,17 @@ export default function DetailClient({ leader }: { leader: Leader }) {
             {leaderName(leader, lang)}
           </h1>
           {/* Muse v74 title line: short office label + country, flag
-              immediately right of the text (24×40). The title never
-              wraps mid-phrase — the old full role + flag + country
-              repeated the country and split "United States" in two. */}
-          <p style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "6px 0", color: "#374151", fontSize: 14 }}>
+              immediately right of the text (24×40). The whole row never
+              wraps — the US flag + state/city flag stay on ONE line with
+              the title (Li, 2026-12-06). */}
+          <p style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap", margin: "6px 0", color: "#374151", fontSize: 14 }}>
             <span style={{ whiteSpace: "nowrap" }}>{titleName(leader, lang)}</span>
             <FlagImg code={leader.countryCode} width={40} height={24} ring alt={countryName(leader, lang)} />
+            {subdiv?.kind === "state" ? (
+              <FlagImg code={subdiv.code} width={40} height={24} ring alt={subdiv.code} />
+            ) : subdiv?.kind === "city" ? (
+              <DirectFlagImg src={subdiv.src} alt={subdiv.name} />
+            ) : null}
           </p>
           <a
             href={xHref}
@@ -242,36 +324,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
 
         {/* RIGHT column: PROS/CONS bar, walls, View All, composer */}
         <div style={{ flex: "1 1 420px", minWidth: 0 }}>
-          <div style={{ border: "1px solid #e5e7eb", borderRadius: 12, overflow: "hidden", background: "#fff" }}>
-            <div style={{ display: "flex", alignItems: "center", padding: "14px 16px", gap: 12 }}>
-              <div style={{ flex: 1, textAlign: "left", fontWeight: 700, color: "#15803d", fontSize: 15 }}>
-                👍 {t("pros")} · {total === 0 ? "—%" : `${share}%`}
-              </div>
-              <div style={{ textAlign: "center", flexShrink: 0 }}>
-                <div style={{ width: 56, height: 56, borderRadius: "50%", background: "#111827", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26, fontWeight: 800, margin: "0 auto" }}>
-                  {grade}
-                </div>
-                <div style={{ fontSize: 12, color: "#6b7280", marginTop: 4 }}>{t("overall")}</div>
-              </div>
-              <div style={{ flex: 1, textAlign: "right", fontWeight: 700, color: "#dc2626", fontSize: 15 }}>
-                {total === 0 ? "—%" : `${100 - share}%`} · {t("cons")} 👎
-              </div>
-            </div>
-            <div style={{ height: 8, display: "flex", background: "#f3f4f6" }}>
-              <div style={{ width: `${share}%`, background: "#16a34a", transition: "width .3s" }} />
-              <div style={{ flex: 1, background: total === 0 ? "#e5e7eb" : "#dc2626" }} />
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", padding: "8px 12px", fontSize: 13, background: "#f9fafb" }}>
-              {total === 0 ? (
-                <span style={{ color: "#6b7280" }}>{t("prosConsNoVotes")}</span>
-              ) : (
-                <>
-                  <span>{t("gradeLabel")} <b>{grade}</b> · {t("sortPositiveShare")}: {share}%</span>
-                  <span>👍 +{pos} · 👎 −{neg} · {total} {t("votes")} · {t("scoreWord")} {score > 0 ? `+${score}` : score}</span>
-                </>
-              )}
-            </div>
-          </div>
+          {prosConsBar}
 
           {SHOW_PAID_SURFACES && (
             <div style={{ marginTop: 16, border: "1px solid #e5e7eb", borderRadius: 10, padding: 14, background: "#f9fafb" }}>
@@ -298,10 +351,10 @@ export default function DetailClient({ leader }: { leader: Leader }) {
 
           <div style={{ marginTop: 16 }}>
             <button
-              onClick={() => setWallsExpanded((v) => !v)}
+              onClick={() => setDebateOpen(true)}
               style={{ display: "block", width: "100%", padding: "12px 24px", borderRadius: 999, border: "none", background: "#111827", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer" }}
             >
-              {wallsExpanded ? t("showFewer") : t("viewAllPosts").replace("{n}", String(totalPosts))}
+              {t("viewAllPosts").replace("{n}", String(totalPosts))}
             </button>
           </div>
 

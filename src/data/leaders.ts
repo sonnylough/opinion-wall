@@ -110,6 +110,10 @@ export function displayTitleEn(l: Leader): string {
   if (r === "President") return `Head of state · ${country}`;
   if (r === "Prime Minister" || r === "Chancellor" || r === "Premier" || r === "Taoiseach") return `Head of government · ${country}`;
   if (r === "King" || r === "Queen" || r === "Emir" || r === "Sultan" || r === "Emperor" || r === "Supreme Leader") return `Head of state · ${country}`;
+  // Governors and mayors keep the role as-is — NO country suffix. The
+  // Muse version shows "Governor of Florida" + US flag + state flag,
+  // never "Governor of Florida · United States".
+  if (r.startsWith("Governor") || r.startsWith("Mayor")) return r;
   return `${r} · ${country}`;
 }
 
@@ -148,6 +152,9 @@ const ZH_LABEL: Record<string, string> = {
 
 export function displayTitleZh(l: Leader): string {
   if (l.roleZh.includes(" · ")) return l.roleZh;
+  // Governors/mayors keep the stored zh role as-is ("佛罗里达州州长"),
+  // no country suffix — same rule as the English title.
+  if (l.roleEn.startsWith("Governor") || l.roleEn.startsWith("Mayor")) return l.roleZh;
   const en = displayTitleEn(l);
   const label = en.slice(0, en.lastIndexOf(" · "));
   const zh = ZH_LABEL[label];
@@ -155,6 +162,61 @@ export function displayTitleZh(l: Leader): string {
   // ("佛罗里达州州长 · 美国"); unknown labels fall back the same way.
   if (!zh) return `${l.roleZh} · ${l.countryZh}`;
   return `${zh} · ${l.countryZh}`;
+}
+
+// US state / territory name -> flagcdn subdivision code. flagcdn serves
+// state flags at https://flagcdn.com/w160/us-<code>.png (verified 200 for
+// us-fl, us-ca, us-ny, us-tx).
+const US_STATE_CODES: Record<string, string> = {
+  Alabama: "al", Alaska: "ak", Arizona: "az", Arkansas: "ar", California: "ca",
+  Colorado: "co", Connecticut: "ct", Delaware: "de", Florida: "fl", Georgia: "ga",
+  Hawaii: "hi", Idaho: "id", Illinois: "il", Indiana: "in", Iowa: "ia",
+  Kansas: "ks", Kentucky: "ky", Louisiana: "la", Maine: "me", Maryland: "md",
+  Massachusetts: "ma", Michigan: "mi", Minnesota: "mn", Mississippi: "ms",
+  Missouri: "mo", Montana: "mt", Nebraska: "ne", Nevada: "nv",
+  "New Hampshire": "nh", "New Jersey": "nj", "New Mexico": "nm",
+  "New York": "ny", "North Carolina": "nc", "North Dakota": "nd", Ohio: "oh",
+  Oklahoma: "ok", Oregon: "or", Pennsylvania: "pa", "Rhode Island": "ri",
+  "South Carolina": "sc", "South Dakota": "sd", Tennessee: "tn", Texas: "tx",
+  Utah: "ut", Vermont: "vt", Virginia: "va", Washington: "wa",
+  "West Virginia": "wv", Wisconsin: "wi", Wyoming: "wy",
+  "District of Columbia": "dc", "Puerto Rico": "pr", Guam: "gu",
+  "U.S. Virgin Islands": "vi", "American Samoa": "as",
+  "Northern Mariana Islands": "mp",
+};
+
+// Subdivision flag for a leader's detail role line (Muse v74): MAYOR FIRST
+// — only New York City is in the city set, so "Mayor of New York City"
+// resolves to the NYC city flag instead of the New York State flag — then
+// GOVERNOR (US state flag). National figures return null (no second flag).
+// State flags come from flagcdn (us-<code>); the NYC flag comes from
+// Wikimedia Commons (flagcdn serves no city flags).
+export type SubdivFlagInfo =
+  | { kind: "state"; code: string }
+  | { kind: "city"; src: string; name: string };
+
+export function subdivisionOf(l: Leader): SubdivFlagInfo | null {
+  const role = l.roleEn;
+  if (/mayor/i.test(role) || l.roleZh.includes("市长")) {
+    if (/New York City/i.test(role)) {
+      return {
+        kind: "city",
+        src: "https://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20New%20York%20City.svg?width=80",
+        name: "New York City",
+      };
+    }
+    return null;
+  }
+  if (/governor/i.test(role) || l.roleZh.includes("州长")) {
+    const m = /^Governor of (.+)$/.exec(role);
+    if (m && US_STATE_CODES[m[1]]) return { kind: "state", code: `us-${US_STATE_CODES[m[1]]}` };
+    // Longest-name-first fallback (e.g. "West Virginia" before "Virginia").
+    const names = Object.keys(US_STATE_CODES).sort((a, b) => b.length - a.length);
+    for (const name of names) {
+      if (role.includes(name)) return { kind: "state", code: `us-${US_STATE_CODES[name]}` };
+    }
+  }
+  return null;
 }
 
 // Flag emoji from an ISO alpha-2 code (regional indicators). Orgs and

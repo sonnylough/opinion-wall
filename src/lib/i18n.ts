@@ -208,6 +208,8 @@ export const STRINGS = {
   noNegativeYet: "No negative posts yet. Use the form below to write the first one — only a written reason counts as a vote.",
   viewAllPosts: "View All {n} Posts & Full Debate Threads →",
   showFewer: "Show fewer posts",
+  debatePlaza: "Debate Plaza",
+  postsInTotal: "{n} posts in total",
   shareToX: "Share to X",
   portraitDisclaimer:
     "Portraits: where a photo appears, it comes from a public-domain, officially released or CC-licensed source; a figure with no qualifying photo gets a single-character name card instead. This platform shows only names, titles and portraits; every opinion here comes from user posts.",

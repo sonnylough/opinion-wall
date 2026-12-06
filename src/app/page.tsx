@@ -238,7 +238,7 @@ export default function HomePage() {
   );
 
   return (
-    <div style={{ maxWidth: 1200, margin: "0 auto", padding: "16px 16px 24px" }}>
+    <div style={{ maxWidth: 960, margin: "0 auto", padding: "16px 16px 24px" }}>
       <div style={{ fontSize: 13, color: "#6b7280", marginBottom: 8 }}>{t("home")}</div>
 
       <input

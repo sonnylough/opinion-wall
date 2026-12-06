@@ -47,7 +47,7 @@ export default function HelpPopup() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        style={{ background: "#fff", borderRadius: 16, maxWidth: 448, width: "100%", padding: 24, boxShadow: "0 20px 60px rgba(0,0,0,.3)", position: "relative" }}
+        style={{ background: "#fff", borderRadius: 10, maxWidth: 448, width: "100%", padding: 20, boxShadow: "0 20px 60px rgba(0,0,0,.3)", position: "relative" }}
       >
         <button
           onClick={dismiss}
@@ -56,18 +56,18 @@ export default function HelpPopup() {
         >
           ✕
         </button>
-        {/* Muse v74 popup title: Noto Serif SC, 30px, weight 800. */}
-        <h2 style={{ fontFamily: "'Noto Serif SC', 'Songti SC', 'SimSun', serif", fontSize: 30, fontWeight: 800, lineHeight: 1.2, margin: "0 24px 16px 0", color: "#10233f" }}>{t("helpTitle")}!</h2>
-        <p style={{ background: "#f0fdf4", borderRadius: 8, padding: 14, fontSize: 16, fontWeight: 700, lineHeight: 1.5, color: "#14532d", margin: "0 0 12px" }}>
+        {/* Muse v74 popup title: Noto Serif SC, 30px, weight 900. */}
+        <h2 style={{ fontFamily: "'Noto Serif SC', 'Songti SC', 'SimSun', serif", fontSize: 30, fontWeight: 900, lineHeight: 1.25, margin: "0 24px 16px 0", color: "#10233f" }}>{t("helpTitle")}!</h2>
+        <p style={{ background: "#f0fdf4", borderRadius: 8, padding: "10px 12px", fontSize: 16, fontWeight: 700, lineHeight: 1.5, color: "#15803d", margin: "0 0 12px" }}>
           {t("helpBrief")}
         </p>
-        <p style={{ background: "#f3f4f6", borderRadius: 8, padding: 14, fontSize: 12, lineHeight: 1.55, color: "#374151", margin: "0 0 16px" }}>
+        <p style={{ background: "#f3f1ec", borderRadius: 8, padding: "8px 12px", fontSize: 12, lineHeight: 1.55, color: "#374151", margin: "0 0 16px" }}>
           {t("helpIpNote")}
         </p>
         <Link
           href="/points"
           onClick={dismiss}
-          style={{ display: "block", textAlign: "center", background: "#111827", color: "#fff", fontWeight: 700, textDecoration: "none", borderRadius: 999, padding: "10px 20px", fontSize: 14 }}
+          style={{ display: "block", textAlign: "center", background: "#111827", color: "#fff", fontWeight: 700, textDecoration: "none", borderRadius: 999, padding: "10px 16px", fontSize: 14 }}
         >
           {t("moreDetail")} →
         </Link>
