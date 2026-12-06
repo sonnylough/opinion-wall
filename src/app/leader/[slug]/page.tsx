@@ -17,7 +17,7 @@ export default function LeaderPage({ params }: { params: { slug: string } }) {
   const leader = getLeader(params.slug);
   if (!leader) notFound();
   return (
-    <div style={{ maxWidth: 960, margin: "0 auto", padding: "24px 16px" }}>
+    <div style={{ maxWidth: 1600, margin: "0 auto", padding: "24px 16px" }}>
       <DetailClient leader={leader} />
     </div>
   );

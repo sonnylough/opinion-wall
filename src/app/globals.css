@@ -28,12 +28,13 @@ input, textarea { font-family: inherit; }
   white-space: nowrap;
   margin: 8px 0 4px;
 }
-/* Header logo — Li asked repeatedly for a bigger logo (the Muse version
-   is 40px desktop / 36px mobile, which he keeps calling too small), so
-   the deploy renders it larger: 56px desktop, 48px mobile. */
-.ow-logo { height: 56px; }
+/* Header logo — the PNG is now a transparent, tightly-cropped wordmark
+   (no white card, no empty margin), so the logo fills its box edge to
+   edge with no grey frame and no gap. Li keeps calling it too small, so
+   it renders large: 72px desktop, 56px mobile. */
+.ow-logo { height: 72px; }
 @media (max-width: 640px) {
-  .ow-logo { height: 48px; }
+  .ow-logo { height: 56px; }
 }
 /* Hamburger: mobile only (Muse version has no ☰ on desktop). */
 .ow-hamburger { display: none; }

@@ -39,7 +39,7 @@ export default function Header() {
 
   return (
     <header style={{ borderBottom: "1px solid #e5e7eb", background: "#fff", position: "sticky", top: 0, zIndex: 50 }}>
-      <div style={{ maxWidth: 960, margin: "0 auto", padding: "10px 16px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+      <div style={{ maxWidth: 1600, margin: "0 auto", padding: "10px 16px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <Link href="/" aria-label="Opinion Wall — home" style={{ display: "flex", alignItems: "center", textDecoration: "none" }}>
           {/* Real logo (Li, 2026-12-06): orange/navy quote icon + Opinion Wall
               wordmark, 215x87 PNG. The image already carries the wordmark,
@@ -169,7 +169,7 @@ export default function Header() {
 export function Footer() {
   return (
     <footer style={{ borderTop: "1px solid #e5e7eb", marginTop: 24, padding: "16px", fontSize: 13, color: "#6b7280", lineHeight: 1.5 }}>
-      <div style={{ maxWidth: 960, margin: "0 auto" }}>
+      <div style={{ maxWidth: 1600, margin: "0 auto" }}>
         <p>
           All opinions expressed here are solely those of their individual authors and do not represent the views of this platform.
           Nothing here is a verified factual claim unless accompanied by a cited official source.
