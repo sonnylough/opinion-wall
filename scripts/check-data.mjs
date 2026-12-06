@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 const src = readFileSync("src/data/leaders.ts", "utf8");
 const rows = [...src.matchAll(/^\s*\["([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", (\d+), (\d+)/gm)];
 const failures = [];
-if (rows.length !== 380) failures.push(`leader rows: expected 380, got ${rows.length}`);
+if (rows.length !== 394) failures.push(`leader rows: expected 394, got ${rows.length}`);
 const slugs = new Set(), names = new Set();
 for (const [, slug, name] of rows) {
   if (slugs.has(slug)) failures.push(`duplicate slug: ${slug}`);

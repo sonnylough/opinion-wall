@@ -14,9 +14,9 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Leader, flagEmoji, gradeFromVotes, shareFromVotes, scoreFromVotes } from "@/data/leaders";
+import { Leader, gradeFromVotes, shareFromVotes, scoreFromVotes } from "@/data/leaders";
 import { useApp, leaderName, countryName, roleName, votesFromPosts } from "@/lib/store";
-import { LeaderPhoto, UserAvatar, GhostAvatar } from "@/components/Avatar";
+import { LeaderPhoto, UserAvatar, GhostAvatar, FlagImg } from "@/components/Avatar";
 import PostComposer from "@/components/PostComposer";
 import RadarChart from "@/components/RadarChart";
 import Tags from "@/components/Tags";
@@ -173,12 +173,12 @@ export default function DetailClient({ leader }: { leader: Leader }) {
       <div style={{ display: "flex", gap: 24, alignItems: "flex-start", flexWrap: "wrap" }}>
         {/* LEFT column: photo, identity, radar, tags */}
         <div style={{ flex: "0 1 300px", minWidth: 260, maxWidth: "100%" }}>
-          <LeaderPhoto name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={leader.photoFile} grade={grade} />
+          <LeaderPhoto name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={leader.photoFile} grade={grade} posShare={share} totalVotes={total} />
           <h1 className="ow-serif" style={{ margin: "12px 0 0", fontSize: 28, color: "#10233f", lineHeight: 1.2 }}>
             {leaderName(leader, lang)}
           </h1>
           <p style={{ margin: "6px 0", color: "#374151", fontSize: 14 }}>
-            {roleName(leader, lang)} · {flagEmoji(leader.countryCode)} {countryName(leader, lang)}
+            {roleName(leader, lang)} · <FlagImg code={leader.countryCode} width={28} height={21} alt={countryName(leader, lang)} /> {countryName(leader, lang)}
           </p>
           <a
             href={xHref}

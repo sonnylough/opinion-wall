@@ -13,7 +13,7 @@ This is the production build of Opinion Wall, matching the Muse fullstack build 
 
 ## What is implemented (code level)
 
-- **Homepage:** Global Politicians Reputation Ranking, **380 leaders**, US podium pinned on the default view — Trump, Vance, Warren, DeSantis, Newsom, Mamdani. Search by name (EN/ZH), continent-grouped nationality filter panel, 20 per page + Load more. Country names: **China PR** (中华人民共和国) vs **Republic of China** (中华民国), kept distinct everywhere; the word "Taiwan" never appears as a country name.
+- **Homepage:** Global Politicians Reputation Ranking, **394 leaders**, US podium pinned on the default view — Trump, Vance, Warren, DeSantis, Newsom, Mamdani. Search by name (EN/ZH), continent-grouped nationality filter panel, 20 per page + Load more. Country names: **China PR** (中华人民共和国) vs **Republic of China** (中华民国), kept distinct everywhere; the word "Taiwan" never appears as a country name.
 - **Leader detail:** photo (Wikimedia 250px thumb with initials fallback) + hexagon radar (pure SVG, 6 dimensions, neutral 50, dashed outline with no votes, click to enlarge) + style tags (3 votes to light up, top 3 gold) + PROS/CONS bar with S/A/B/C grade + two-column debate walls (supporters left, opponents right, red middle line) + like/dislike (+1, tap again to cancel) + follow-ups (Support / Rebuttal — never counted in PROS%) + report button + per-post Translate button + portrait suggestion form (Wikimedia file + PD/CC0/CC BY license).
 - **Posting:** logged-in users get green "Post positive reason, one vote" / red "Post negative reason, count one vote", post directly, no ad. Limits: 1000 chars logged-in, 4000 for Pro/supporter, 280 anonymous. Anonymous users watch the 15s ad first; the 15 seconds are enforced **server-side** (`start_ad_watch` / `issue_ad_token` RPCs, server timestamps, one-time token, 2-minute TTL). The countdown in the player is display only. Anonymous hint under the buttons: *"Login and you won't need to watch the 15-second ad to post"* + **"Sign up now"** link. Header sign-up button is **"Sign up"** (no "now").
 - **Anonymous posting ad gate:** bottom-right corner player, 15s wall-clock countdown top-left (15→0, starts at the tap), speaker bottom-right (mute/unmute), enlarge top-right (moves to center, larger; tap again to shrink), top line *"Please bear with the ads for 15 seconds, it helps keep the site running."*, one full-width advertiser link only. Videos are the real Civio (`civiolearn.com`) and Bosstich (`bosstich.com`) ads, 15.0s 720p, **default with sound** (muted=false, volume=1, play in the tap gesture; strict browsers get a "Tap to play with sound" retry, never a silent fallback). After 15s a small ✕ appears; closing unlocks the post buttons.
@@ -26,7 +26,7 @@ This is the production build of Opinion Wall, matching the Muse fullstack build 
 - **18 languages:** EN (default), zh-CN, zh-TW, ES, FR, AR, RU, UK, FA, PT, IT, DE, HE, JA, KO, HI, TA, VI. Single language everywhere, choice saved locally. Core UI strings are translated in all 18; any key not yet translated falls back to English (never a second language mixed on the same page). Japanese keeps Chinese kanji for Chinese leaders; Korean uses Hangul only (names fall back to English in this build — full ja/ko name tables are a content TODO).
 - **"We need your help" popup:** auto-pops once on first homepage open, big title + the one sentence *"Registration is free NOW — help add the politicians who are still missing from the directory, and earn points for every contribution you make."* + "More detail" at the bottom → Points Rules. No "join us", no limited-time wording.
 - **Legal:** 7-clause Terms of Use (views belong to the speaker; no donations/funding; no per-post verification; ads/links are third-party; **no political advertising**; no illegal use; U.S. law applies) + moderation explainer + posting-rules summary.
-- **Data checks:** `node scripts/check-data.mjs` asserts 380 leaders, no duplicate slugs/names, pinned top-6 order, no "Taiwan"/bare-"China", and sweeps the repo for placeholder language (localStorage is allowed only in `src/lib/device.ts` for the device id and the language choice).
+- **Data checks:** `node scripts/check-data.mjs` asserts 394 leaders, no duplicate slugs/names, pinned top-6 order, no "Taiwan"/bare-"China", and sweeps the repo for placeholder language (localStorage is allowed only in `src/lib/device.ts` for the device id and the language choice).
 
 ## What is NOT connected yet (do not claim otherwise)
 
@@ -64,7 +64,7 @@ Supabase Dashboard → **Authentication** → **Sign In / Providers** → **Emai
 ### 4. Seed the leaders
 ```bash
 cp .env.example .env.local   # fill in the two Supabase values below
-node supabase/seed-leaders.mjs   # upserts all 380 leaders by slug
+node supabase/seed-leaders.mjs   # upserts all 394 leaders by slug
 ```
 This needs `SUPABASE_SERVICE_ROLE_KEY` (Dashboard → Project Settings → API → `service_role`, **secret** — never put it in a `NEXT_PUBLIC_` variable, never commit `.env.local`).
 
@@ -158,7 +158,7 @@ Also: `supabase/functions/` holds Deno Edge Functions — they are excluded from
 src/app/            Next.js App Router pages (/, /leader/[slug], /profile, /legal, /points, /login, /signup, /submit)
 src/components/     Header, AdPlayer (15s corner player), PostComposer, Avatar, HelpPopup,
                     RadarChart (SVG hexagon), Tags, RebuttalThread, Turnstile, SupporterCard
-src/data/leaders.ts 380-leader seed roster (deduped, pinned top-6)
+src/data/leaders.ts 394-leader seed roster (deduped, pinned top-6)
 src/lib/            i18n.ts (18 languages), store.tsx (Supabase-backed client state),
                     supabase.ts (client + RPC wrappers), device.ts (device id + language only),
                     moderation.ts (A/B wordlists, disposable-email list), payments.ts (Stripe links + switch)

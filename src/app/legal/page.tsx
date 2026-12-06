@@ -8,7 +8,6 @@ export default function LegalPage() {
   return (
     <div style={{ maxWidth: 800, margin: "0 auto", padding: "24px 16px" }}>
       <h1 style={{ color: "#10233f" }}>Terms of Use / Legal Notice</h1>
-      <p style={{ color: "#6b7280" }}>使用条款 / 法律声明 — the English text below is authoritative in this build.</p>
       <ol style={{ lineHeight: 1.7 }}>
         <li><b>Views belong to the speaker.</b> Except for content that cites an official source, nothing on this platform constitutes a verified factual statement. Opinions are those of their individual authors only.</li>
         <li><b>No donations, no funding.</b> This platform accepts no donations or funding of any kind, in order to remain neutral and independent.</li>
@@ -36,8 +35,8 @@ export default function LegalPage() {
         <li>Follow-ups and challenges must state their basis and pass the same checks.</li>
         <li>Anonymous posting is allowed; anonymity does not exempt anyone.</li>
       </ol>
-      <p style={{ color: "#6b7280", fontSize: 13 }}>
-        If your IP is in a place without freedom of speech, this platform does not recommend or encourage participation. You are welcome to read only.
+      <p style={{ background: "#f3f4f6", borderRadius: 8, padding: 14, fontSize: 14, lineHeight: 1.55, color: "#374151" }}>
+        One gentle note: if you are connecting from a place where freedom of speech is restricted, we neither recommend nor encourage taking part — please put your own safety first. You are always very welcome just to read.
       </p>
     </div>
   );

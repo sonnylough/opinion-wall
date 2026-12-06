@@ -13,11 +13,10 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { LEADERS, boardLeaders, countriesOf, flagEmoji, gradeFromVotes, shareFromVotes, scoreFromVotes, Leader } from "@/data/leaders";
+import { LEADERS, boardLeaders, countriesOf, gradeFromVotes, shareFromVotes, scoreFromVotes, Leader } from "@/data/leaders";
 import { useApp, leaderName, countryName } from "@/lib/store";
 import { CONTINENTS, CONTINENT_ZH } from "@/lib/i18n";
-import { LeaderPhoto } from "@/components/Avatar";
-import HelpPopup from "@/components/HelpPopup";
+import { LeaderPhoto, FlagImg } from "@/components/Avatar";
 
 const PAGE = 20;
 
@@ -35,7 +34,7 @@ function LeaderCard({ leader, pos, neg }: { leader: Leader; pos: number; neg: nu
       href={`/leader/${leader.slug}/`}
       style={{ textDecoration: "none", color: "inherit", background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, overflow: "hidden", display: "block" }}
     >
-      <LeaderPhoto name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={leader.photoFile} grade={grade} />
+      <LeaderPhoto name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={leader.photoFile} grade={grade} posShare={share} totalVotes={total} />
       <div style={{ padding: "8px 8px 10px" }}>
         <div
           className="ow-serif"
@@ -44,7 +43,7 @@ function LeaderCard({ leader, pos, neg }: { leader: Leader; pos: number; neg: nu
           {leaderName(leader, lang)}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: "#6b7280", marginTop: 2, minWidth: 0 }}>
-          <span>{flagEmoji(leader.countryCode)}</span>
+          <FlagImg code={leader.countryCode} width={20} height={15} alt={countryName(leader, lang)} />
           <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{countryName(leader, lang)}</span>
           <span
             title={countryName(leader, lang)}
@@ -61,6 +60,49 @@ function LeaderCard({ leader, pos, neg }: { leader: Leader; pos: number; neg: nu
         </div>
       </div>
     </Link>
+  );
+}
+
+// Short codes shown in the emblem circles of the Global / Regional
+// sections of the country panel (Muse version). No logo images —
+// initials only (e.g. no FIFA trademark image).
+const ORG_SHORT: Record<string, string> = {
+  "United Nations": "UN",
+  "World Health Organization": "WHO",
+  "International Atomic Energy Agency": "IAEA",
+  "World Bank": "WB",
+  "International Monetary Fund": "IMF",
+  "World Trade Organization": "WTO",
+  "Asia-Pacific Economic Cooperation": "APEC",
+  OPEC: "OPEC",
+  FIFA: "FIFA",
+  "International Olympic Committee": "IOC",
+  "European Union": "EU",
+  NATO: "NATO",
+  "Asian Football Confederation": "AFC",
+  UEFA: "UEFA",
+  "Olympic Council of Asia": "OCA",
+  "European Olympic Committees": "EOC",
+  "Panam Sports": "PS",
+  "Association of National Olympic Committees of Africa": "ANOCA",
+  "World Aquatics": "WAQ",
+  "World Athletics": "WAT",
+};
+
+function OrgEmblem({ code }: { code: string }) {
+  return (
+    <span
+      aria-hidden
+      style={{
+        display: "inline-flex", alignItems: "center", justifyContent: "center",
+        width: 26, height: 26, minWidth: 26, borderRadius: "50%",
+        background: "#eef2f7", border: "1px solid #cbd5e1",
+        fontSize: code.length > 3 ? 8 : 10, fontWeight: 700, color: "#10233f",
+        letterSpacing: 0, flexShrink: 0,
+      }}
+    >
+      {code}
+    </span>
   );
 }
 
@@ -83,7 +125,7 @@ export default function HomePage() {
     if (filter) {
       if (filter.type === "continent") list = list.filter((l) => l.continent === filter.value);
       else if (filter.type === "country") list = list.filter((l) => l.countryCode === filter.value);
-      else if (filter.type === "org") list = list.filter((l) => l.org || l.continent === filter.value);
+      else if (filter.type === "org") list = list.filter((l) => l.countryEn === filter.value);
     }
     const q = query.trim().toLowerCase();
     if (q) {
@@ -160,7 +202,6 @@ export default function HomePage() {
 
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto", padding: "16px 16px 24px" }}>
-      <HelpPopup />
       <div style={{ fontSize: 13, color: "#6b7280", marginBottom: 8 }}>{t("home")}</div>
 
       <input
@@ -172,11 +213,8 @@ export default function HomePage() {
       />
 
       <h1 className="ow-title">{t("rankingTitle")}</h1>
-      <p style={{ textAlign: "center", color: "#6b7280", margin: "0 0 16px", fontSize: 14 }}>
-        {t("rankingSubtitle")}
-      </p>
 
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 8 }}>
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 8, marginTop: 16 }}>
         <button
           onClick={() => setPanelOpen((v) => !v)}
           aria-expanded={panelOpen}
@@ -198,32 +236,61 @@ export default function HomePage() {
 
       {panelOpen && (
         <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: 16, marginBottom: 16 }}>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-            <button onClick={() => { setFilter(null); setShown(PAGE); setPanelOpen(false); }} style={chipStyle(!filter)}>{t("allCountries")}</button>
-            <button onClick={() => { setFilter({ type: "org", value: "Global" }); setShown(PAGE); setPanelOpen(false); }} style={chipStyle(filter?.value === "Global")}>🌐 {t("global")}</button>
-            <button onClick={() => { setFilter({ type: "org", value: "Regional" }); setShown(PAGE); setPanelOpen(false); }} style={chipStyle(filter?.value === "Regional")}>🏛️ {t("regional")}</button>
-          </div>
-          {CONTINENTS.map((c) => {
-            const list = countries.filter((x) => x.continent === c);
+          {/* "All countries" — black pill with a checkmark when active. */}
+          <button
+            onClick={() => { setFilter(null); setShown(PAGE); setPanelOpen(false); }}
+            aria-pressed={!filter}
+            style={{
+              padding: "8px 16px", borderRadius: 999, cursor: "pointer", fontSize: 14, fontWeight: !filter ? 700 : 400,
+              border: "none", background: !filter ? "#111827" : "#f3f4f6", color: !filter ? "#fff" : "#111827", marginBottom: 12,
+            }}
+          >
+            {t("allCountries")}{!filter ? " ✓" : ""}
+          </button>
+          {(["Global", "Regional", ...CONTINENTS] as const).map((section) => {
+            const list = countries.filter((x) => x.continent === section);
             if (!list.length) return null;
+            const isOrgSection = section === "Global" || section === "Regional";
+            const title = isOrgSection
+              ? (section === "Global" ? t("global") : t("regional"))
+              : (lang === "zh-CN" || lang === "zh-TW" ? CONTINENT_ZH[section as keyof typeof CONTINENT_ZH] ?? section : section);
             return (
-              <div key={c} style={{ marginBottom: 12 }}>
+              <div key={section} style={{ marginBottom: 12 }}>
                 <button
-                  onClick={() => { setFilter({ type: "continent", value: c }); setShown(PAGE); setPanelOpen(false); }}
+                  onClick={() => { setFilter({ type: "continent", value: section }); setShown(PAGE); setPanelOpen(false); }}
                   style={{ background: "none", border: "none", fontWeight: 700, fontSize: 15, cursor: "pointer", padding: "4px 0", color: "#10233f" }}
                 >
-                  {lang === "zh-CN" || lang === "zh-TW" ? CONTINENT_ZH[c] : c} ▸
+                  {title}
                 </button>
                 <div className="ow-country-grid">
-                  {list.map((x) => (
-                    <button
-                      key={x.code + x.en}
-                      onClick={() => { setFilter({ type: "country", value: x.code }); setShown(PAGE); setPanelOpen(false); }}
-                      style={{ textAlign: "left", padding: "6px 8px", borderRadius: 6, border: "1px solid #e5e7eb", background: "#f9fafb", cursor: "pointer", fontSize: 13, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
-                    >
-                      {flagEmoji(x.code)} {lang === "zh-CN" || lang === "zh-TW" ? x.zh : x.en} ({x.count})
-                    </button>
-                  ))}
+                  {list.map((x) => {
+                    const active = filter?.type === "org" && filter.value === x.en;
+                    return (
+                      <button
+                        key={x.code + x.en}
+                        onClick={() => {
+                          setFilter(isOrgSection ? { type: "org", value: x.en } : { type: "country", value: x.code });
+                          setShown(PAGE); setPanelOpen(false);
+                        }}
+                        aria-pressed={active}
+                        style={{
+                          display: "flex", alignItems: "center", gap: 6, textAlign: "left", padding: "6px 8px",
+                          borderRadius: 6, border: active ? "2px solid #10233f" : "1px solid #e5e7eb",
+                          background: active ? "#e4f1fa" : "#f9fafb", cursor: "pointer", fontSize: 13, minWidth: 0,
+                          whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+                        }}
+                      >
+                        {isOrgSection ? (
+                          <OrgEmblem code={ORG_SHORT[x.en] || x.en.slice(0, 2).toUpperCase()} />
+                        ) : (
+                          <FlagImg code={x.code} width={20} height={15} alt={x.en} />
+                        )}
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+                          {lang === "zh-CN" || lang === "zh-TW" ? x.zh : x.en}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             );
@@ -254,12 +321,4 @@ export default function HomePage() {
       )}
     </div>
   );
-}
-
-function chipStyle(active: boolean): React.CSSProperties {
-  return {
-    padding: "8px 14px", borderRadius: 999, cursor: "pointer", fontSize: 14,
-    border: active ? "2px solid #10233f" : "1px solid #d1d5db",
-    background: active ? "#e4f1fa" : "#fff", fontWeight: active ? 700 : 400,
-  };
 }

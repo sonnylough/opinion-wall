@@ -1,8 +1,11 @@
 // Opinion Wall — "We need your help" popup.
 // Auto-pops ONCE on first homepage open (seen mark lives on the device
-// record, lib/device.ts); a manual Points Rules click reopens it. Slim:
-// big title + the one important sentence + "More detail" at the very
-// bottom. No "join us", no limited-time wording.
+// record, lib/device.ts); a manual Points Rules click reopens it via the
+// "ow:open-help" window event (Header dispatches it). Layout matches the
+// Muse reference exactly: serif title + ✕ top-right, GREEN box with the
+// bold dark-green brief, GREY box with the safety note, full-width BLACK
+// PILL "More detail →" to /points. No separate Close button, no plain
+// IP note outside the grey box.
 
 "use client";
 
@@ -16,7 +19,13 @@ export default function HelpPopup() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (!hasSeenHelp()) setOpen(true);
+    const reopen = () => setOpen(true);
+    window.addEventListener("ow:open-help", reopen);
+    // Auto-pop ONCE, on the homepage only (first homepage open). The
+    // manual reopen (Points Rules -> "ow:open-help") works from any page.
+    const isHome = window.location.pathname.replace(/\/$/, "") === "";
+    if (isHome && !hasSeenHelp()) setOpen(true);
+    return () => window.removeEventListener("ow:open-help", reopen);
   }, []);
 
   if (!open) return null;
@@ -38,23 +47,29 @@ export default function HelpPopup() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        style={{ background: "#fff", borderRadius: 16, maxWidth: 480, width: "100%", padding: 24, boxShadow: "0 20px 60px rgba(0,0,0,.3)" }}
+        style={{ background: "#fff", borderRadius: 16, maxWidth: 480, width: "100%", padding: 24, boxShadow: "0 20px 60px rgba(0,0,0,.3)", position: "relative" }}
       >
-        <h2 style={{ fontSize: 26, margin: "0 0 12px", color: "#10233f" }}>{t("helpTitle")}</h2>
-        <p style={{ background: "#e8f5e9", borderRadius: 8, padding: 12, fontSize: 15, fontWeight: 600, lineHeight: 1.5, color: "#14532d" }}>
+        <button
+          onClick={dismiss}
+          aria-label="Close"
+          style={{ position: "absolute", top: 12, right: 12, border: "none", background: "transparent", fontSize: 20, cursor: "pointer", color: "#6b7280", lineHeight: 1 }}
+        >
+          ✕
+        </button>
+        <h2 style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontSize: 26, margin: "0 24px 16px 0", color: "#10233f" }}>{t("helpTitle")}!</h2>
+        <p style={{ background: "#e8f5e9", borderRadius: 8, padding: 14, fontSize: 15, fontWeight: 700, lineHeight: 1.5, color: "#14532d", margin: "0 0 12px" }}>
           {t("helpBrief")}
         </p>
-        <p style={{ fontSize: 13, color: "#6b7280", lineHeight: 1.5 }}>
-          If your IP is in a place without freedom of speech, we do not recommend or encourage participation — you are welcome to read only.
+        <p style={{ background: "#f3f4f6", borderRadius: 8, padding: 14, fontSize: 14, lineHeight: 1.55, color: "#374151", margin: "0 0 16px" }}>
+          {t("helpIpNote")}
         </p>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16 }}>
-          <button onClick={dismiss} style={{ padding: "10px 16px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", cursor: "pointer" }}>
-            {t("close")}
-          </button>
-          <Link href="/points" onClick={dismiss} style={{ color: "#2563eb", fontWeight: 700, textDecoration: "none" }}>
-            {t("moreDetail")} →
-          </Link>
-        </div>
+        <Link
+          href="/points"
+          onClick={dismiss}
+          style={{ display: "block", textAlign: "center", background: "#111827", color: "#fff", fontWeight: 700, textDecoration: "none", borderRadius: 999, padding: "12px 20px", fontSize: 15 }}
+        >
+          {t("moreDetail")} →
+        </Link>
       </div>
     </div>
   );

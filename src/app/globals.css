@@ -12,19 +12,47 @@ input, textarea { font-family: inherit; }
 }
 
 /* ---- Opinion Wall homepage (Muse v74 look) ---- */
-/* Centered serif ranking title, one line: shrinks with the viewport so
-   it never overflows on mobile (desktop ~44px). */
+/* Centered serif ranking title, one line, NO vw sizing: vw-driven sizes
+   made the glyphs look stretched/flat vs the Muse version, so the size
+   is fixed per breakpoint (desktop 44px, tablet 30px, small 20px,
+   phone 17px) and verified by screenshot to fill one line. */
 .ow-title {
   font-family: Georgia, "Times New Roman", serif;
   font-weight: 700;
   text-align: center;
   color: #10233f;
-  font-size: clamp(18px, 4.8vw, 44px);
+  font-size: 44px;
   line-height: 1.15;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   margin: 8px 0 4px;
+}
+@media (max-width: 900px) {
+  .ow-title { font-size: 30px; }
+}
+@media (max-width: 640px) {
+  .ow-title { font-size: 20px; }
+}
+@media (max-width: 480px) {
+  .ow-title { font-size: 17px; }
+}
+/* Hamburger: mobile only (Muse version has no ☰ on desktop). */
+.ow-hamburger { display: none; }
+@media (max-width: 768px) {
+  .ow-hamburger { display: block; }
+  /* Muse mobile header is one row: logo, Language, Login/avatar, ☰.
+     Legal / Points / Submit / Sign up / Log out live in the ☰ menu. */
+  .ow-nav-desktop { display: none !important; }
+}
+/* Language panel grid: 6 per row on desktop (Muse version), 3 on small. */
+.ow-lang-grid {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+@media (max-width: 640px) {
+  .ow-lang-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 /* Leader board grid: desktop 10 per row, large tablet 8, tablet 6,
    small 4, phone 3. */

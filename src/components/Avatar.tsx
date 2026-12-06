@@ -63,11 +63,103 @@ export function GhostAvatar({ size = 28 }: { size?: number }) {
   );
 }
 
+// Real flag image (flagcdn PNG). Emoji flags render as "US"/"CN" letter
+// pairs on Windows Chrome, so flags are always <img> here. Hides itself
+// on load error instead of showing a broken image.
+export function FlagImg({ code, width = 20, height = 15, alt }: { code: string; width?: number; height?: number; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  const src = code ? `https://flagcdn.com/w${width <= 20 ? 40 : 80}/${code.toLowerCase()}.png` : "";
+  if (!src || failed) return null;
+  return (
+    <img
+      src={src}
+      alt={alt}
+      data-flag={code}
+      width={width}
+      height={height}
+      loading="lazy"
+      onError={() => setFailed(true)}
+      style={{ width, height, objectFit: "cover", borderRadius: 2, display: "inline-block", verticalAlign: "middle", flexShrink: 0 }}
+    />
+  );
+}
+
+// Stage lighting (Muse version, Scheme 2, 2026-12-05 — the scheme Li
+// chose: pure CSS hard-light, NOT AI relighting (Scheme 1) or WebGL
+// (Scheme 3)). Two layers per lit state, exactly the DramaticPortrait
+// design: a hard-light gradient + a radial halo/vignette. Only when
+// totalVotes >= 3: share >= 65 → warm gold light from the top,
+// share <= 35 → cold cyan light from the bottom, 36–64 → flat.
+// 0.7s transition; homepage cards + detail avatars stay in sync.
+export function lightingMode(posShare?: number, totalVotes?: number): "top" | "bottom" | "neutral" {
+  const total = totalVotes ?? 0;
+  const share = posShare ?? 50;
+  if (total < 3) return "neutral";
+  if (share >= 65) return "top";
+  if (share <= 35) return "bottom";
+  return "neutral";
+}
+
+function lightFilter(mode: "top" | "bottom" | "neutral"): string | undefined {
+  if (mode === "top") return "contrast(1.15) brightness(1.05) saturate(1.1)";
+  if (mode === "bottom") return "contrast(1.3) brightness(0.85) saturate(0.5)";
+  return undefined;
+}
+
+function StageLight({ posShare, totalVotes }: { posShare?: number; totalVotes?: number }) {
+  const mode = lightingMode(posShare, totalVotes);
+  if (mode === "top") {
+    return (
+      <>
+        <span
+          aria-hidden
+          style={{
+            position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
+            mixBlendMode: "hard-light", transition: "opacity 0.7s",
+            background: "linear-gradient(to bottom, rgba(254, 240, 138, 0.9) 0%, rgba(251, 191, 36, 0.25) 55%, rgba(15, 23, 42, 0.45) 100%)",
+          }}
+        />
+        <span
+          aria-hidden
+          style={{
+            position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
+            transition: "opacity 0.7s",
+            background: "radial-gradient(ellipse 80% 55% at 50% 0%, rgba(255, 255, 255, 0.65) 0%, transparent 70%)",
+          }}
+        />
+      </>
+    );
+  }
+  if (mode === "bottom") {
+    return (
+      <>
+        <span
+          aria-hidden
+          style={{
+            position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
+            mixBlendMode: "hard-light", transition: "opacity 0.7s",
+            background: "linear-gradient(to top, rgba(34, 211, 238, 0.85) 0%, rgba(15, 23, 42, 0.45) 55%, rgba(2, 6, 23, 0.95) 100%)",
+          }}
+        />
+        <span
+          aria-hidden
+          style={{
+            position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
+            transition: "opacity 0.7s",
+            background: "radial-gradient(circle at 50% 80%, transparent 30%, rgba(0, 0, 0, 0.78) 100%)",
+          }}
+        />
+      </>
+    );
+  }
+  return null;
+}
+
 export function LeaderPhoto({
-  name, nameZh, lang, photoFile, grade,
+  name, nameZh, lang, photoFile, grade, posShare, totalVotes,
 }: {
   name: string; nameZh: string; lang: string; photoFile?: string;
-  grade?: string;
+  grade?: string; posShare?: number; totalVotes?: number;
 }) {
   // Vertical portrait card photo (Muse v74 homepage / detail left
   // column): 3:4 portrait, full card width, Wikimedia 250px thumb,
@@ -87,7 +179,7 @@ export function LeaderPhoto({
           alt={label}
           loading="lazy"
           onError={() => setFailed(true)}
-          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilter(lightingMode(posShare, totalVotes)), transition: "filter 0.7s" }}
         />
       ) : (
         <span
@@ -101,10 +193,11 @@ export function LeaderPhoto({
           {initialOf(label, lang)}
         </span>
       )}
+      <StageLight posShare={posShare} totalVotes={totalVotes} />
       {grade && (
         <span
           style={{
-            position: "absolute", top: 6, left: 6, width: 22, height: 22,
+            position: "absolute", top: 6, left: 6, width: 22, height: 22, zIndex: 2,
             borderRadius: "50%", background: gradeColor[grade] || "#9ca3af",
             color: "#fff", fontSize: 11, fontWeight: 800,
             display: "flex", alignItems: "center", justifyContent: "center",
@@ -119,10 +212,10 @@ export function LeaderPhoto({
 }
 
 export function LeaderAvatar({
-  name, nameZh, lang, photoFile, size = 72, grade,
+  name, nameZh, lang, photoFile, size = 72, grade, posShare, totalVotes,
 }: {
   name: string; nameZh: string; lang: string; photoFile?: string;
-  size?: number; grade?: string;
+  size?: number; grade?: string; posShare?: number; totalVotes?: number;
 }) {
   const [failed, setFailed] = useState(false);
   const label = lang === "zh-CN" || lang === "zh-TW" ? nameZh : name;
@@ -140,7 +233,7 @@ export function LeaderAvatar({
           height={size}
           loading="lazy"
           onError={() => setFailed(true)}
-          style={{ width: size, height: size, objectFit: "cover", borderRadius: 8, display: "block" }}
+          style={{ width: size, height: size, objectFit: "cover", borderRadius: 8, display: "block", filter: lightFilter(lightingMode(posShare, totalVotes)), transition: "filter 0.7s" }}
         />
       ) : (
         <span
@@ -154,10 +247,11 @@ export function LeaderAvatar({
           {initialOf(label, lang)}
         </span>
       )}
+      <StageLight posShare={posShare} totalVotes={totalVotes} />
       {grade && (
         <span
           style={{
-            position: "absolute", top: -6, left: -6, width: 22, height: 22,
+            position: "absolute", top: -6, left: -6, width: 22, height: 22, zIndex: 2,
             borderRadius: "50%", background: gradeColor[grade] || "#9ca3af",
             color: "#fff", fontSize: 11, fontWeight: 800,
             display: "flex", alignItems: "center", justifyContent: "center",

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { AppProvider } from "@/lib/store";
 import Header, { Footer } from "@/components/Header";
+import HelpPopup from "@/components/HelpPopup";
 
 export const metadata: Metadata = {
   title: "Opinion Wall — Global Politicians Reputation Ranking",
@@ -17,6 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Header />
           <main>{children}</main>
           <Footer />
+          <HelpPopup />
         </AppProvider>
       </body>
     </html>

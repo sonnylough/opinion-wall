@@ -102,43 +102,49 @@ export default function SubmitPage() {
   };
 
   return (
-    <div style={{ maxWidth: 640, margin: "0 auto", padding: "24px 16px" }}>
-      <h1 style={{ color: "#10233f" }}>{t("submitFigure")}</h1>
-      {!user && (
-        <p style={{ background: "#fef3c7", borderRadius: 8, padding: 12 }}>
-          Please <Link href="/login">log in</Link> or <Link href="/signup">{t("signUpNow")}</Link> to nominate a figure.
-        </p>
-      )}
-      <p style={{ color: "#6b7280" }}>
-        Submit a name or a Wikipedia link only. Never upload a local image — portraits come from Wikimedia Commons (public domain / CC0 / CC BY) only.
-        The figure is checked live against Wikipedia / Wikidata (must be a real person, deduped by Wikidata QID).
-      </p>
-      {user && (
-        <p style={{ fontSize: 13, color: "#374151" }}>
-          {user.certified
-            ? "You are a Certified Contributor ★ — no daily nomination limit."
-            : `Daily limit: 3 nominations per day (you have ${Math.min(5, user.nominations)}/5 valid nominations toward certification).`}
-        </p>
-      )}
-      <input
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        placeholder="Name or https://en.wikipedia.org/wiki/…"
-        style={{ display: "block", width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 15 }}
-      />
-      <button
-        onClick={() => void submit()}
-        disabled={!user || busy}
-        style={{ marginTop: 12, padding: "12px 20px", borderRadius: 8, border: "none", background: user ? "#111827" : "#9ca3af", color: "#fff", fontWeight: 700, cursor: user ? "pointer" : "not-allowed" }}
-      >
-        {busy ? "Checking Wikipedia / Wikidata…" : t("submit")}
-      </button>
-      {checked && (
-        <p style={{ marginTop: 12, fontSize: 14 }}>
-          Verified: <a href={checked.wikiUrl} target="_blank" rel="noopener noreferrer">{checked.name}</a> · {checked.qid}
-        </p>
-      )}
-      {msg && <p style={{ marginTop: 12, fontSize: 14 }}>{msg}</p>}
+    <div style={{ maxWidth: 600, margin: "0 auto", padding: "24px 16px" }}>
+      <div style={{ fontSize: 13, color: "#6b7280", marginBottom: 16 }}>
+        <Link href="/" style={{ color: "#6b7280", textDecoration: "none" }}>{t("home")}</Link>
+        {" › "}{t("submitFigure")}
+      </div>
+      <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: "28px 28px 24px" }}>
+        <h1 style={{ fontFamily: "Georgia, 'Times New Roman', serif", color: "#10233f", textAlign: "center", fontSize: 30, margin: "0 0 12px" }}>{t("submitFigure")}</h1>
+        <p style={{ color: "#4b5563", fontSize: 14, lineHeight: 1.6, margin: "0 0 20px" }}>{t("submitDesc")}</p>
+        {!user && (
+          <div style={{ background: "#f3f4f6", borderRadius: 8, padding: 16, textAlign: "center" }}>
+            <p style={{ fontSize: 14, color: "#374151", margin: "0 0 12px" }}>{t("submitLoginOnly")}</p>
+            <Link href="/login" style={{ display: "inline-block", padding: "10px 22px", borderRadius: 999, background: "#111827", color: "#fff", textDecoration: "none", fontWeight: 700, fontSize: 14 }}>{t("logInSignUp")}</Link>
+          </div>
+        )}
+        {user && (
+          <>
+            <p style={{ fontSize: 13, color: "#374151" }}>
+              {user.certified
+                ? "You are a Certified Contributor ★ — no daily nomination limit."
+                : `Daily limit: 3 nominations per day (you have ${Math.min(5, user.nominations)}/5 valid nominations toward certification).`}
+            </p>
+            <input
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              placeholder="Name or https://en.wikipedia.org/wiki/…"
+              style={{ display: "block", width: "100%", boxSizing: "border-box", padding: "12px 14px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 15 }}
+            />
+            <button
+              onClick={() => void submit()}
+              disabled={busy}
+              style={{ marginTop: 12, padding: "12px 20px", borderRadius: 8, border: "none", background: "#111827", color: "#fff", fontWeight: 700, cursor: "pointer" }}
+            >
+              {busy ? "Checking Wikipedia / Wikidata…" : t("submit")}
+            </button>
+            {checked && (
+              <p style={{ marginTop: 12, fontSize: 14 }}>
+                Verified: <a href={checked.wikiUrl} target="_blank" rel="noopener noreferrer">{checked.name}</a> · {checked.qid}
+              </p>
+            )}
+            {msg && <p style={{ marginTop: 12, fontSize: 14 }}>{msg}</p>}
+          </>
+        )}
+      </div>
     </div>
   );
 }

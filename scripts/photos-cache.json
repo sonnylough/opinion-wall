@@ -1,0 +1,2742 @@
+{
+  "donald-trump": {
+    "file": "Donald Trump official portrait.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "xi-jinping": {
+    "file": "Xi Jinping in 2025.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "gavin-newsom": {
+    "file": "Governor_of_California_Gavin_Newsom_(cropped_3x4).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ron-desantis": {
+    "file": "Ron_DeSantis_official_photo.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "jd-vance": {
+    "file": "March_2026_Official_Vice_Presidential_Portrait_of_JD_Vance_(medium_crop)_(2).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mike-johnson": {
+    "file": "Speaker_Mike_Johnson_Official_Portrait_(cropped)(b).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "hakeem-jeffries": {
+    "file": "Rep-Hakeem-Jeffries-Official-Portrait_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "chuck-schumer": {
+    "file": "Chuck_Schumer_official_photo.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "john-thune": {
+    "file": "John_Thune_117th_Congress_portrait.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "marco-rubio": {
+    "file": "Official_portrait_of_Secretary_Marco_Rubio_(cropped)(2).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "pete-hegseth": {
+    "file": "Pete_Hegseth_Official_Portrait.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "scott-bessent": {
+    "file": "Official_portrait_of_Treasury_Secretary_Scott_Bessent_(borderless)_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "pam-bondi": {
+    "file": "Pam_Bondi_official_portrait_(cropped)(2).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "kristi-noem": {
+    "file": "Official_Portrait_of_Secretary_Kristi_Noem.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "robert-kennedy-jr": {
+    "file": "Robert_F._Kennedy_Jr.,_official_portrait_(2025)_(cropped_3-4)_(b).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "bernie-sanders": {
+    "file": "Bernie_Sanders_February_2026_(cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ted-cruz": {
+    "file": "Ted_Cruz_official_116th_portrait_(3x4_cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "alexandria-ocasio-cortez": {
+    "file": "Alexandria_Ocasio-Cortez_Official_Portrait.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "greg-abbott": {
+    "file": "Greg_Abbott_at_NASA_2024_(3x4_cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "andy-beshear": {
+    "file": "Andy_Beshear_in_April_2026_(cropped_2).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "wes-moore": {
+    "file": "Wes_Moore_Official_Governor_Portrait.jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "jared-polis": {
+    "file": "Jared_Polis_in_2026.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "maura-healey": {
+    "file": "Maura_Healey,_official_portrait,_governor.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "josh-shapiro": {
+    "file": "Gov._Shapiro.jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "tim-walz": {
+    "file": "Governor_Tim_Walz_2026.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "j-b-pritzker": {
+    "file": "Governor_JB_Pritzker_Official_Portrait.jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "gretchen-whitmer": {
+    "file": "8R4A9872_(53367444225)_(Whitmer1).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "lai-ching-te": {
+    "file": "賴清德總統_1.jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "glenn-youngkin": {
+    "file": "Youngkin_Governor_Portrait.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "cho-jung-tai": {
+    "file": "卓榮泰院長_2.jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "vladimir-putin": {
+    "file": "Vladimir_Putin_(2026_02_23)_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "volodymyr-zelenskyy": {
+    "file": "Volodymyr_Zelensky_2022_official_portrait_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "friedrich-merz": {
+    "file": "2024-08-21_Friedrich_Merz_in_Erfurt_2024_STP_3041_by_Stepro_(3x4_cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "emmanuel-macron": {
+    "file": "Emmanuel_Macron_2025_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "frank-walter-steinmeier": {
+    "file": "Frank-Walter_Steinmeier_2026.jpeg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "giorgia-meloni": {
+    "file": "Giorgia_Meloni_Official_2024_(cropped).jpg",
+    "license": "CC BY 3.0 it",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "pedro-sanchez": {
+    "file": "Pedro_Sánchez_2026_Portrait_(3x4_cropped).jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "charles-iii": {
+    "file": "King_Charles_III_(July_2023).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "droupadi-murmu": {
+    "file": "President_of_India_Droupadi_Murmu_official_portrait_(cropped).jpg",
+    "license": "GODL-India",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "luiz-inacio-lula-da-silva": {
+    "file": "Foto_oficial_de_Luiz_Inácio_Lula_da_Silva_(mais_estreita).jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "keir-starmer": {
+    "file": "Prime_Minister_Keir_Starmer_Portrait_(cropped).jpg",
+    "license": "OGL 3",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "narendra-modi": {
+    "file": "The_official_portrait_of_Shri_Narendra_Modi,_the_Prime_Minister_of_the_Republic_of_India.jpg",
+    "license": "GODL-India",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "justin-trudeau": {
+    "file": "Prime_Minister_Trudeau's_message_on_Christmas_2023_(0m29s)_(cropped).jpg",
+    "license": "CC BY 3.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "claudia-sheinbaum": {
+    "file": "Claudia_Sheinbaum_(2025)_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "anthony-albanese": {
+    "file": "Anthony_Albanese_portrait_(re-crop).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mark-carney": {
+    "file": "Mark_Carney_Argentina_v_Spain_19_July_2026-303_(3x4_close_up_cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "christopher-luxon": {
+    "file": "LUXON,_Christopher_-_Botany_(cropped).png",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "sanae-takaichi": {
+    "file": "Official_portrait_of_Sanae_Takaichi,_Prime_Minister_of_Japan_(HD).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "lee-jae-myung": {
+    "file": "President_Lee_Jae_Myung_20260306.jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "naruhito": {
+    "file": "Emperor_Naruhito_20250611_(54582524056,_cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "prabowo-subianto": {
+    "file": "Prabowo_Subianto_2024_official_portrait.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "anwar-ibrahim": {
+    "file": "Anwar_Ibrahim_in_June_2026.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ferdinand-marcos-jr": {
+    "file": "Portrait_of_President_Ferdinand_R._Marcos,_Jr_(cropped2).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "lawrence-wong": {
+    "file": "Prime_Minister_of_Singapore_Lawrence_Wong_250530-D-PM193-4275_(2025).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "to-lam": {
+    "file": "Tô_Lâm_20260519_(cropped).jpg",
+    "license": "GODL-India",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "anutin-charnvirakul": {
+    "file": "Anutin_Charnvirakul_September_2026_(cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "recep-tayyip-erdogan": {
+    "file": "Turkish_President_Recep_Tayyip_Erdoğan_in_January_2024_(cropped).jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "benjamin-netanyahu": {
+    "file": "Benjamin_Netanyahu,_February_2023_(cropped)(b).jpg",
+    "license": "CC BY-SA 3.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "cyril-ramaphosa": {
+    "file": "",
+    "license": "",
+    "tier": "missing",
+    "note": "no free lead image"
+  },
+  "mohamed-bin-zayed": {
+    "file": "Mohamed_bin_Zayed_Al_Nahyan_-_2024_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "bola-tinubu": {
+    "file": "Bola_Tinubu_portrait.jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "william-ruto": {
+    "file": "President_Ruto_Potrait_2022_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "gabriel-boric": {
+    "file": "Retrato_Oficial_Presidente_Boric_Font.jpg",
+    "license": "CC BY 3.0 cl",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "javier-milei": {
+    "file": "Javier_Milei_in_pull-aside_meeting_at_the_United_Nations_Headquarters_(3x4_cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "gustavo-petro": {
+    "file": "Foto_Oficial_Presidente_Gustavo_Petro_(3x4_cropped).jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ursula-von-der-leyen": {
+    "file": "Ursula_von_der_Leyen_2024.jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "dina-boluarte": {
+    "file": "Dina_Boluarte_2024.jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "karol-nawrocki": {
+    "file": "",
+    "license": "European Parliament",
+    "tier": "rejected",
+    "note": "license not free enough: European Parliament (candidate Karol_Nawrocki_i_Roberta_Metsola_(2026)_(cropped3).jpg)"
+  },
+  "roberta-metsola": {
+    "file": "",
+    "license": "European Parliament",
+    "tier": "rejected",
+    "note": "license not free enough: European Parliament (candidate Official_portrait_of_Roberta_Metsola_(3x4_cropped).jpg)"
+  },
+  "antonio-costa": {
+    "file": "Antonio_Costa_Portrait_2024_(cropped).jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "dick-schoof": {
+    "file": "Dick_Schoof_in_2025.jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "willem-alexander": {
+    "file": "King_Willem-Alexander_2025.jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "article": "Willem-Alexander of the Netherlands"
+  },
+  "daniel-noboa": {
+    "file": "Noboa_en_24_mayo_de_2026.jpg",
+    "license": "CC0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "viktor-orban": {
+    "file": "Viktor_Orbán_8_de_Febrero_(3x4_cropped).jpg",
+    "license": "CC0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "donald-tusk": {
+    "file": "Donald_Tusk_2025_(2).jpg",
+    "license": "CC BY 3.0 pl",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "jonas-gahr-store": {
+    "file": "Jonas_Gahr_Støre_under_åpningen_av_det_nye_regjeringskvartalet_130426_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ulf-kristersson": {
+    "file": "Ulf_Kristersson_June_2025_(cropped2).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "alexander-stubb": {
+    "file": "Finnish_President_Alexander_Stubb_arrives_to_the_South_Portico_of_the_White_House_for_a_meeting_with_President_Donald_Trump_(54732037329)_(cropped_2).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "petteri-orpo": {
+    "file": "Petteri-Orpo-01_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mette-frederiksen": {
+    "file": "Mette_Frederiksen_by_Christian_Ursilva_(2026).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "christian-stocker": {
+    "file": "Christian_Stocker.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "karl-nehammer": {
+    "file": "Karl_Nehammer_-_Buch_Wien_2025_(cropped).JPG",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "luc-frieden": {
+    "file": "",
+    "license": "European Parliament",
+    "tier": "rejected",
+    "note": "license not free enough: European Parliament (candidate Luc_Frieden_EP_2025_(cropped).jpg)"
+  },
+  "alexander-van-der-bellen": {
+    "file": "Am_23._September_2025_nahm_Außenministerin_Beate_Meinl-Reisinger_gemeinsam_mit_Bundespräsident_Alexander_Van_der_Bellen_(M)_und_Bundeskanzler_Christian_Stocker_(L)_(54813003241)_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "karin-keller-sutter": {
+    "file": "Karin_Keller-Sutter_(2026)_(cropped).jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "luis-montenegro": {
+    "file": "Luís_Montenegro,_2025.06.26_(01)_(cropped).jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "micheal-martin": {
+    "file": "Official_Photograph_of_Taoiseach_Micheál_Martin_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "kyriakos-mitsotakis": {
+    "file": "Kyriakos_Mitsotakis_2026.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "bart-de-wever": {
+    "file": "Bart_De_Wever,_2025.06.26_(02).jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "marcelo-rebelo-de-sousa": {
+    "file": "Marcelo_Rebelo_de_Sousa_(Web_Summit).jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "petr-pavel": {
+    "file": "Petr_Pavel.jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "peter-pellegrini": {
+    "file": "Peter_Pellegrini,_2024_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "robert-fico": {
+    "file": "Robert_Fico_in_2026.02.11_(P-068857-00-12)_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "edirama": {
+    "file": "Edi_Rama_2026_(cropped).jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "nikusor-dan": {
+    "file": "Nicusor_Dan_in_2026.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "aleksandar-vucic": {
+    "file": "Aleksandar_Vučić_2025_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "andrej-plenkovic": {
+    "file": "Andrej_Plenković.jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "zoran-milanovic": {
+    "file": "Službena_fotografija_predsjednika_Republike_Hrvatske_Zorana_Milanovića_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "albin-kurti": {
+    "file": "Albin_Kurti_2026_(cropped).jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "milorad-dodik": {
+    "file": "Milorad_Dodik_2026_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "vjosa-osmani": {
+    "file": "Vjosa_Osmani_portrait_(3x4_cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "maia-sandu": {
+    "file": "Maia_Sandu,_September_2025_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "salome-zourabichvili": {
+    "file": "Salome_Zourabichvili_in_2024_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mikheil-kavelashvili": {
+    "file": "Mikheil_Kavelashvili_-_President_of_Georgia.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "nikol-pashinyan": {
+    "file": "Kätlemine_Armeenia_peaminister_Pashinyan'iga_(552477480461).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "kristen-michal": {
+    "file": "Kristen_Michal_in_2026.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "nikolai-denkov": {
+    "file": "Nikolai_Denkov_official_portrait.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "edgars-rinkevics": {
+    "file": "Edgars_Rinkēvičs_in_2026.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "alar-karis": {
+    "file": "Alar_Karis,_February_18,_2026_(cropped).jpg",
+    "license": "GODL-India",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "zoran-zaev": {
+    "file": "Zoran_Zaev_official_portrait_2020_(cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "rosen-zhelyazkov": {
+    "file": "",
+    "license": "European Parliament",
+    "tier": "rejected",
+    "note": "license not free enough: European Parliament (candidate Rosen_Zhelyazkov_2025_(cropped_2).jpg)"
+  },
+  "rumen-radev": {
+    "file": "Official_portrait_of_Rumen_Radev_(2026)_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "hristijan-mickoski": {
+    "file": "Hristijan_Mickoski_official_portrait_2024_(cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "jakov-milovic": {
+    "file": "",
+    "license": "",
+    "tier": "missing",
+    "note": "no free lead image"
+  },
+  "kim-jong-un": {
+    "file": "Kim_Jong-un_and_Vladimir_Putin_(2023-09-13)_12_(cropped_2).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "tsai-ing-wen": {
+    "file": "Tsai_Ing-wen_2016_MOFA_Portrait.png",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ma-ying-jeou": {
+    "file": "Ma_Ying-jeou_MOFA_Presidential_Portrait_2008.png",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "wang-huning": {
+    "file": "Wang_Huning_2024.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "zhao-leji": {
+    "file": "Zhao_Leji_meets_Keir_Starmer_Jan_2026.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "cai-qi": {
+    "file": "2025年蔡奇书记.jpg",
+    "license": "GODL-India",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "li-xi": {
+    "file": "Li_Xi_(cropped)_(2025)_01.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "haitham-bin-tariq": {
+    "file": "Sultan_Haitham_bin_Tariq_(cropped).jpg",
+    "license": "OGL-om 1.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ding-xuexiang": {
+    "file": "Ding_Xuexiang_EU_2024_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "abdullah-ii": {
+    "file": "Abdullah_II_portrait_crop_3_at_10_Downing_Street_June_2025.jpg",
+    "license": "OGL 3",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "bashar-al-assad": {
+    "file": "Bashar_al-Assad_in_May_2024_(cropped).png",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "hamad-bin-isa": {
+    "file": "Bilateral_Meeting_with_King_Hamad_bin_Isa_Al_Khalifa_-_54551307222_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ahmed-al-sharaa": {
+    "file": "Ahmed_al-Sharaa,_President_of_Syria,_in_March_2026.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "masoud-pezeshkian": {
+    "file": "Masoud_Pezeshkian_2025_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "kassym-jomart-tokayev": {
+    "file": "President_Masato_Kanda_meets_with_Kazakhstan_President_Kassym-Jomart_Tokayev_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "shavkat-mirziyoyev": {
+    "file": "Vladimir_Putin_and_Shavkat_Mirziyoyev_(2025-05-09)_(Shavkat_Mirziyoyev_1).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ali-khamenei": {
+    "file": "Ali_Khamenei_Nowruz_message_official_portrait_1397_02_(3_x_4_cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "emomali-rahmon": {
+    "file": "Emomali_Rahmon_in_2026.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "sadyr-japarov": {
+    "file": "Sadyr_Japarov_(2024_Victory_Day,_cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "k-p-sharma-oli": {
+    "file": "The_Prime_Minister_of_Nepal,_Shri_KP_Sharma_Oli_at_Bangkok,_in_Thailand_on_April_04,_2025_(cropped).jpg",
+    "license": "GODL-India",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "muhammad-yunus": {
+    "file": "Muhammad_Yunus_speaking_at_Jamuna_State_Guesthouse,_Dhaka_2026-02-16_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "sheikh-hasina": {
+    "file": "Sheikh_Hasina_meets_Editors'_Guild_Bangladesh_and_Journalists'_Union_Ganabhaban_2024-01-03_(PID-0011626)_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ranil-wickremesinghe": {
+    "file": "President_Dr_Muizzu_meets_Sri_Lankan_President_Ranil_Wickremesinghe_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "anura-kumara-dissanayake": {
+    "file": "Dissanayake_2026.jpg",
+    "license": "GODL-India",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "sushila-karki": {
+    "file": "Sushila_Karki.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mohamed-muizzu": {
+    "file": "Dr_Muizzu_in_December_2023.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "thongloun-sisoulith": {
+    "file": "Thongloun_Sisoulith_meets_Putin_2026.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "hun-manet": {
+    "file": "Hun_Manet_on_May_30,_2025_(cropped_2).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "hun-sen": {
+    "file": "Hun_Sen_July_2019.jpg",
+    "license": "CC BY-SA 2.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "megawati-sukarnoputri": {
+    "file": "President_Megawati_Sukarnoputri_-_Indonesia.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "joko-widodo": {
+    "file": "Joko_Widodo_2019_official_portrait.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "chan-o-cha": {
+    "file": "Prayut_2022.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "paetongtarn-shinawatra": {
+    "file": "Paetongtarn_Shinawatra_HoS_Davos.jpg",
+    "license": "CC0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "jose-ramos-horta": {
+    "file": "Portrait_of_Jose_Ramos-Horta.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "hassanal-bolkiah": {
+    "file": "Sultan_Hassanal_Bolkiah_-_53857993945.jpg",
+    "license": "CC BY-SA 2.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "srettha-thavisin": {
+    "file": "Srettha_Thavisin_21_May_2024.jpg",
+    "license": "CC BY 3.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ishaq-dar": {
+    "file": "",
+    "license": "",
+    "tier": "rejected",
+    "note": "license not free enough:  (candidate GRM0109_(55546582110)_(cropped).jpg)"
+  },
+  "shehbaz-sharif": {
+    "file": "Economic_Cooperation_Organization_July_2025_-_1751655083_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "asif-ali-zardari": {
+    "file": "Asif_Ali_Zardari_-_2024_(3x4_cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "xanana-gusmao": {
+    "file": "PM_Kishida_meeting_with_PM_Gusmão_of_Timor-Leste_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "imran-khan": {
+    "file": "Prime_Minister_Imran_Khan_Adresses_the_Forum_01.jpg",
+    "license": "CC BY 3.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "yoweri-museveni": {
+    "file": "Museveni_July_2012_(3x4_cropped).jpg",
+    "license": "CC BY-SA 2.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "hassan-sheikh-mohamud": {
+    "file": "His_Excellency_President_Hassan_Sheikh_Mohamud_(3x4_cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mahmoud-abbas": {
+    "file": "Mahmoud_Abbas_2026-01-22.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "paul-kagame": {
+    "file": "Paul_Kagame_2024_(cropped).jpg",
+    "license": "CC BY-SA 2.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "felix-tshisekedi": {
+    "file": "Felix_Tshisekedi,_President_of_the_Democratic_Republic_of_the_Congo_(55078564106)_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "denis-sassou-nguesso": {
+    "file": "Denis_Sassou_Nguesso_on_April_29,_2026_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ali-bongo": {
+    "file": "President_Bongo_Ondimba_(52054341321)_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "brice-oligui-nguema": {
+    "file": "Brice_Oligui_Nguema_2025.png",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "faustin-archange-touadera": {
+    "file": "Visit_of_Faustin-Archange_Touadéra,_President_of_the_Central_African_Republic,_to_the_European_Commission_(P067074-430913,_cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "teodoro-obiang": {
+    "file": "2026_Teodoro_Obiang_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ismael-omar-gueller": {
+    "file": "Ismail_Omar_Guelleh_2018.jpg",
+    "license": "GODL-India",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "isaias-afwerki": {
+    "file": "Isaias_Afwerki_2024_(cropped).jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "abiy-ahmed": {
+    "file": "Prime_Minister_of_Ethiopia_Abiy_Ahmed_Ali_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "taye-atske-selassie": {
+    "file": "Taye_Atske_Selassie_MFA_Portrait.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "hakainde-hichilema": {
+    "file": "Hakainde_Hichilema_2022_(cropped).jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "john-mahama": {
+    "file": "John_Mahama_in_South_Korea_2026.jpeg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "santiago-pena": {
+    "file": "Santiago_Peña_junio_2026.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "salva-kiir": {
+    "file": "",
+    "license": "",
+    "tier": "missing",
+    "note": "no free lead image"
+  },
+  "irfaan-ali": {
+    "file": "Irfaan_Ali_(2026-10-29)_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "luis-arce": {
+    "file": "President_Luis_Arce.jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "nicolas-maduro": {
+    "file": "Nicolás_Maduro_official_portrait_(cropped_2).png",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "yamandu-orsi": {
+    "file": "Yamandú_Orsi_2025.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "maria-corina-machado": {
+    "file": "Nobel_Peace_Prize_2025_-_María_Corina_Machado_press_conference_(3x4_cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "edmundo-gonzalez": {
+    "file": "Edmundo_González_Urrutia.jpg",
+    "license": "CC BY-SA 2.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "daniel-ortega": {
+    "file": "Daniel_Ortega_on_July_20,_2024.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "xiomara-castro": {
+    "file": "Xiomara_Castro_2023.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "nayib-bukele": {
+    "file": "Presidente_Nayib_Bukele_(cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "bernardo-arevalo": {
+    "file": "Retrato_oficial_de_Presidente_Bernardo_Arévalo_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "nasry-asfura": {
+    "file": "Honduras_President_Nasry_Asfura.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "laurent-saint-cyr": {
+    "file": "Laurent_Saint-Cyr_2025.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mia-mottley": {
+    "file": "Foreign_Secretary_Yvette_Cooper_meets_with_Barbados_Prime_Minister_-_5535661749_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "luis-abinader": {
+    "file": "Sergio_Mattarella_e_Luis_Rodolfo_Abinader_al_Quirinale_2024_(2)_(cropped).jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "miguel-diaz-canel": {
+    "file": "Miguel_Diaz-Canel_on_July_7,_2025_(cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ralph-gonsalves": {
+    "file": "Ralph Gonsalves 2004.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "andrew-holness": {
+    "file": "Secretary_Rubio_Holds_Joint_Press_Availability_with_Jamaican_Prime_Minister_(54412137881)_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "gaston-browne": {
+    "file": "Gaston_Browne_Buckingham_Palace_reception_(3x4_cropped).jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "philip-davis": {
+    "file": "Philip_\\\"Brave\\\"_Davis_(profile).jpg",
+    "license": "",
+    "tier": "other",
+    "kept": true,
+    "thumbOk": false
+  },
+  "dickon-mitchell": {
+    "file": "Prime_Minister_of_Grenada_Mr._Dickon_Mitchell.jpg",
+    "license": "GODL-India",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "terrance-drew": {
+    "file": "",
+    "license": "",
+    "tier": "manual-drop",
+    "note": "only Commons portrait filename contains Taiwan — dropped per no-Taiwan rule"
+  },
+  "keith-mitchell": {
+    "file": "Keith_Mitchell_2014.png",
+    "license": "CC BY 3.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "alassane-ouattara": {
+    "file": "Alassane_Ouattara_-_2024_(cropped).jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "macky-sall": {
+    "file": "2022_Macky_Sall_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "philip-j-pierre": {
+    "file": "Philip_Pierre_2025_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "george-weah": {
+    "file": "Clar_Weah,_George_Weah,_Joe_Biden,_Jill_Biden_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "patrice-talon": {
+    "file": "On_May_23,_2024,_Benin_President_Patrice_Talon_visited_Brazil.jpg",
+    "license": "CC BY-SA 2.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ellen-johnson-sirleaf": {
+    "file": "Ellen_Johnson-Sirleaf_(2022)_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "joseph-boakai": {
+    "file": "Joseph_Boakai_in_Yokohama_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "julius-maada-bio": {
+    "file": "Julius_Maada_Bio_-_2023_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mamady-doumbouya": {
+    "file": "Mamadi_Doumbouya_2022.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "umaro-sissoco-embalo": {
+    "file": "Umaro_Sissoco_Embaló_White_House_(3x4_cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "alpha-conde": {
+    "file": "His_Excellency_President_Alpha_Condé_of_Guinea,_speaking_at_the_UK-Africa_Investment_Summit_in_London,_20_January_2020_20200120120724ZJW_4283_(49418933596)_(cropped).jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ibrahim-traore": {
+    "file": "Zenit-Slavia_Pr_(1).jpg",
+    "license": "CC BY-SA 3.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "assimi-goita": {
+    "file": "Assimi_Goita_at_the_Kremlin_(2026-10-30)_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "abdourahamane-tiani": {
+    "file": "Abdourahamane_Tiani_in_2024_(cropped).png",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mohamed-bazoum": {
+    "file": "Mohamed_Bazoum_at_the_European_Commission_-_P060245-844068_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "joao-lourenco": {
+    "file": "23.05.2025_-_Chegada_do_Presidente_da_República_de_Angola,_João_Lourenço_e_da_senhora_Ana_Dias_Lourenço_(54539887154)_(cropped).jpg",
+    "license": "CC BY-SA 2.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "emmerson-mnangagwa": {
+    "file": "Emmerson_Mnangagwa_at_US-Africa_Business_Summit,_2023_(3x4).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "duma-boko": {
+    "file": "Duma_Boko_2025_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "netumbo-nandi-ndaitwah": {
+    "file": "Netumbo_Nandi-Ndaitwah_2025.jpg",
+    "license": "GODL-India",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "samia-suluhu-hassan": {
+    "file": "Samia_Suluhu_at_the_XXIX_St_Petersburg_International_Economic_Forum_-_2026_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "filipe-nyusi": {
+    "file": "PM_in_a_bilateral_meeting_with_the_President_of_the_Republic_of_Mozambique,_Mr._Filipe_Jacinto_Nyusi_during_the_15th_BRICS_Summit_at_Johannesburg,_in_South_Africa_on_August_24,_2023_(1)_(cropped).jpg",
+    "license": "GODL-India",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "daniel-chapo": {
+    "file": "Daniel_Chapo,_November_2025.jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mokgweetsi-masisi": {
+    "file": "Mokgweetsi_Masisi_May_2023.jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "andry-rajoelina": {
+    "file": "President_of_the_Republic_of_Madagascar_Andry_Rajoelina,_Abu_Dhabi,_2024.jpg",
+    "license": "GODL-India",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "wavel-ramkalawan": {
+    "file": "Wavel_Ramkalawan_-_president_of_Seychelles_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "jakaya-kikwete": {
+    "file": "Jakaya_Kikwete_2011_(cropped)_(cropped).jpg",
+    "license": "CC BY-SA 2.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "michael-randrianirina": {
+    "file": "Michael_Randrianirina_in_February_2026.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "prithvirajsing-roopun": {
+    "file": "Prithvirajsing_Roopun_(cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "navin-ramgoolam": {
+    "file": "Navin_Ramgoolam,_2025.jpg",
+    "license": "GODL-India",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "pravind-jugnauth": {
+    "file": "Pravind_Jugnauth,_2024.jpg",
+    "license": "OGL 3",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "azali-assoumani": {
+    "file": "Azali_Assoumani_in_New_York_City_on_September_19,_2023_-_53199606411_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "paul-biya": {
+    "file": "Paul_Biya_in_December_14th,_2022.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "issa-tchiroma-bakary": {
+    "file": "Issa_Tchiroma_2018.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "moise-katumbi": {
+    "file": "Moïse_Katumbi_en_2016.tiff",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "yemi-osinbajo": {
+    "file": "Yemi_Osinbajo_2017-05-27.jpg",
+    "license": "CC BY 3.0 it",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "atiku-abubakar": {
+    "file": "Atiku_Abubakar_2023.jpg",
+    "license": "CC0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "goodluck-jonathan": {
+    "file": "Goodluck_Jonathan_World_Economic_Forum_2013.jpg",
+    "license": "CC BY-SA 2.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "peter-obi": {
+    "file": "H.E._Peter_Obi_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "omar-al-bashir": {
+    "file": "Omar_al-Bashir,_12th_AU_Summit,_090202-N-0506A-137_cropped.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "abdel-fattah-al-burhan": {
+    "file": "Abdel_Fattah_al-Burhan_in_April_2025_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mohamed-hamdan-dagalo": {
+    "file": "Mohamed_Hamdan_Dagalo_2022_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "bobi-wine": {
+    "file": "Bobi_Wine_2024.png",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "uhuru-kenyatta": {
+    "file": "Uhuru_Kenyatta.png",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "peter-dutton": {
+    "file": "Peter_Dutton-2024.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "sussan-ley": {
+    "file": "Sussan_Ley_2019_(Higher_Quality).jpg",
+    "license": "CC BY 3.0 au",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "nana-akufo-addo": {
+    "file": "Nana_Akufo-Addo_at_European_Development_Days_2017.jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "jacinta-allan": {
+    "file": "Jacinta_Allan_2025_portrait_cropped.jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "chris-hipkins": {
+    "file": "Chris_Hipkins_NZ_Labour_(2).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "sitiveni-rabuka": {
+    "file": "2025_Sitiveni_Rabuka_(cropped).jpg",
+    "license": "GODL-India",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "james-marape": {
+    "file": "Papua_New_Guinea_Prime_Minister_James_Marape_in_Port_Moresby,_Papua_New_Guinea_on_July_27,_2023_-_230727-D-TT977-0140_(cropped).jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "chris-minns": {
+    "file": "Chris_Minns_2023_portrait_cropped.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "manasseh-sogavare": {
+    "file": "Манассе_Согаваре_(28532489095).jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "charlot-salwai": {
+    "file": "Charlot_Salwai,_ITU_Telecom_World_2016_(cropped).jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "jacinda-ardern": {
+    "file": "New_Zealand_Prime_Minister_Jacinda_Ardern_in_2018.jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mark-brown": {
+    "file": "Mark_Brown_2023_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "jeremiah-manele": {
+    "file": "Jeremiah_Manele_January_2026.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "feleti-teo": {
+    "file": "",
+    "license": "",
+    "tier": "manual-drop",
+    "note": "only Commons portrait filename contains Taiwan — dropped per no-Taiwan rule"
+  },
+  "taneti-maamau": {
+    "file": "Taneti_Maamau_Feb_2023.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "hilda-heine": {
+    "file": "President_of_the_Marshall_Islands_Hilda_Cathy_Heine.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "david-adeang": {
+    "file": "David_Adeang_in_July_2024_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "surangel-whipps": {
+    "file": "Surangel_Whipps_Jr_2026.jpg",
+    "license": "CC0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "wesley-simina": {
+    "file": "T.H._Wesley_W._Simina.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "rafael-grossi": {
+    "file": "Rafael_Mariano_Grossi_(00110002)_(51192184415).jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "kristalina-georgieva": {
+    "file": "Kristalina_Georgieva_Headshot.jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ngozi-okonjo-iweala": {
+    "file": "Ngozi_Okonjo-Iweala_takes_over_as_new_WTO_Director-General,_1_March_2021_(50993534756)_(cropped).jpg",
+    "license": "CC BY-SA 2.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "eduardo-pedrosa": {
+    "file": "",
+    "license": "",
+    "tier": "missing",
+    "note": "no free lead image"
+  },
+  "haitham-al-ghais": {
+    "file": "Außenministerin_Beate_Meinl-Reisinger_empfing_OPEC-Generalsekretär_Haitham_Al_Ghais,_2025-05-05_-_MGR3596_(cropped).jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "gianni-infantino": {
+    "file": "Gianni_Infantino_Argentina_v_Spain_19_July_2026-279_(cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "kirsty-coventry": {
+    "file": "Kirsty_Coventry_2025.jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "thomas-bach": {
+    "file": "Thomas_Bach_in_2024.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mark-rutte": {
+    "file": "Mark_Rutte_NATO_Secretary_General_2026_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "jens-stoltenberg": {
+    "file": "Jens_Stoltenberg,_Minister_of_Finance_of_Norway,_at_the_Munich_Security_Conference_in_Munich,_Germany_on_February_14,_2025_(cropped).jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "randhir-singh": {
+    "file": "Photograph_of_Bhai_Randhir_Singh_posed_whilst_grasping_a_sword_in_his_hand.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "hussein-al-mussallam": {
+    "file": "Husain_Al-Musallam.jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "sebastian-coe": {
+    "file": "Lord_Coe_-_World_Economic_Forum_Annual_Meeting_2012_cropped.jpg",
+    "license": "CC BY-SA 2.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "neville-trotman": {
+    "file": "",
+    "license": "",
+    "tier": "missing",
+    "note": "no free lead image"
+  },
+  "aleksander-ceferin": {
+    "file": "2019_Aleksander_Čeferin_(cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mitch-mcconnell": {
+    "file": "Mitch_McConnell_2016_official_photo_(1)_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "tom-cotton": {
+    "file": "Tom_Cotton_official_Senate_photo.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "susan-collins": {
+    "file": "Senator_Susan_Collins_2014_official_portrait.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "lindsey-graham": {
+    "file": "U.S._Senator_Lindsey_Graham,_Official_Photo,_113th_Congress_(3x4_cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "cory-booker": {
+    "file": "Cory_Booker,_official_portrait_(119th_Congress).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "josh-hawley": {
+    "file": "Josh_Hawley_(cropped)(b).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "jon-ossoff": {
+    "file": "Jon_Ossoff_Senate_Portrait_2021.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "amy-klobuchar": {
+    "file": "Amy_Klobuchar,_official_portrait,_113th_Congress.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "adam-schiff": {
+    "file": "Schiff_Adam_119th_Congress.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "raphael-warnock": {
+    "file": "Raphael_Warnock_official_photo.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mark-kelly": {
+    "file": "Mark_Kelly_Official_Portrait_119th.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "tammy-duckworth": {
+    "file": "Tammy_Duckworth,_official_portrait,_115th_Congress.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "dick-durbin": {
+    "file": "Dick_Durbin_2022_official_portrait_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "dave-mccormick": {
+    "file": "McCormick_Portrait_(HR).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "alex-padilla": {
+    "file": "Alex_Padilla_117th_Congress_portrait.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "rick-scott": {
+    "file": "Official_Portrait_of_Senator_Rick_Scott_(R-FL).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "john-fetterman": {
+    "file": "John_Fetterman_official_portrait.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "brian-kemp": {
+    "file": "Brian_Kemp_portrait,_2024_(cropped)_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "bill-lee": {
+    "file": "Hob_Nob_on_the_State_Line_with_Tennessee_Governor_Bill_Lee,_Bristol_(cropped).2.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "tate-reeves": {
+    "file": "Gov._Tate_Reeves_Signs_House_Bill_1486_(cropped)_(2).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "marsha-blackburn": {
+    "file": "Sen._Marsha_Blackburn_(R-TN)_official_headshot_-_116th_Congress.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "article": "Marsha Blackburn"
+  },
+  "sarah-huckabee-sanders": {
+    "file": "Governor_Sarah_Huckabee_Sanders_2026.jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "henry-mcmaster": {
+    "file": "Governor_Henry_McMaster.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "kay-ivey": {
+    "file": "Kay_Ivey_(2026).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "kevin-stitt": {
+    "file": "Kevin_Stitt_(55103789989)_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "brad-little": {
+    "file": "Brad_Little_official_photo.jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mark-gordon": {
+    "file": "Wyoming_Governor_Mark_Gordon_expands_partnership_with_Tunisia_to_enhance_agriculture_and_civil_protection_(4)_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "karen-bass": {
+    "file": "Karen_Bass,_2023_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "eric-adams": {
+    "file": "Eric_Adams_2016_(cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "brandon-johnson": {
+    "file": "Brandon_Johnson_2024.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "muriel-bowser": {
+    "file": "Mayor_Bowser_Headshot_hi_(cropped)_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "jair-bolsonaro": {
+    "file": "Jair_Bolsonaro_em_24_de_abril_de_2019_(1)_(cropped).jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "dilma-rousseff": {
+    "file": "Dilma_Rousseff_-_foto_oficial_2011-01-09_(cropped).jpg",
+    "license": "CC BY 3.0 br",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "michelle-wu": {
+    "file": "Michelle_Wu_at_Roxbury_Community_College_in_January_2024_(5435592).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mauricio-macri": {
+    "file": "Retrato_oficial_del_Presidente_Mauricio_Macri.jpg",
+    "license": "CC BY 2.5 ar",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "patricia-bullrich": {
+    "file": "Patricia_Bullrich_-_Retrato_Oficial_2024.png",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "alberto-fernandez": {
+    "file": "Mensaje_de_fin_de_año_del_Presidente_Alberto_Fernández_(cropped).jpg",
+    "license": "CC BY 2.5 ar",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "victoria-villarruel": {
+    "file": "Victoria_villarruel_2025_(cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "rafael-correa": {
+    "file": "Rafael_Correa,_Ecuador_expresident.jpg",
+    "license": "CC0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "jose-antonio-kast": {
+    "file": "Retrato_Presidente_José_Antonio_Kast.png",
+    "license": "CC BY 3.0 cl",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "pedro-castillo": {
+    "file": "Pedro_Castillo_portrait.png",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "alvaro-uribe": {
+    "file": "Presidente_Álvaro_Uribe_Vélez.jpg",
+    "license": "CC BY-SA 2.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "juan-manuel-santos": {
+    "file": "Juan_Manuel_Santos_in_2018.jpg",
+    "license": "CC BY-SA 2.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "michelle-bachelet": {
+    "file": "Portrait_Michelle_Bachelet.jpg",
+    "license": "CC BY 3.0 cl",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "shigeru-ishiba": {
+    "file": "Ishiba_Shigeru_20241001_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "yoon-suk-yeol": {
+    "file": "South_Korea_President_Yoon_Suk_Yeol_portrait_(crop).jpg",
+    "license": "CC BY 3.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "keiko-fujimori": {
+    "file": "Presidenta_Keiko_Fujimori.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mohammed-bin-rashid": {
+    "file": "Mohammed_bin_Rashid_Al_Maktoum_(15-02-2021).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "fumio-kishida": {
+    "file": "Fumio_Kishida_20211005_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "hsiao-bi-khim": {
+    "file": "蕭美琴副總統_1.jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "han-kuo-yu": {
+    "file": "立法院長韓國瑜.jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ko-wen-je": {
+    "file": "民眾黨創黨主席柯文哲2026年照片.jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "sara-duterte": {
+    "file": "Vice_President_Sara_Z._Duterte_(6x9_cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "rodrigo-duterte": {
+    "file": "President_Rodrigo_Duterte_portrait_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "gibran-rakabuming": {
+    "file": "Gibran_Rakabuming_2024_official_portrait.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "najib-razak": {
+    "file": "Najib_Razak_2008-08-21.jpg",
+    "license": "CC BY-SA 3.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mahathir-mohamad": {
+    "file": "Mahathir_Mohamad_13112018_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "lee-hsien-loong": {
+    "file": "1_lee_hsien_loong_2026.jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "tharman-shanmugaratnam": {
+    "file": "Tharman_Shanmugaratnam_Official_photo_2023.tif",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "aung-san-suu-kyi": {
+    "file": "Aung_San_Suu_Kyi_at_the_Enthronement_of_Naruhito_(1).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "min-aung-hlaing": {
+    "file": "President_Min_Aung_Hlaing_2026_(cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "matteo-salvini": {
+    "file": "Matteo_Salvini_2025_(cropped).jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "jaroslaw-kaczynski": {
+    "file": "Jarosław_Kaczyński,_wicepremier_(cropped).png",
+    "license": "CC BY 3.0 pl",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mario-draghi": {
+    "file": "Mario_Draghi_in_2021_crop.jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mateusz-morawiecki": {
+    "file": "Mateusz_Morawiecki_official_portrait_(2023).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "andrzej-duda": {
+    "file": "President_of_Poland_Andrzej_Duda_Full_Resolution_(3x4_cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "rafal-trzaskowski": {
+    "file": "EPP_Congress_Bucharest_-_Day_1_IMG_8903_(53571547784)_(cropped).jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "maros-sefcovic": {
+    "file": "Šefčovič_EC_Portrait_2024.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "peter-magyar": {
+    "file": "Péter_Magyar_at_EC,_May_2026.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "nadia-calvino": {
+    "file": "Nadia_Calviño_2023_(cropped).jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "valdis-dombrovskis": {
+    "file": "Dombrovskis_EC_Portrait_2024.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "li-qiang": {
+    "file": "Li_Qiang,_Premier_of_the_People's_Republic_of_China_on_October_27,_2025_(cropped).jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "kathy-hochul": {
+    "file": "Kathy_Hochul_2026.jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "zohran-mamdani": {
+    "file": "Zohran_Mamdani_05.25.25_(b)_(cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "elizabeth-warren": {
+    "file": "Elizabeth_Warren_(49375200863)_(cropped).jpg",
+    "license": "CC BY-SA 2.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "isaac-herzog": {
+    "file": "Isaac_Herzog,_July_2021_(D1233-049).JPG",
+    "license": "CC BY-SA 3.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mohammed-bin-salman": {
+    "file": "الصورة_الرسمية_للأمير_محمد_بن_سلمان_بن_عبدالعزيز_آل_سعود_(مقصوصة).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "abdel-fattah-el-sisi": {
+    "file": "AbdelFattah_Elsisi_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ilham-aliyev": {
+    "file": "Ilham_Aliyev,_December_2025_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "gitanas-nauseda": {
+    "file": "Prime_Minister_Petteri_Orpo_and_President_of_Lithuania_Gitanas_Nausėda_met_in_Helsinki_2_September.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "tamim-bin-hamad": {
+    "file": "Emir_of_Qatar_on_February_19,_2025_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "serdar-berdimuhamedow": {
+    "file": "Serdar_Berdimuhamedov_on_December_20,_2025_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "mahamat-deby": {
+    "file": "Mahamat_Déby_(2).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "sahle-work-zewde": {
+    "file": "",
+    "license": "KOGL Type 1",
+    "tier": "rejected",
+    "note": "license not free enough: KOGL Type 1 (candidate 사흘레워크_쥬드_(Sahle-Work_Zewde)_20221009.jpg)"
+  },
+  "rodrigo-paz": {
+    "file": "Rodrigo_Paz_enero_2026.jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "bassirou-diomaye-faye": {
+    "file": "Bassirou_Diomaye_Faye_9_juillet_2025_Washington_DC_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "faure-gnassingbe": {
+    "file": "Fumio_Kishida_and_Faure_Gnassingbé_before_the_funeral_of_Shinzo_Abe_(1)_(cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "joseph-kabila": {
+    "file": "Joseph_Kabila_April_2016.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "kizza-besigye": {
+    "file": "Kizza_Besigye.png",
+    "license": "CC BY 3.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "tedros-adhanom": {
+    "file": "Tedros_Adhanom_Ghebreyesus_September_2025.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "kausea-natano": {
+    "file": "Kausea_Natano_2023.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ajay-banga": {
+    "file": "Ajay_Banga_portrait.jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "antonio-guterres": {
+    "file": "Beate_Meinl-Reisinger_New-York_visit_-_March_2025_-_MGR8622_(cropped_1).jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "kaja-kallas": {
+    "file": "Kaja_Kallas,_High_Representative_of_the_Union,_and_Vice-President_of_the_European_Commission_(3x4_cropped).jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "spiros-kapralos": {
+    "file": "",
+    "license": "",
+    "tier": "missing",
+    "note": "no free lead image"
+  },
+  "mustapha-berraf": {
+    "file": "",
+    "license": "",
+    "tier": "missing",
+    "note": "no free lead image"
+  },
+  "rand-paul": {
+    "file": "Rand_Paul_Portrait_(3x4_cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "salman-bin-ebrahim-al-khalifa": {
+    "file": "Salman_Al-Khalifa.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "lisa-murkowski": {
+    "file": "Lisa_Murkowski_official_photo.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "spencer-cox": {
+    "file": "Spencer_Cox_-_54856206905_(cropped).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "katie-britt": {
+    "file": "Katie_Britt.jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "daniel-lurie": {
+    "file": "Daniel_Lurie_Headshot.jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "cristina-fernandez-de-kirchner": {
+    "file": "Cristina_Fernández_de_Kirchner_en_la_Apertura_de_Sesiones_Ordinarias_2022_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "evo-morales": {
+    "file": "Evo_Morales_Ayma_(cropped_3).jpg",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "ivan-duque": {
+    "file": "Iván_Duque_Márquez_(49610487797)_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "king-salman": {
+    "file": "Salman_of_Saudi_Arabia_-_2020_(49563590728)_(cropped).jpg",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "christine-lagarde": {
+    "file": "Lagarde_ECB_Portrait_2019.jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "radoslaw-sikorski": {
+    "file": "Min._Radosław_Sikorski_2024_(3x4_cropped).jpg",
+    "license": "CC BY 3.0 pl",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "sergio-mattarella": {
+    "file": "Sergio_Mattarella_Presidente_della_Repubblica_Italiana.jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "hibatullah-akhundzada": {
+    "file": "",
+    "license": "",
+    "tier": "missing",
+    "note": "no free lead image"
+  },
+  "konstantinos-tasoulas": {
+    "file": "Konstantinos_Tasoulas_in_2025.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "frederik-x": {
+    "file": "King_Frederik_X_in_2025.jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "gordana-siljanovska-davkova": {
+    "file": "Gordana_Siljanovska-Davkova_(2025-05-15).jpg",
+    "license": "Attribution",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "philippe-belgium": {
+    "file": "King_Philippe_of_Belgium_(January_2025).jpg",
+    "license": "European Parliament",
+    "tier": "preferred",
+    "article": "Philippe of Belgium"
+  },
+  "vahagn-khachaturyan": {
+    "file": "President_of_the_RA_Vahagn_Khachaturyan.jpg",
+    "license": "CC BY-SA 3.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "italo-righi": {
+    "file": "Italo_Righi.jpg",
+    "license": "CC BY 4.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "iliana-iotova": {
+    "file": "President_Iliyana_Yotova_(3x4_cropped).jpg",
+    "license": "CC BY 2.5 bg",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "andras-baka": {
+    "file": "András_Baka_(cropped_2).png",
+    "license": "CC BY 3.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "jose-maria-neves": {
+    "file": "José_Maria_Neves,_2023.jpg",
+    "license": "CC BY 2.0",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "antonio-jose-seguro": {
+    "file": "21.04.2026_-_Reunião_privada_com_o_Presidente_da_República_Portuguesa,_António_José_Seguro_-_55222243703_(cropped_3x4).png",
+    "license": "CC BY-SA 4.0",
+    "tier": "bysa-fallback",
+    "kept": true,
+    "thumbOk": true
+  },
+  "albulena-haxhiu": {
+    "file": "Albulena_Haxhiu.png",
+    "license": "Public domain",
+    "tier": "preferred",
+    "kept": true,
+    "thumbOk": true
+  },
+  "haakon-norway": {
+    "file": "Crown Prince Haakon of Norway 2012-03-26 001.jpg",
+    "license": "CC BY 3.0",
+    "tier": "preferred",
+    "article": "Haakon, Crown Prince of Norway",
+    "manual": true,
+    "note": "article is a redirect to Haakon VIII with no usable lead image; portrait picked from Commons search"
+  }
+}

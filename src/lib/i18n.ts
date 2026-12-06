@@ -77,6 +77,55 @@ export const STRINGS = {
   helpBrief:
     "Registration is free NOW — help add the politicians who are still missing from the directory, and earn points for every contribution you make.",
   moreDetail: "More detail",
+  helpIpNote:
+    "One gentle note: if you are connecting from a place where freedom of speech is restricted, we neither recommend nor encourage taking part — please put your own safety first. You are always very welcome just to read.",
+  // Auth pages (login / signup) — exact Muse copy
+  authDesc:
+    "Login is optional — you can post without it (anonymous posts watch an ad first). Logged in, you post under your account name, skip the ad, and your stances follow your account, so they're recognized on any device you log in from.",
+  continueGoogle: "Continue with Google",
+  continueX: "Continue with X",
+  orDivider: "or",
+  emailPlaceholder: "you@example.com",
+  displayNamePlaceholder: "The name shown on your posts",
+  passwordPlaceholderSignup: "At least 6 characters",
+  passwordPlaceholderLogin: "Your password",
+  signUpLoginBtn: "Sign up & log in",
+  alreadyAccount: "Already have an account? Log in",
+  alreadyAccountQ: "Already have an account?",
+  noAccountYet: "No account yet? Sign up",
+  noAccountYetQ: "No account yet?",
+  // Submit page — exact Muse copy
+  submitDesc:
+    "Just type a name (Chinese or English) or paste a Wikipedia link — the backend does the rest: it fetches the standard English/Chinese names, country and title from Wikidata / Wikipedia, an AI review confirms the person is a real public political figure, and a repeat nomination is recognized automatically and opens the existing page. Uploading your own photo is not allowed — portraits come only from Public-domain / CC0 Wikipedia images, and with no free photo the figure gets a single-character name card.",
+  submitLoginOnly: "Submitting a figure is for registered users only (sign up). Log in to nominate.",
+  logInSignUp: "Log in / Sign up",
+  // Points Rules page — exact Muse copy
+  pointsIntro:
+    "\"Contributing is always free\" means exactly this: registering, nominating figures and posting reasons cost nothing and never deduct points — and they will never be charged for, not today and not ever in the future. Points can only be earned by contributing (the platform never sells points), and they redeem Pro data analytics — that is all they do: points cannot buy votes, and they cannot buy ranking. This page spells out all the rules in one place.",
+  pointsNotLoggedIn:
+    "You are not logged in yet. Points are recorded on a registered account — create a free account and the points from your nominations and reasons will count toward you.",
+  pointsS1Title: "What free registration gives you (no points, no payment)",
+  pointsFreePost: "Post without the 15-second ad: Anonymous posters must watch a 15-second ad before posting a reason; once you register and log in, you post right away, with no wait.",
+  pointsFreeNominate: "Nominate figures for free: Nominate political figures who are not in the directory yet — always free, no charge, no points deducted.",
+  pointsFreeOrgTags: "Nominate organization heads and style tags for free: You can also nominate the current head of an international organization, or suggest style tags for a figure — all free.",
+  pointsFreeReasons: "Post reasons for free: Whether you support or oppose, write down your reason — one reason counts as one vote. Contributing is never charged.",
+  pointsS2Title: "How points are earned",
+  pointsEarnNomination: "Approved nomination: A figure you nominated passes review and officially enters the directory: 20 points. Each figure pays out only once.",
+  pointsEarnPortrait: "Portrait completed: If that nomination also adds a public-domain (PD) / CC0 portrait for the figure, you earn 10 more points.",
+  pointsEarnLiked: "Highly-liked reason: A reason you wrote collects 10 likes: 15 points. Each reason pays out only once.",
+  pointsS2Note:
+    "Points are settled automatically by the server from its records; the same contribution never pays out twice, and a rejected nomination earns no points.",
+  pointsS3Title: "What 100 points redeem",
+  pointsS3Body:
+    "100 points → 30 days of Pro data analytics, redeemed on the Supporter page; if you already have Pro, redeeming again extends it by another 30 days. Pro includes:",
+  pointsS3Item1: "30-day / 90-day support-rate trend charts",
+  pointsS3Item2: "Hexagon radar timeline comparison (start of period vs now)",
+  pointsS3Item3: "Bulk CSV export of figure data",
+  pointsS3PaidNote:
+    "Paid Pro is $4.99/month, but subscription payments are not connected yet — for now, redeem Pro with points.",
+  pointsS4Title: "Certified Contributor",
+  pointsS5Title: "What points cannot do",
+  pointsS6Title: "Nomination compliance",
   accountStatus: "Account status",
   noviceReviewer: "Novice reviewer",
   adFreeLoggedIn: "Ad-free · logged in",
