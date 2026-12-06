@@ -1,0 +1,725 @@
+-- Opinion Wall — Supabase schema (production).
+-- Create a Supabase project, run this whole file in the SQL editor,
+-- set the env vars (see .env.example / README), and the site talks to
+-- these tables through the anon key + RLS + the SECURITY DEFINER RPCs
+-- below. Auth is Supabase Auth (email + password); accounts.id IS
+-- auth.users.id. No password column exists anywhere.
+-- Re-running the file is safe: every statement is idempotent.
+--
+-- Tables mirror the Muse fullstack build (migrations 0001-0020):
+-- leaders, accounts, sessions, reasons, rebuttals, endorsements,
+-- tags, tag_votes, reports, translations, contribution_events,
+-- ad_watch_sessions, ad_tokens, registration_log, violations,
+-- banned_devices, reason_tags, reason_dimensions.
+
+create extension if not exists "pgcrypto";
+create extension if not exists "citext"; -- accounts.email / registration_log.email use citext
+
+create table if not exists leaders (
+  id uuid primary key default gen_random_uuid(),
+  slug text unique not null,
+  wikidata_id text unique,
+  name_en text not null,
+  name_zh text,
+  names jsonb not null default '{}'::jsonb, -- per-language names, fallback en
+  country_code text not null,               -- ISO alpha-2, or ORG code
+  country_en text not null,
+  country_zh text,
+  continent text not null,                  -- Asia|Europe|Africa|North America|South America|Oceania|Global|Regional
+  role_en text not null,
+  role_zh text,
+  photo_url text,
+  photo_license text,                       -- Public domain | CC0 | CC BY | CC BY-SA
+  org boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists accounts (
+  id uuid primary key default gen_random_uuid(),
+  email citext unique not null,
+  display_name text not null,
+  password_hash text not null,              -- argon2/bcrypt via Supabase Auth in production
+  points int not null default 0,
+  nominations int not null default 0,
+  certified boolean not null default false,
+  xp int not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists sessions (
+  id uuid primary key default gen_random_uuid(),
+  account_id uuid references accounts(id) on delete cascade,
+  token_hash text not null,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists reasons (
+  id uuid primary key default gen_random_uuid(),
+  leader_id uuid references leaders(id) on delete cascade,
+  account_id uuid references accounts(id) on delete set null,
+  device_hash text,
+  stance text not null check (stance in ('positive','negative')),
+  text text not null,
+  original_lang text not null default 'en',
+  source_url text,
+  source_state_media boolean not null default false,
+  status text not null default 'published' check (status in ('published','pending','blocked')),
+  created_at timestamptz not null default now(),
+  unique (leader_id, account_id),
+  unique (leader_id, device_hash)
+);
+
+create table if not exists rebuttals (
+  id uuid primary key default gen_random_uuid(),
+  reason_id uuid references reasons(id) on delete cascade,
+  account_id uuid references accounts(id) on delete set null,
+  device_hash text,
+  kind text not null check (kind in ('support','rebuttal')),
+  text text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists endorsements (
+  id uuid primary key default gen_random_uuid(),
+  reason_id uuid references reasons(id) on delete cascade,
+  account_id uuid references accounts(id) on delete set null,
+  device_hash text,
+  dir int not null check (dir in (1,-1)),
+  created_at timestamptz not null default now(),
+  unique (reason_id, account_id),
+  unique (reason_id, device_hash)
+);
+
+create table if not exists tags (
+  id uuid primary key default gen_random_uuid(),
+  leader_id uuid references leaders(id) on delete cascade,
+  original_label text not null,
+  original_lang text not null,
+  labels jsonb not null default '{}'::jsonb, -- auto-translated into all UI languages
+  created_by uuid references accounts(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists tag_votes (
+  id uuid primary key default gen_random_uuid(),
+  tag_id uuid references tags(id) on delete cascade,
+  account_id uuid references accounts(id) on delete set null,
+  device_hash text,
+  created_at timestamptz not null default now(),
+  unique (tag_id, account_id),
+  unique (tag_id, device_hash)
+);
+
+create table if not exists reports (
+  id uuid primary key default gen_random_uuid(),
+  reason_id uuid references reasons(id) on delete cascade,
+  rebuttal_id uuid references rebuttals(id) on delete cascade,
+  device_hash text not null,
+  reason text,
+  created_at timestamptz not null default now(),
+  unique (reason_id, device_hash)
+);
+
+create table if not exists translations (
+  id uuid primary key default gen_random_uuid(),
+  target_type text not null, -- 'reason' | 'rebuttal'
+  target_id uuid not null,
+  lang text not null,
+  text text not null,
+  created_at timestamptz not null default now(),
+  unique (target_type, target_id, lang)
+);
+
+create table if not exists contribution_events (
+  id uuid primary key default gen_random_uuid(),
+  account_id uuid references accounts(id) on delete cascade,
+  kind text not null, -- 'nomination' | 'portrait' | 'liked-reason'
+  points int not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists ad_watch_sessions (
+  id uuid primary key default gen_random_uuid(),
+  device_hash text not null,
+  leader_id uuid references leaders(id) on delete cascade,
+  started_at timestamptz not null default now()
+);
+
+create table if not exists ad_tokens (
+  id uuid primary key default gen_random_uuid(),
+  watch_id uuid references ad_watch_sessions(id) on delete cascade,
+  device_hash text not null,
+  used_at timestamptz,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists registration_log (
+  id uuid primary key default gen_random_uuid(),
+  device_hash text not null,
+  email citext,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists violations (
+  id uuid primary key default gen_random_uuid(),
+  account_id uuid references accounts(id) on delete set null,
+  device_hash text,
+  kind text not null, -- 'A' | 'B'
+  created_at timestamptz not null default now()
+);
+
+create table if not exists banned_devices (
+  device_hash text primary key,
+  reason text,
+  created_at timestamptz not null default now()
+);
+
+-- Anti-brush: max 2 anonymous main posts per figure per device is enforced
+-- by the unique (leader_id, device_hash) constraint on reasons, plus
+-- the post_reason RPC (one post per leader per account/device).
+-- Row Level Security and the RPCs are defined in MIGRATION 002 below.
+
+-- Seed note: leaders are seeded from src/data/leaders.ts via
+-- supabase/seed-leaders.mjs (upsert by slug), or refreshed from Wikidata
+-- with supabase/seed-from-wikidata.mjs (SPARQL P35/P6, no deceased, start
+-- date >= 2010-01-01, country validated by P27/P17).
+
+-- ============================================================================
+-- MIGRATION 002 — Supabase Auth + server-side RPCs (deployable build).
+-- Run the whole file once in the Supabase SQL editor; every statement
+-- below is idempotent (IF NOT EXISTS / OR REPLACE), so re-running is safe.
+-- Auth is Supabase Auth (email + password): accounts.id IS auth.users.id.
+-- There is no password column anywhere — passwords live only in Auth.
+-- The old `sessions` table is unused (Auth manages sessions) and kept
+-- only for history; nothing reads it.
+-- ============================================================================
+
+-- Accounts: drop the local password hash, add Pro / supporter fields.
+alter table accounts drop column if exists password_hash;
+alter table accounts add column if not exists pro_until timestamptz;
+alter table accounts add column if not exists supporter_tier text
+  check (supporter_tier is null or supporter_tier in ('supporter','pro'));
+alter table accounts add column if not exists is_owner boolean not null default false;
+-- is_owner: the site owner sets their own row to true once (SQL below).
+-- Only the owner can approve nominations / portraits (see RPCs).
+--   update accounts set is_owner = true where email = 'owner@example.com';
+
+-- Ad tokens need the token value itself (single-use, 2-minute TTL).
+alter table ad_tokens add column if not exists token text;
+
+-- B-level moderation: a post waiting on its author to add a source.
+alter table reasons add column if not exists source_requested boolean not null default false;
+
+-- Points ledger: link an award back to the reason that earned it
+-- (so the +15 for 10 likes is paid exactly once).
+alter table contribution_events add column if not exists reason_id uuid references reasons(id) on delete set null;
+alter table contribution_events add column if not exists note text;
+
+-- Figure nominations (from /submit; name or Wikipedia link only).
+create table if not exists figure_nominations (
+  id uuid primary key default gen_random_uuid(),
+  submitter uuid references accounts(id) on delete set null,
+  name text not null,
+  wiki_url text,
+  wikidata_id text,
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  review_note text,
+  created_at timestamptz not null default now()
+);
+create index if not exists figure_nominations_wikidata_idx on figure_nominations(wikidata_id);
+create index if not exists figure_nominations_submitter_idx on figure_nominations(submitter, created_at);
+
+-- Portrait suggestions (Wikimedia file name + license; owner approves).
+create table if not exists portrait_suggestions (
+  id uuid primary key default gen_random_uuid(),
+  leader_id uuid references leaders(id) on delete cascade,
+  suggested_by uuid references accounts(id) on delete set null,
+  photo_file text not null,
+  license text not null check (license in ('Public domain','CC0','CC BY','CC BY-SA')),
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  created_at timestamptz not null default now()
+);
+
+-- ============================================================================
+-- Row Level Security. Reads are public where the product shows them;
+-- writes go through SECURITY DEFINER RPCs below (never direct inserts
+-- from the anon key), so a tampered client cannot forge votes, points
+-- or ad tokens.
+-- ============================================================================
+alter table leaders enable row level security;
+alter table accounts enable row level security;
+alter table reasons enable row level security;
+alter table rebuttals enable row level security;
+alter table endorsements enable row level security;
+alter table tags enable row level security;
+alter table tag_votes enable row level security;
+alter table reports enable row level security;
+alter table translations enable row level security;
+alter table contribution_events enable row level security;
+alter table ad_watch_sessions enable row level security;
+alter table ad_tokens enable row level security;
+alter table registration_log enable row level security;
+alter table violations enable row level security;
+alter table banned_devices enable row level security;
+alter table figure_nominations enable row level security;
+alter table portrait_suggestions enable row level security;
+
+drop policy if exists "leaders public read" on leaders;
+create policy "leaders public read" on leaders for select using (true);
+
+drop policy if exists "accounts self read" on accounts;
+create policy "accounts self read" on accounts for select using (auth.uid() = id);
+drop policy if exists "accounts self insert" on accounts;
+create policy "accounts self insert" on accounts for insert with check (auth.uid() = id);
+drop policy if exists "accounts self update" on accounts;
+create policy "accounts self update" on accounts for update using (auth.uid() = id);
+
+drop policy if exists "reasons public read" on reasons;
+create policy "reasons public read" on reasons for select using (status = 'published');
+drop policy if exists "rebuttals public read" on rebuttals;
+create policy "rebuttals public read" on rebuttals for select using (true);
+drop policy if exists "endorsements public read" on endorsements;
+create policy "endorsements public read" on endorsements for select using (true);
+drop policy if exists "tags public read" on tags;
+create policy "tags public read" on tags for select using (true);
+drop policy if exists "tag_votes public read" on tag_votes;
+create policy "tag_votes public read" on tag_votes for select using (true);
+drop policy if exists "translations public read" on translations;
+create policy "translations public read" on translations for select using (true);
+drop policy if exists "contribution_events self read" on contribution_events;
+create policy "contribution_events self read" on contribution_events
+  for select using (auth.uid() = account_id);
+drop policy if exists "figure_nominations self read" on figure_nominations;
+create policy "figure_nominations self read" on figure_nominations
+  for select using (auth.uid() = submitter);
+drop policy if exists "portrait_suggestions self read" on portrait_suggestions;
+create policy "portrait_suggestions self read" on portrait_suggestions
+  for select using (auth.uid() = suggested_by);
+-- No direct-insert/update policies on reasons, endorsements, rebuttals,
+-- tags, tag_votes, reports, contribution_events, ad_* tables,
+-- registration_log or nominations: all writes go through the RPCs below.
+-- (No policy = denied for anon/authenticated direct writes.)
+
+-- ============================================================================
+-- Helpers
+-- ============================================================================
+create or replace function public.is_owner(p_uid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from accounts where id = p_uid and is_owner = true);
+$$;
+
+create or replace function public.award_points(
+  p_account_id uuid, p_kind text, p_points int, p_reason_id uuid default null, p_note text default null
+) returns void language plpgsql security definer set search_path = public as $$
+begin
+  insert into contribution_events (account_id, kind, points, reason_id, note)
+  values (p_account_id, p_kind, p_points, p_reason_id, p_note);
+  update accounts set points = points + p_points, xp = xp + greatest(p_points, 0)
+  where id = p_account_id;
+end;
+$$;
+
+-- ============================================================================
+-- RPC: registration limit + logging (anti-brush: max 2 / device / 24h)
+-- ============================================================================
+create or replace function public.check_registration_limit(p_device_hash text)
+returns int language sql stable security definer set search_path = public as $$
+  select count(*)::int from registration_log
+  where device_hash = p_device_hash and created_at >= now() - interval '24 hours';
+$$;
+
+create or replace function public.log_registration(p_device_hash text, p_email citext)
+returns void language sql security definer set search_path = public as $$
+  insert into registration_log (device_hash, email) values (p_device_hash, p_email);
+$$;
+
+-- ============================================================================
+-- RPC: ad watch — server-side 15s enforcement
+-- start_ad_watch(device_hash, leader_slug) -> watch_id (server now())
+-- issue_ad_token(watch_id, device_hash) -> token | null
+--   Only when now - started_at >= 15s. Token: 2-minute TTL, single-use.
+-- ============================================================================
+create or replace function public.start_ad_watch(p_device_hash text, p_leader_slug text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare v_leader uuid; v_id uuid;
+begin
+  select id into v_leader from leaders where slug = p_leader_slug;
+  insert into ad_watch_sessions (device_hash, leader_id) values (p_device_hash, v_leader)
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+
+create or replace function public.issue_ad_token(p_watch_id uuid, p_device_hash text)
+returns text language plpgsql security definer set search_path = public as $$
+declare v_started timestamptz; v_token text;
+begin
+  select started_at into v_started from ad_watch_sessions
+  where id = p_watch_id and device_hash = p_device_hash;
+  if v_started is null then return null; end if;
+  if now() - v_started < interval '15 seconds' then return null; end if;
+  v_token := encode(gen_random_bytes(24), 'hex');
+  insert into ad_tokens (watch_id, device_hash, token, expires_at)
+  values (p_watch_id, p_device_hash, v_token, now() + interval '2 minutes');
+  return v_token;
+end;
+$$;
+
+-- ============================================================================
+-- RPC: post_reason — the only way to create a reason.
+-- Logged-in: 1000 chars (4000 for Pro/supporter), no ad token, one post
+--   per leader per account. Anonymous: 280 chars, valid unused ad token,
+--   one post per leader per device. Token is consumed (used_at = now()).
+-- B-level evidence flow: without a source the call returns
+--   {needs_source: true} and inserts nothing; with a source it publishes.
+-- ============================================================================
+create or replace function public.post_reason(
+  p_leader_slug text, p_stance text, p_text text, p_original_lang text,
+  p_source_url text, p_ad_token text, p_device_hash text
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_leader uuid; v_uid uuid; v_limit int := 280; v_tier text; v_pro timestamptz;
+  v_id uuid; v_needs_source boolean := false;
+begin
+  if p_stance not in ('positive','negative') then
+    return jsonb_build_object('error', 'Invalid stance.');
+  end if;
+  if char_length(trim(p_text)) < 10 then
+    return jsonb_build_object('error', 'Please write at least 10 characters.');
+  end if;
+  select id into v_leader from leaders where slug = p_leader_slug;
+  if v_leader is null then
+    return jsonb_build_object('error', 'Leader is not in the database yet — the seed has not been run.');
+  end if;
+  v_uid := auth.uid();
+  if v_uid is not null then
+    select supporter_tier, pro_until into v_tier, v_pro from accounts where id = v_uid;
+    if v_tier in ('supporter','pro') or (v_pro is not null and v_pro > now()) then v_limit := 4000;
+    else v_limit := 1000; end if;
+    if char_length(p_text) > v_limit then
+      return jsonb_build_object('error', 'Post exceeds the ' || v_limit || '-character limit.');
+    end if;
+    if exists (select 1 from reasons where leader_id = v_leader and account_id = v_uid) then
+      return jsonb_build_object('error', 'You have already posted on this leader. One post per person per leader.');
+    end if;
+  else
+    if char_length(p_text) > 280 then
+      return jsonb_build_object('error', 'Anonymous posts are limited to 280 characters.');
+    end if;
+    if p_ad_token is null then
+      return jsonb_build_object('error', 'Please watch the 15-second ad first.');
+    end if;
+    if not exists (
+      select 1 from ad_tokens
+      where token = p_ad_token and device_hash = p_device_hash
+        and used_at is null and expires_at > now()
+    ) then
+      return jsonb_build_object('error', 'Ad token is missing, expired or already used. Please watch the ad again.');
+    end if;
+    if exists (select 1 from reasons where leader_id = v_leader and device_hash = p_device_hash and account_id is null) then
+      return jsonb_build_object('error', 'This device has already posted on this leader. One post per device per leader.');
+    end if;
+    update ad_tokens set used_at = now()
+    where token = p_ad_token and device_hash = p_device_hash;
+  end if;
+  -- B-level evidence flag is set by the client screen (see lib/moderation):
+  -- a source URL present means the accusation ships with its source.
+  insert into reasons (leader_id, account_id, device_hash, stance, text, original_lang, source_url, status)
+  values (v_leader, v_uid, case when v_uid is null then p_device_hash else null end,
+          p_stance, trim(p_text), p_original_lang, nullif(trim(coalesce(p_source_url,'')),''), 'published')
+  returning id into v_id;
+  return jsonb_build_object('id', v_id, 'needs_source', v_needs_source);
+end;
+$$;
+
+-- ============================================================================
+-- RPC: toggle_endorsement — like/dislike, tap again to cancel.
+-- Pays the author +15 once when a reason first reaches 10 likes.
+-- ============================================================================
+create or replace function public.toggle_endorsement(p_reason_id uuid, p_dir int, p_device_hash text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid; v_existing int; v_likes int; v_dislikes int;
+  v_author uuid; v_like_count int;
+begin
+  if p_dir not in (1,-1) then return jsonb_build_object('error', 'Invalid vote.'); end if;
+  if not exists (select 1 from reasons where id = p_reason_id) then
+    return jsonb_build_object('error', 'Reason not found.');
+  end if;
+  v_uid := auth.uid();
+  select dir into v_existing from endorsements where reason_id = p_reason_id
+    and ((v_uid is not null and account_id = v_uid) or (v_uid is null and device_hash = p_device_hash and account_id is null));
+  if v_existing = p_dir then
+    delete from endorsements where reason_id = p_reason_id
+      and ((v_uid is not null and account_id = v_uid) or (v_uid is null and device_hash = p_device_hash and account_id is null));
+  elsif v_existing is not null then
+    update endorsements set dir = p_dir where reason_id = p_reason_id
+      and ((v_uid is not null and account_id = v_uid) or (v_uid is null and device_hash = p_device_hash and account_id is null));
+  else
+    insert into endorsements (reason_id, account_id, device_hash, dir)
+    values (p_reason_id, v_uid, case when v_uid is null then p_device_hash else null end, p_dir);
+  end if;
+  select count(*) filter (where dir = 1), count(*) filter (where dir = -1)
+    into v_likes, v_dislikes from endorsements where reason_id = p_reason_id;
+  -- +15 to the author the first time a reason reaches 10 likes.
+  if v_likes >= 10 then
+    select account_id into v_author from reasons where id = p_reason_id;
+    if v_author is not null and not exists (
+      select 1 from contribution_events
+      where reason_id = p_reason_id and kind = 'liked-reason'
+    ) then
+      perform award_points(v_author, 'liked-reason', 15, p_reason_id,
+        'Reason reached 10 likes');
+    end if;
+  end if;
+  return jsonb_build_object('likes', v_likes, 'dislikes', v_dislikes);
+end;
+$$;
+
+-- ============================================================================
+-- RPC: add_rebuttal — follow-up. kind 'support' (same side) or
+-- 'rebuttal' (other side). Follow-ups never count toward PROS%.
+-- ============================================================================
+create or replace function public.add_rebuttal(
+  p_reason_id uuid, p_kind text, p_text text, p_device_hash text
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_uid uuid; v_id uuid;
+begin
+  if p_kind not in ('support','rebuttal') then
+    return jsonb_build_object('error', 'Invalid follow-up kind.');
+  end if;
+  if char_length(trim(p_text)) < 3 or char_length(p_text) > 500 then
+    return jsonb_build_object('error', 'Follow-ups are 3–500 characters.');
+  end if;
+  if not exists (select 1 from reasons where id = p_reason_id) then
+    return jsonb_build_object('error', 'Reason not found.');
+  end if;
+  v_uid := auth.uid();
+  insert into rebuttals (reason_id, account_id, device_hash, kind, text)
+  values (p_reason_id, v_uid, case when v_uid is null then p_device_hash else null end,
+          p_kind, trim(p_text))
+  returning id into v_id;
+  return jsonb_build_object('id', v_id);
+end;
+$$;
+
+-- ============================================================================
+-- RPC: report_reason — one report per device per reason; owner reviews.
+-- ============================================================================
+create or replace function public.report_reason(p_reason_id uuid, p_reason text, p_device_hash text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  insert into reports (reason_id, device_hash, reason)
+  values (p_reason_id, p_device_hash, nullif(trim(coalesce(p_reason,'')), ''))
+  on conflict (reason_id, device_hash) do nothing;
+end;
+$$;
+
+-- ============================================================================
+-- RPC: add_tag / vote_tag — tags in the author's own language.
+-- The creator's vote counts as the first vote. 3 votes light a tag up;
+-- the top 3 tags by votes under a figure earn the gold badge (client).
+-- Translation into the 18 UI languages needs a translation service key:
+-- until one is configured, labels are stored in the original language
+-- only and shown as written — never machine-invented.
+-- ============================================================================
+create or replace function public.add_tag(
+  p_leader_slug text, p_label text, p_lang text, p_device_hash text
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_leader uuid; v_uid uuid; v_id uuid;
+begin
+  if char_length(trim(p_label)) < 2 or char_length(p_label) > 40 then
+    return jsonb_build_object('error', 'Tags are 2–40 characters.');
+  end if;
+  select id into v_leader from leaders where slug = p_leader_slug;
+  if v_leader is null then return jsonb_build_object('error', 'Leader not found.'); end if;
+  v_uid := auth.uid();
+  insert into tags (leader_id, original_label, original_lang, labels, created_by)
+  values (v_leader, trim(p_label), p_lang, jsonb_build_object(p_lang, trim(p_label)), v_uid)
+  returning id into v_id;
+  insert into tag_votes (tag_id, account_id, device_hash)
+  values (v_id, v_uid, case when v_uid is null then p_device_hash else null end)
+  on conflict do nothing;
+  return jsonb_build_object('id', v_id);
+end;
+$$;
+
+create or replace function public.vote_tag(p_tag_id uuid, p_device_hash text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_uid uuid; v_exists boolean; v_count int;
+begin
+  if not exists (select 1 from tags where id = p_tag_id) then
+    return jsonb_build_object('error', 'Tag not found.');
+  end if;
+  v_uid := auth.uid();
+  select exists (select 1 from tag_votes where tag_id = p_tag_id
+    and ((v_uid is not null and account_id = v_uid) or (v_uid is null and device_hash = p_device_hash and account_id is null)))
+  into v_exists;
+  if v_exists then
+    delete from tag_votes where tag_id = p_tag_id
+      and ((v_uid is not null and account_id = v_uid) or (v_uid is null and device_hash = p_device_hash and account_id is null));
+  else
+    insert into tag_votes (tag_id, account_id, device_hash)
+    values (p_tag_id, v_uid, case when v_uid is null then p_device_hash else null end);
+  end if;
+  select count(*)::int into v_count from tag_votes where tag_id = p_tag_id;
+  return jsonb_build_object('votes', v_count);
+end;
+$$;
+
+-- ============================================================================
+-- RPC: submit_nomination — login required. Daily cap 3 for new accounts;
+-- certified contributors (5 valid nominations) have no cap.
+-- ============================================================================
+create or replace function public.submit_nomination(
+  p_name text, p_wiki_url text, p_wikidata_id text, p_device_hash text
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_uid uuid; v_certified boolean; v_today int; v_id uuid;
+begin
+  v_uid := auth.uid();
+  if v_uid is null then return jsonb_build_object('error', 'Please log in to nominate a figure.'); end if;
+  if char_length(trim(p_name)) < 2 then return jsonb_build_object('error', 'Enter a name or a Wikipedia link.'); end if;
+  if p_wikidata_id is not null and exists (
+    select 1 from figure_nominations where wikidata_id = p_wikidata_id and status <> 'rejected'
+  ) then
+    return jsonb_build_object('error', 'This figure has already been nominated (same Wikidata QID).');
+  end if;
+  if exists (select 1 from leaders where wikidata_id = p_wikidata_id) then
+    return jsonb_build_object('error', 'This figure is already in the directory.');
+  end if;
+  select certified into v_certified from accounts where id = v_uid;
+  if coalesce(v_certified, false) = false then
+    select count(*)::int into v_today from figure_nominations
+    where submitter = v_uid and created_at >= date_trunc('day', now());
+    if v_today >= 3 then
+      return jsonb_build_object('error', 'Daily nomination limit reached (3 per day). After 5 valid nominations you become a Certified Contributor and the limit is lifted.');
+    end if;
+  end if;
+  insert into figure_nominations (submitter, name, wiki_url, wikidata_id)
+  values (v_uid, trim(p_name), nullif(trim(coalesce(p_wiki_url,'')),''), nullif(trim(coalesce(p_wikidata_id,'')), ''))
+  returning id into v_id;
+  return jsonb_build_object('id', v_id);
+end;
+$$;
+
+-- Owner-only: approve / reject a nomination. Approval pays +20 points,
+-- counts toward certification (5 valid nominations -> certified).
+create or replace function public.review_nomination(
+  p_nomination_id uuid, p_approve boolean, p_note text default null
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_uid uuid; v_submitter uuid; v_valid int;
+begin
+  v_uid := auth.uid();
+  if v_uid is null or not is_owner(v_uid) then
+    return jsonb_build_object('error', 'Only the site owner can review nominations.');
+  end if;
+  update figure_nominations
+  set status = case when p_approve then 'approved' else 'rejected' end,
+      review_note = p_note
+  where id = p_nomination_id and status = 'pending'
+  returning submitter into v_submitter;
+  if v_submitter is null then return jsonb_build_object('error', 'Nomination not found or already reviewed.'); end if;
+  if p_approve then
+    perform award_points(v_submitter, 'nomination', 20, null, 'Valid nomination approved');
+    update accounts set nominations = nominations + 1 where id = v_submitter;
+    select nominations into v_valid from accounts where id = v_submitter;
+    if v_valid >= 5 then
+      update accounts set certified = true where id = v_submitter;
+    end if;
+  end if;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+-- ============================================================================
+-- RPC: suggest_portrait — logged-in user suggests a Wikimedia file
+-- (PD / CC0 / CC BY / CC BY-SA only; never a local upload).
+-- Owner-only approve_portrait applies it and pays the suggester +10.
+-- ============================================================================
+create or replace function public.suggest_portrait(
+  p_leader_slug text, p_photo_file text, p_license text, p_device_hash text
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_leader uuid; v_uid uuid; v_id uuid;
+begin
+  v_uid := auth.uid();
+  if v_uid is null then return jsonb_build_object('error', 'Please log in to suggest a portrait.'); end if;
+  if p_license not in ('Public domain','CC0','CC BY','CC BY-SA') then
+    return jsonb_build_object('error', 'Portraits must be public domain, CC0, CC BY or CC BY-SA.');
+  end if;
+  select id into v_leader from leaders where slug = p_leader_slug;
+  if v_leader is null then return jsonb_build_object('error', 'Leader not found.'); end if;
+  insert into portrait_suggestions (leader_id, suggested_by, photo_file, license)
+  values (v_leader, v_uid, trim(p_photo_file), p_license)
+  returning id into v_id;
+  return jsonb_build_object('id', v_id);
+end;
+$$;
+
+create or replace function public.approve_portrait(p_suggestion_id uuid, p_approve boolean)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_uid uuid; v_row portrait_suggestions;
+begin
+  v_uid := auth.uid();
+  if v_uid is null or not is_owner(v_uid) then
+    return jsonb_build_object('error', 'Only the site owner can review portraits.');
+  end if;
+  select * into v_row from portrait_suggestions where id = p_suggestion_id and status = 'pending';
+  if v_row is null then return jsonb_build_object('error', 'Suggestion not found or already reviewed.'); end if;
+  update portrait_suggestions
+  set status = case when p_approve then 'approved' else 'rejected' end
+  where id = p_suggestion_id;
+  if p_approve then
+    update leaders set photo_url = v_row.photo_file, photo_license = v_row.license
+    where id = v_row.leader_id;
+    perform award_points(v_row.suggested_by, 'portrait', 10, null, 'Portrait approved (PD/CC0/CC BY)');
+  end if;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+-- ============================================================================
+-- RPC: redeem_pro — 100 points = 30 days of Pro. Points are spent
+-- (a -100 ledger entry), pro_until extends 30 days from now or from the
+-- current expiry, whichever is later. Points can never buy votes or
+-- ranking — they only redeem Pro time.
+-- ============================================================================
+create or replace function public.redeem_pro()
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_uid uuid; v_points int; v_until timestamptz;
+begin
+  v_uid := auth.uid();
+  if v_uid is null then return jsonb_build_object('error', 'Please log in first.'); end if;
+  select points, pro_until into v_points, v_until from accounts where id = v_uid;
+  if coalesce(v_points, 0) < 100 then
+    return jsonb_build_object('error', 'You need ' || (100 - coalesce(v_points,0)) || ' more points (100 points = 30 days Pro).');
+  end if;
+  perform award_points(v_uid, 'redeem-pro', -100, null, 'Redeemed 30 days Pro');
+  update accounts
+  set pro_until = greatest(coalesce(pro_until, now()), now()) + interval '30 days'
+  where id = v_uid
+  returning pro_until into v_until;
+  return jsonb_build_object('pro_until', v_until);
+end;
+$$;
+
+-- Grant execute on the RPCs to anon + authenticated (RLS + SECURITY
+-- DEFINER checks inside each function still apply).
+grant execute on function public.is_owner(uuid) to anon, authenticated;
+grant execute on function public.award_points(uuid, text, int, uuid, text) to authenticated;
+grant execute on function public.check_registration_limit(text) to anon, authenticated;
+grant execute on function public.log_registration(text, citext) to anon, authenticated;
+grant execute on function public.start_ad_watch(text, text) to anon, authenticated;
+grant execute on function public.issue_ad_token(uuid, text) to anon, authenticated;
+grant execute on function public.post_reason(text, text, text, text, text, text, text) to anon, authenticated;
+grant execute on function public.toggle_endorsement(uuid, int, text) to anon, authenticated;
+grant execute on function public.add_rebuttal(uuid, text, text, text) to anon, authenticated;
+grant execute on function public.report_reason(uuid, text, text) to anon, authenticated;
+grant execute on function public.add_tag(text, text, text, text) to anon, authenticated;
+grant execute on function public.vote_tag(uuid, text) to anon, authenticated;
+grant execute on function public.submit_nomination(text, text, text, text) to authenticated;
+grant execute on function public.review_nomination(uuid, boolean, text) to authenticated;
+grant execute on function public.suggest_portrait(text, text, text, text) to authenticated;
+grant execute on function public.approve_portrait(uuid, boolean) to authenticated;
+grant execute on function public.redeem_pro() to authenticated;

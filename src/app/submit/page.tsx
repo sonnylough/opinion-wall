@@ -1,0 +1,144 @@
+// Opinion Wall — Submit Figure.
+// Logged-in users submit a name or Wikipedia link. The figure is
+// verified live against the public Wikipedia / Wikidata APIs (no key
+// needed): the page must exist, the Wikidata item must be a human
+// (instance of Q5), and the QID must not already be nominated or in the
+// directory. Country / role are filled back from Wikidata by the owner
+// review step. No local image upload — never; portraits come from
+// Wikimedia Commons (public domain / CC0 / CC BY) only.
+// The nomination is stored in figure_nominations (pending review).
+// New accounts: max 3 nominations per day; 5 valid nominations certify
+// you as a Contributor and lift the cap. Valid nominations earn +20.
+
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useApp } from "@/lib/store";
+
+type WikiCheck = { name: string; wikiUrl: string; qid: string };
+
+async function fetchJson(url: string) {
+  const res = await fetch(url, { headers: { Accept: "application/json" } });
+  if (!res.ok) throw new Error(`Wikipedia/Wikidata request failed (${res.status})`);
+  return res.json();
+}
+
+/** Verify a name / link against Wikipedia + Wikidata. Returns null + error text on failure. */
+async function verifyFigure(value: string): Promise<{ data?: WikiCheck; error?: string }> {
+  const v = value.trim();
+  const wikiTitle = v.match(/wikipedia\.org\/wiki\/([^?#]+)/i)?.[1];
+  const qidInUrl = v.match(/wikidata\.org\/wiki\/(Q\d+)/i)?.[1] || (v.match(/^Q\d+$/) ? v : null);
+  try {
+    let qid = qidInUrl || "";
+    let name = v;
+    let wikiUrl = "";
+    if (wikiTitle) {
+      const title = decodeURIComponent(wikiTitle.replace(/_/g, " "));
+      const summary = await fetchJson(
+        `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
+      );
+      if (summary.type === "disambiguation") return { error: "That Wikipedia page is a disambiguation page — please paste the link of the specific person." };
+      qid = summary.pageprops?.wikibase_item || "";
+      name = summary.title || title;
+      wikiUrl = summary.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${encodeURIComponent(title)}`;
+    } else if (qid) {
+      wikiUrl = `https://www.wikidata.org/wiki/${qid}`;
+    } else {
+      // Plain name: search Wikidata, take the best human match.
+      const search = await fetchJson(
+        `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(v)}&language=en&type=item&limit=5&format=json&origin=*`,
+      );
+      const hit = (search.search || [])[0];
+      if (!hit) return { error: "No matching figure found on Wikidata. Check the spelling, or paste a Wikipedia link." };
+      qid = hit.id as string;
+      name = (hit.label as string) || v;
+      wikiUrl = `https://www.wikidata.org/wiki/${qid}`;
+    }
+    if (!qid) return { error: "Could not find a Wikidata entry for this figure." };
+    // Must be a human (instance of Q5).
+    const entity = await fetchJson(`https://www.wikidata.org/wiki/Special:EntityData/${qid}.json`);
+    const claims = entity?.entities?.[qid]?.claims || {};
+    const p31 = (claims.P31 || []).map((c: { mainsnak?: { datavalue?: { value?: { id?: string } } } }) => c.mainsnak?.datavalue?.value?.id);
+    if (!p31.includes("Q5")) {
+      return { error: "That Wikidata entry is not a person. Please nominate a real human figure." };
+    }
+    const label = entity.entities[qid]?.labels?.en?.value as string | undefined;
+    if (label) name = label;
+    if (!wikiUrl) wikiUrl = `https://www.wikidata.org/wiki/${qid}`;
+    return { data: { name, wikiUrl, qid } };
+  } catch (e) {
+    return { error: `Could not reach Wikipedia / Wikidata right now (${String(e)}). Please try again in a moment.` };
+  }
+}
+
+export default function SubmitPage() {
+  const { t, user, submitNominationTo, backendConfigured } = useApp();
+  const [value, setValue] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [checked, setChecked] = useState<WikiCheck | null>(null);
+
+  const submit = async () => {
+    setMsg("");
+    if (value.trim().length < 2) { setMsg("Enter a name or a Wikipedia link."); return; }
+    if (value.trim().startsWith("http") && !/wikipedia\.org|wikidata\.org/i.test(value)) {
+      setMsg("Please paste a Wikipedia / Wikidata link, or just a name — no other links.");
+      return;
+    }
+    if (!backendConfigured) {
+      setMsg("Backend is not configured yet, so nominations cannot be saved. The site owner needs to connect Supabase first — nothing was submitted.");
+      return;
+    }
+    setBusy(true);
+    const check = await verifyFigure(value);
+    if (check.error || !check.data) { setMsg(check.error || "Verification failed."); setBusy(false); return; }
+    setChecked(check.data);
+    const err = await submitNominationTo(check.data.name, check.data.wikiUrl, check.data.qid);
+    setBusy(false);
+    if (err) { setMsg(err); return; }
+    setMsg(`Submitted for review: ${check.data.name} (${check.data.qid}). Valid nominations earn +20 points; 5 valid nominations certify you as a Contributor.`);
+    setValue("");
+  };
+
+  return (
+    <div style={{ maxWidth: 640, margin: "0 auto", padding: "24px 16px" }}>
+      <h1 style={{ color: "#10233f" }}>{t("submitFigure")}</h1>
+      {!user && (
+        <p style={{ background: "#fef3c7", borderRadius: 8, padding: 12 }}>
+          Please <Link href="/login">log in</Link> or <Link href="/signup">{t("signUpNow")}</Link> to nominate a figure.
+        </p>
+      )}
+      <p style={{ color: "#6b7280" }}>
+        Submit a name or a Wikipedia link only. Never upload a local image — portraits come from Wikimedia Commons (public domain / CC0 / CC BY) only.
+        The figure is checked live against Wikipedia / Wikidata (must be a real person, deduped by Wikidata QID).
+      </p>
+      {user && (
+        <p style={{ fontSize: 13, color: "#374151" }}>
+          {user.certified
+            ? "You are a Certified Contributor ★ — no daily nomination limit."
+            : `Daily limit: 3 nominations per day (you have ${Math.min(5, user.nominations)}/5 valid nominations toward certification).`}
+        </p>
+      )}
+      <input
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder="Name or https://en.wikipedia.org/wiki/…"
+        style={{ display: "block", width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 15 }}
+      />
+      <button
+        onClick={() => void submit()}
+        disabled={!user || busy}
+        style={{ marginTop: 12, padding: "12px 20px", borderRadius: 8, border: "none", background: user ? "#111827" : "#9ca3af", color: "#fff", fontWeight: 700, cursor: user ? "pointer" : "not-allowed" }}
+      >
+        {busy ? "Checking Wikipedia / Wikidata…" : t("submit")}
+      </button>
+      {checked && (
+        <p style={{ marginTop: 12, fontSize: 14 }}>
+          Verified: <a href={checked.wikiUrl} target="_blank" rel="noopener noreferrer">{checked.name}</a> · {checked.qid}
+        </p>
+      )}
+      {msg && <p style={{ marginTop: 12, fontSize: 14 }}>{msg}</p>}
+    </div>
+  );
+}

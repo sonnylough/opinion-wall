@@ -1,0 +1,67 @@
+// Opinion Wall — Cloudflare Turnstile widget (signup spam defence).
+// Renders only when NEXT_PUBLIC_TURNSTILE_SITE_KEY is configured.
+// The token is passed to Supabase Auth signUp as captchaToken; Supabase
+// verifies it server-side when Turnstile is enabled in the Supabase
+// dashboard (Authentication -> Turnstile). No key = no widget, and the
+// signup page says so honestly instead of pretending to be protected.
+
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (el: HTMLElement, opts: Record<string, unknown>) => string;
+      reset: (id?: string) => void;
+    };
+  }
+}
+
+const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
+
+export function isTurnstileConfigured(): boolean {
+  return SITE_KEY.length > 0;
+}
+
+export default function Turnstile({ onToken }: { onToken: (token: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [failed, setFailed] = useState(false);
+  const tokenRef = useRef(onToken);
+  tokenRef.current = onToken;
+
+  useEffect(() => {
+    if (!SITE_KEY || !ref.current) return;
+    let widgetId = "";
+    const render = () => {
+      if (!window.turnstile || !ref.current) return;
+      try {
+        widgetId = window.turnstile.render(ref.current, {
+          sitekey: SITE_KEY,
+          callback: (token: string) => tokenRef.current(token),
+          "expired-callback": () => tokenRef.current(""),
+          "error-callback": () => setFailed(true),
+        });
+      } catch { setFailed(true); }
+    };
+    if (window.turnstile) { render(); return; }
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+    script.async = true;
+    script.defer = true;
+    script.onload = render;
+    script.onerror = () => setFailed(true);
+    document.head.appendChild(script);
+    return () => { if (widgetId && window.turnstile) { try { window.turnstile.reset(widgetId); } catch { /* noop */ } } };
+  }, []);
+
+  if (!SITE_KEY) return null;
+  if (failed) {
+    return (
+      <p style={{ fontSize: 12, color: "#9ca3af" }}>
+        Spam check failed to load — you can still sign up; the check will run again next time.
+      </p>
+    );
+  }
+  return <div ref={ref} style={{ margin: "12px 0" }} />;
+}

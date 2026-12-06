@@ -1,0 +1,24 @@
+{
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "next": "14.2.5",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "description": "Opinion Wall \u2014 production static build for Cloudflare Pages (opinionwall.net). Next.js 14 static export; Supabase Auth + Postgres RPC backend (see supabase/schema.sql); free launch period, paid surfaces hidden.",
+  "devDependencies": {
+    "@types/node": "22.7.0",
+    "@types/react": "18.3.3",
+    "@types/react-dom": "18.3.0",
+    "typescript": "5.6.3"
+  },
+  "name": "opinion-wall-deploy",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "version": "1.0.0"
+}
