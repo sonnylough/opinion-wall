@@ -8,5 +8,58 @@ a { color: #2563eb; }
 button { font-family: inherit; }
 input, textarea { font-family: inherit; }
 @media (max-width: 640px) {
-  h1 { font-size: clamp(22px, 6vw, 30px) !important; }
+  h1:not(.ow-title) { font-size: clamp(22px, 6vw, 30px) !important; }
 }
+
+/* ---- Opinion Wall homepage (Muse v74 look) ---- */
+/* Centered serif ranking title, one line: shrinks with the viewport so
+   it never overflows on mobile (desktop ~44px). */
+.ow-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  text-align: center;
+  color: #10233f;
+  font-size: clamp(18px, 4.8vw, 44px);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 8px 0 4px;
+}
+/* Leader board grid: desktop 10 per row, large tablet 8, tablet 6,
+   small 4, phone 3. */
+.ow-board {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+}
+@media (max-width: 1200px) {
+  .ow-board { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .ow-board { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .ow-board { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .ow-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* Country filter panel: 10 per row on desktop, fewer on small screens. */
+.ow-country-grid {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+}
+@media (max-width: 1200px) {
+  .ow-country-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .ow-country-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .ow-country-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* Serif leader names on cards and the detail page. */
+.ow-serif { font-family: Georgia, "Times New Roman", serif; }

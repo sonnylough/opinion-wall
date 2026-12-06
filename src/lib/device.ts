@@ -1,14 +1,20 @@
 // Opinion Wall — device identity + language persistence.
 // This is the ONLY localStorage use on the site, and both keys are
 // documented here on purpose:
-//   ow_device : { id: "<random UUID>", helpSeen: true|false }
+//   ow_device : { id: "<random UUID>", helpSeen: true|false,
+//               displayName?: "<anonymous display name>" }
 //               Random per-browser id used for anonymous posting limits,
 //               ad-watch sessions, reports and the 2-registrations-per-day
 //               rule. It is NOT an account and NOT a login.
+//               displayName is the optional name an anonymous poster types
+//               in the composer; it is shown on that device's own posts
+//               only (other devices still see "Anonymous #tail") because
+//               the reasons table has no display-name column to store it
+//               in — a future migration can make it public.
 //   ow_lang   : the UI language code (e.g. "en", "zh-CN").
 // No accounts, posts, votes or tokens are ever stored locally.
 
-export type DeviceRecord = { id: string; helpSeen?: boolean };
+export type DeviceRecord = { id: string; helpSeen?: boolean; displayName?: string };
 
 const DEVICE_KEY = "ow_device";
 const LANG_KEY = "ow_lang";
@@ -52,6 +58,18 @@ export function markHelpSeen(): void {
 
 export function hasSeenHelp(): boolean {
   try { return getDeviceRecord().helpSeen === true; } catch { return false; }
+}
+
+/** Optional display name an anonymous poster typed in the composer. */
+export function getDisplayName(): string {
+  try { return getDeviceRecord().displayName || ""; } catch { return ""; }
+}
+
+export function setDisplayName(name: string): void {
+  try {
+    const rec = getDeviceRecord();
+    localStorage.setItem(DEVICE_KEY, JSON.stringify({ ...rec, displayName: name.trim() || undefined }));
+  } catch { /* noop */ }
 }
 
 export function loadLang(defaultLang = "en"): string {

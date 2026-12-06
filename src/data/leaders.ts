@@ -39,6 +39,44 @@ export function proShare(l: Leader): number {
   return total === 0 ? 0 : Math.round((l.pros / total) * 100);
 }
 
+// ---- Live vote helpers (launch rule: live counts only) --------------------
+// A "vote" is a post (1) plus each endorsement on it: a like on a
+// positive post (or a dislike on a negative post) is a positive vote;
+// a like on a negative post (or a dislike on a positive post) is a
+// negative vote. Static seed pros/cons are NEVER used for display.
+//   pos / neg : vote-unit counts for one leader
+//   share     : positive share %, 0 when there are no votes yet
+//   grade     : S/A/B/C by positive share, "?" when there are no votes
+export function shareFromVotes(pos: number, neg: number): number {
+  const total = pos + neg;
+  return total === 0 ? 0 : Math.round((pos / total) * 100);
+}
+
+export function gradeFromVotes(pos: number, neg: number): string {
+  const total = pos + neg;
+  if (total === 0) return "?";
+  const share = pos / total;
+  if (share >= 0.8) return "S";
+  if (share >= 0.65) return "A";
+  if (share >= 0.5) return "B";
+  return "C";
+}
+
+export function scoreFromVotes(pos: number, neg: number): number {
+  return (pos - neg) * 10;
+}
+
+// Flag emoji from an ISO alpha-2 code (regional indicators). Orgs and
+// unknown codes fall back to a globe; EU renders as the EU flag.
+export function flagEmoji(cc: string): string {
+  if (!cc) return "🌐";
+  if (cc === "UN") return "🌐";
+  if (/^[A-Z]{2}$/.test(cc)) {
+    return String.fromCodePoint(...[...cc].map((c) => 127397 + c.charCodeAt(0)));
+  }
+  return "🌐";
+}
+
 type Row = [
   slug: string,
   nameEn: string,

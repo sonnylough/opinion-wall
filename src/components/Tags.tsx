@@ -26,8 +26,8 @@ export default function Tags({ leaderSlug }: { leaderSlug: string }) {
   };
 
   return (
-    <section style={{ marginTop: 24 }}>
-      <h3 style={{ margin: "0 0 8px", color: "#10233f" }}>Style tags</h3>
+    <section>
+      <h3 style={{ margin: "0 0 8px", color: "#10233f" }}>{t("styleTags")}</h3>
       {mine.length === 0 ? (
         <p style={{ color: "#9ca3af", fontSize: 13, margin: "0 0 8px" }}>
           No tags yet — add the first one in your own language.
@@ -55,7 +55,7 @@ export default function Tags({ leaderSlug }: { leaderSlug: string }) {
         <input
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="Add a tag in your language…"
+          placeholder={t("addTagPlaceholder")}
           maxLength={40}
           style={{ flex: 1, minWidth: 0, padding: "8px 10px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 14 }}
         />

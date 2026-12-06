@@ -4,11 +4,11 @@
 //   "Post negative reason, count one vote" — direct post, no ad, and the
 //   small text under the buttons is NOT shown. Limits: 1000 chars, or
 //   4000 for Pro / supporter members.
-// - ANONYMOUS: buttons start GRAY and disabled, labelled
-//   "Watch 15 seconds ads to post". Tapping Watch opens the corner ad
-//   player AND starts a server ad-watch session; when the 15s end the
-//   server issues a one-time token (2 min TTL) and the buttons turn
-//   colored. The post RPC verifies that token server-side.
+// - ANONYMOUS: an orange "Watch the ad — post anonymously" button
+//   opens the corner ad player AND starts a server ad-watch session;
+//   the two post buttons stay GRAY and disabled until the 15s end,
+//   when the server issues a one-time token (2 min TTL) and they turn
+//   green/red. The post RPC verifies that token server-side.
 //   Without a configured backend the ad still plays for preview, but
 //   submitting says plainly that the backend is not configured — no
 //   fake post is ever created.
@@ -16,6 +16,11 @@
 //   watch the 15-second ad to post" + a "Sign up now" link to /signup.
 // B-level accusations need a source link: the composer asks for one
 // gently and resubmits with it; no violation is recorded.
+// Honest limits (no backend columns for them): the display name is
+// device-local (shown on this device's own posts only, see
+// lib/device.ts); the source type and related dimensions are captured
+// in-session and shown on the just-posted card, but are NOT stored in
+// the database — persisting them needs a reasons-table migration.
 
 "use client";
 
@@ -23,12 +28,22 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Leader } from "@/data/leaders";
 import { useApp } from "@/lib/store";
+import { getDisplayName } from "@/lib/device";
 import AdPlayer, { AdKind, pickAd, preloadAds } from "./AdPlayer";
+import { RADAR_DIMS } from "./RadarChart";
+
+type SourceType = "official" | "wire" | "media" | "other";
 
 export default function PostComposer({ leader }: { leader: Leader }) {
   const { t, user, submitPost, startAdWatch, finishAdWatch, charLimit, backendConfigured } = useApp();
+  const [displayName, setDisplayName] = useState("");
+  // Load the saved anonymous display name after mount (avoids a
+  // server/client hydration mismatch on the input value).
+  useEffect(() => { setDisplayName(getDisplayName()); }, []);
   const [text, setText] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
+  const [sourceType, setSourceType] = useState<SourceType>("official");
+  const [dims, setDims] = useState<string[]>([]);
   const [needsSource, setNeedsSource] = useState(false);
   const [stance, setStance] = useState<"positive" | "negative">("positive");
   const [agreed, setAgreed] = useState(false);
@@ -60,6 +75,18 @@ export default function PostComposer({ leader }: { leader: Leader }) {
     setUnlocked(true);
   };
 
+  const toggleDim = (d: string) => {
+    setDims((prev) =>
+      prev.includes(d) ? prev.filter((x) => x !== d) : prev.length >= 2 ? prev : [...prev, d],
+    );
+  };
+
+  const sourceTypeLabel = (st: SourceType) =>
+    st === "official" ? t("sourceTypeOfficial")
+      : st === "wire" ? t("sourceTypeWire")
+        : st === "media" ? t("sourceTypeMedia")
+          : t("sourceTypeOther");
+
   const submit = async () => {
     setError("");
     if (text.trim().length < 10) { setError("Please write at least 10 characters."); return; }
@@ -70,7 +97,12 @@ export default function PostComposer({ leader }: { leader: Leader }) {
       setError("Backend is not configured yet, so this post cannot be submitted. The site owner needs to connect Supabase first — no post was created.");
       return;
     }
-    const res = await submitPost(leader, stance, text, needsSource ? sourceUrl : undefined, tokenRef.current);
+    const res = await submitPost(
+      leader, stance, text,
+      sourceUrl.trim() || undefined,
+      tokenRef.current,
+      { displayName: isMember ? undefined : displayName.trim(), sourceType: sourceTypeLabel(sourceType), dims },
+    );
     if (res.needsSource) {
       setNeedsSource(true);
       setError(res.error || "This serious accusation needs a cited source. Add a source link below and resubmit — no violation is recorded.");
@@ -94,6 +126,20 @@ export default function PostComposer({ leader }: { leader: Leader }) {
 
   return (
     <section style={{ border: "1px solid #e5e7eb", borderRadius: 12, padding: 16, marginTop: 24, background: "#fff" }}>
+      {!isMember && (
+        <div style={{ marginBottom: 12 }}>
+          <label htmlFor="display-name" style={{ fontSize: 13, fontWeight: 600 }}>{t("displayName")}</label>
+          <input
+            id="display-name"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            maxLength={40}
+            style={{ display: "block", width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 14, marginTop: 4 }}
+          />
+          <p style={{ fontSize: 12, color: "#6b7280", margin: "4px 0 0" }}>{t("displayNameHint")}</p>
+        </div>
+      )}
+
       <div role="radiogroup" aria-label="Stance" style={{ display: "flex", gap: 16, marginBottom: 12, fontSize: 14 }}>
         <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
           <input type="radio" name="stance" checked={stance === "positive"} onChange={() => setStance("positive")} />
@@ -108,42 +154,94 @@ export default function PostComposer({ leader }: { leader: Leader }) {
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder={t("writeReason")}
+        placeholder={t("reasonExample")}
         rows={4}
         style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 8, border: "1px solid #d1d5db", fontSize: 15, resize: "vertical" }}
       />
-      <div style={{ fontSize: 12, color: overLimit ? "#dc2626" : "#6b7280", textAlign: "right", marginTop: 4 }}>
-        {text.length} / {limit}
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#6b7280", marginTop: 4 }}>
+        <span>{t("writeAnyLanguage")}</span>
+        <span style={{ color: overLimit ? "#dc2626" : "#6b7280" }}>{text.length} / {limit}</span>
       </div>
 
-      {needsSource && (
-        <div style={{ marginTop: 8 }}>
-          <label style={{ fontSize: 13, fontWeight: 600 }}>
-            Source link (official source or wire service, e.g. AP / Reuters / BBC / .gov):
-          </label>
+      <div style={{ marginTop: 12 }}>
+        <label htmlFor="source-url" style={{ fontSize: 13, fontWeight: 600 }}>{t("sourceLink")}</label>
+        <div style={{ display: "flex", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
           <input
+            id="source-url"
             value={sourceUrl}
             onChange={(e) => setSourceUrl(e.target.value)}
             placeholder="https://…"
             type="url"
-            style={{ display: "block", width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 14, marginTop: 4 }}
+            style={{ flex: 1, minWidth: 200, padding: "10px 12px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 14 }}
           />
-          <p style={{ fontSize: 12, color: "#6b7280", margin: "4px 0 0" }}>
-            With a source, the post is published with a source label. Without one it cannot be published — but no violation is recorded.
-          </p>
+          <select
+            value={sourceType}
+            onChange={(e) => setSourceType(e.target.value as SourceType)}
+            aria-label={t("sourceType")}
+            style={{ padding: "10px 12px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 14, background: "#fff" }}
+          >
+            <option value="official">{t("sourceTypeOfficial")}</option>
+            <option value="wire">{t("sourceTypeWire")}</option>
+            <option value="media">{t("sourceTypeMedia")}</option>
+            <option value="other">{t("sourceTypeOther")}</option>
+          </select>
         </div>
-      )}
+        <p style={{ fontSize: 12, color: "#6b7280", margin: "4px 0 0" }}>
+          {t("sourceLinkHint")}{" "}
+          <Link href="/legal" style={{ color: "#2563eb" }}>{t("verifiedSources")}</Link>
+          {" · "}
+          <Link href="/legal" style={{ color: "#2563eb" }}>{t("allowedSources")}</Link>
+        </p>
+        {needsSource && (
+          <p style={{ fontSize: 12, color: "#dc2626", margin: "4px 0 0" }}>
+            This serious accusation needs a cited source. Add a source link above and resubmit — no violation is recorded.
+          </p>
+        )}
+      </div>
 
-      <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, marginTop: 8, cursor: "pointer" }}>
+      <fieldset style={{ border: "1px solid #e5e7eb", borderRadius: 8, marginTop: 12, padding: "10px 12px" }}>
+        <legend style={{ fontSize: 13, fontWeight: 600, padding: "0 4px" }}>{t("relatedDims")}</legend>
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 13 }}>
+          {RADAR_DIMS.map((d) => {
+            const checked = dims.includes(d);
+            const disabled = !checked && dims.length >= 2;
+            return (
+              <label key={d} style={{ display: "flex", gap: 5, alignItems: "center", cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.45 : 1 }}>
+                <input type="checkbox" checked={checked} disabled={disabled} onChange={() => toggleDim(d)} />
+                {d}
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <div style={{ border: "1px solid #e5e7eb", borderRadius: 8, background: "#f9fafb", padding: "10px 12px", marginTop: 12, fontSize: 13, lineHeight: 1.6 }}>
+        <b>{t("rulesSummary")}</b>
+        <p style={{ margin: "4px 0 0", color: "#374151" }}>{t("rulesSummaryText")}</p>
+        <p style={{ margin: "6px 0 0" }}>
+          <Link href="/legal" style={{ color: "#2563eb" }}>{t("legal")}</Link>
+        </p>
+      </div>
+
+      <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, marginTop: 10, cursor: "pointer" }}>
         <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
         <span>{t("agreeRules")}</span>
       </label>
 
       {error && <p style={{ color: "#dc2626", fontSize: 13 }}>{error}</p>}
-      {done && <p style={{ color: "#15803d", fontSize: 13 }}>✓ Posted. Thank you for contributing.</p>}
+      {done && <p style={{ color: "#15803d", fontSize: 13 }}>{t("postedThanks")}</p>}
+
+      {!isMember && !canPost && (
+        <button
+          onClick={() => void watchAd()}
+          style={{ display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none", background: "#ea580c", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 14 }}
+        >
+          {t("watchAdAnon")}
+        </button>
+      )}
 
       <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
-        {isMember ? (
+        {isMember || canPost ? (
           <>
             <button onClick={() => { setStance("positive"); void submit(); }} style={{ ...btnBase, background: "#16a34a", color: "#fff" }}>
               {t("postPositive")}
@@ -154,17 +252,11 @@ export default function PostComposer({ leader }: { leader: Leader }) {
           </>
         ) : (
           <>
-            <button
-              onClick={canPost ? () => { setStance("positive"); void submit(); } : () => void watchAd()}
-              style={{ ...btnBase, background: canPost ? "#16a34a" : "#9ca3af", color: "#fff" }}
-            >
-              {canPost ? t("postPositive") : t("watchAdToPost")}
+            <button disabled aria-disabled="true" style={{ ...btnBase, background: "#9ca3af", color: "#fff", cursor: "not-allowed" }}>
+              {t("postPositive")}
             </button>
-            <button
-              onClick={canPost ? () => { setStance("negative"); void submit(); } : () => void watchAd()}
-              style={{ ...btnBase, background: canPost ? "#dc2626" : "#9ca3af", color: "#fff" }}
-            >
-              {canPost ? t("postNegative") : t("watchAdToPost")}
+            <button disabled aria-disabled="true" style={{ ...btnBase, background: "#9ca3af", color: "#fff", cursor: "not-allowed" }}>
+              {t("postNegative")}
             </button>
           </>
         )}

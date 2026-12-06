@@ -3,13 +3,16 @@
 // Social Policy, Communication. Neutral 50 to start; positive reasons
 // push toward 100, negative toward 0. With no votes at all the hexagon
 // is a dashed neutral outline. Click to enlarge.
-// The radar reflects overall PROS/CONS sentiment (seed counts + live
-// reasons); there is no per-dimension voting yet, so all six axes share
-// the same value and the caption says so — no invented precision.
+// The radar reflects overall PROS/CONS sentiment (live vote units);
+// there is no per-dimension voting yet, so all six axes share the
+// same value and the caption says so — no invented precision.
+// Labels sit on a viewBox widened by 96px so the left-side labels
+// ("Social Policy", "Communication") can never clip at the edge.
 
 "use client";
 
 import { useState } from "react";
+import { useApp } from "@/lib/store";
 
 export const RADAR_DIMS = [
   "Economy", "Diplomacy", "Leadership",
@@ -22,25 +25,27 @@ function polar(cx: number, cy: number, r: number, angleDeg: number): [number, nu
 }
 
 function RadarSvg({ value, hasVotes, size }: { value: number; hasVotes: boolean; size: number }) {
-  const c = size / 2;
+  const w = size + 96;
+  const c = w / 2;
+  const cy = size / 2;
   const R = size / 2 - 34;
   const rings = [0.25, 0.5, 0.75, 1];
   const pts = RADAR_DIMS.map((_, i) => {
-    const [x, y] = polar(c, c, (R * value) / 100, i * 60);
+    const [x, y] = polar(c, cy, (R * value) / 100, i * 60);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   }).join(" ");
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Opinion radar">
+    <svg width={w} height={size} viewBox={`0 0 ${w} ${size}`} role="img" aria-label="Opinion radar" style={{ maxWidth: "100%", height: "auto", display: "block", margin: "0 auto" }}>
       {rings.map((f) => {
         const ring = RADAR_DIMS.map((_, i) => {
-          const [x, y] = polar(c, c, R * f, i * 60);
+          const [x, y] = polar(c, cy, R * f, i * 60);
           return `${x.toFixed(1)},${y.toFixed(1)}`;
         }).join(" ");
         return <polygon key={f} points={ring} fill="none" stroke="#d1d5db" strokeWidth="1" />;
       })}
       {RADAR_DIMS.map((_, i) => {
-        const [x, y] = polar(c, c, R, i * 60);
-        return <line key={i} x1={c} y1={c} x2={x} y2={y} stroke="#e5e7eb" strokeWidth="1" />;
+        const [x, y] = polar(c, cy, R, i * 60);
+        return <line key={i} x1={c} y1={cy} x2={x} y2={y} stroke="#e5e7eb" strokeWidth="1" />;
       })}
       <polygon
         points={pts}
@@ -50,14 +55,14 @@ function RadarSvg({ value, hasVotes, size }: { value: number; hasVotes: boolean;
         strokeDasharray={hasVotes ? undefined : "5 4"}
       />
       {RADAR_DIMS.map((d, i) => {
-        const [x, y] = polar(c, c, R + 22, i * 60);
+        const [x, y] = polar(c, cy, R + 22, i * 60);
         return (
           <text key={d} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fontSize="10.5" fill="#374151">
             {d}
           </text>
         );
       })}
-      <text x={c} y={c} textAnchor="middle" dominantBaseline="middle" fontSize="13" fontWeight="700" fill="#10233f">
+      <text x={c} y={cy} textAnchor="middle" dominantBaseline="middle" fontSize="13" fontWeight="700" fill="#10233f">
         {hasVotes ? Math.round(value) : "—"}
       </text>
     </svg>
@@ -70,24 +75,23 @@ export default function RadarChart({
   positive: number;
   negative: number;
 }) {
+  const { t } = useApp();
   const [enlarged, setEnlarged] = useState(false);
   const total = positive + negative;
   const hasVotes = total > 0;
   // Smoothed toward neutral 50 when votes are few.
   const value = hasVotes ? 50 + (50 * (positive - negative)) / (total + 6) : 50;
   return (
-    <div style={{ marginTop: 16 }}>
+    <div>
       <button
         onClick={() => setEnlarged(true)}
         aria-label="Enlarge radar"
-        style={{ border: "1px solid #e5e7eb", borderRadius: 12, background: "#fff", padding: 8, cursor: "zoom-in" }}
+        style={{ border: "none", borderRadius: 12, background: "#fff", padding: 8, cursor: "zoom-in", display: "block", width: "100%" }}
       >
         <RadarSvg value={value} hasVotes={hasVotes} size={220} />
       </button>
-      <p style={{ fontSize: 12, color: "#6b7280", margin: "6px 0 0", maxWidth: 240 }}>
-        {hasVotes
-          ? "Radar reflects overall PROS / CONS sentiment. Tap to enlarge."
-          : "No votes yet — dashed neutral outline. Be the first to post."}
+      <p style={{ fontSize: 12, color: "#6b7280", margin: "6px 0 0", textAlign: "center" }}>
+        {hasVotes ? t("radarCaption") : t("radarEmpty")}
       </p>
       {enlarged && (
         <div
@@ -102,7 +106,7 @@ export default function RadarChart({
               {RADAR_DIMS.join(" · ")}
             </p>
             <div style={{ textAlign: "center" }}>
-              <button onClick={() => setEnlarged(false)} style={{ padding: "8px 18px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", cursor: "pointer" }}>Close</button>
+              <button onClick={() => setEnlarged(false)} style={{ padding: "8px 18px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", cursor: "pointer" }}>{t("close")}</button>
             </div>
           </div>
         </div>

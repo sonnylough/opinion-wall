@@ -1,10 +1,10 @@
 // Opinion Wall — header.
 // Order (Li, 2026-12-05): Language leftmost, then Legal & Rules,
-// Submit Figure, Sign up, Login. Sign up NEVER carries "now" on the
-// header (the "Sign up now" link lives only under the anonymous post
-// button). Logged in: avatar + name, click -> /profile. Paid surfaces
-// (Supporter Pass button, trends) are hidden during the free period
-// (SHOW_PAID_SURFACES=false).
+// Points Rules, then black pills: Submit Figure, Sign up, Login.
+// Sign up NEVER carries "now" on the header (the "Sign up now" link
+// lives only under the anonymous post button). Logged in: avatar +
+// name, click -> /profile. Paid surfaces (Supporter Pass button,
+// trends) are hidden during the free period (SHOW_PAID_SURFACES=false).
 
 "use client";
 
@@ -24,9 +24,12 @@ export default function Header() {
   return (
     <header style={{ borderBottom: "1px solid #e5e7eb", background: "#fff", position: "sticky", top: 0, zIndex: 50 }}>
       <div style={{ maxWidth: 1200, margin: "0 auto", padding: "10px 16px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <Link href="/" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none", color: "#10233f", fontWeight: 800, fontSize: 20 }}>
-          <span aria-hidden style={{ fontSize: 22 }}>💬</span>
-          <span>Opinion Wall</span>
+        <Link href="/" aria-label="Opinion Wall — home" style={{ display: "flex", alignItems: "center", textDecoration: "none" }}>
+          {/* Real logo (Li, 2026-12-06): orange/navy quote icon + Opinion Wall
+              wordmark, 215x87 PNG. The image already carries the wordmark,
+              so no duplicate text next to it. Height 28 keeps it in line
+              with the header; width follows the source aspect ratio. */}
+          <img src="/logo.png" alt="Opinion Wall" style={{ height: 28, width: "auto", display: "block" }} />
         </Link>
 
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -55,7 +58,8 @@ export default function Header() {
           </div>
 
           <Link href="/legal" style={{ fontSize: 14, color: "#10233f", textDecoration: "none", padding: "8px 6px" }}>{t("legal")}</Link>
-          <Link href="/submit" style={{ fontSize: 14, color: "#10233f", textDecoration: "none", padding: "8px 6px" }}>+ {t("submitFigure")}</Link>
+          <Link href="/points" style={{ fontSize: 14, color: "#10233f", textDecoration: "none", padding: "8px 6px" }}>{t("pointsRules")}</Link>
+          <Link href="/submit" style={{ padding: "8px 14px", borderRadius: 8, background: "#111827", color: "#fff", textDecoration: "none", fontSize: 14, fontWeight: 600 }}>+ {t("submitFigure")}</Link>
 
           {user ? (
             <>

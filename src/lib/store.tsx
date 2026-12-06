@@ -25,7 +25,7 @@ import {
   suggestPortrait as rpcSuggestPortrait, redeemPro as rpcRedeemPro,
   translateReason,
 } from "./supabase";
-import { getDeviceHash, deviceTail, loadLang, saveLang } from "./device";
+import { getDeviceHash, deviceTail, loadLang, saveLang, getDisplayName, setDisplayName } from "./device";
 import { screenText, isDisposableEmail } from "./moderation";
 
 export type Post = {
@@ -41,7 +41,36 @@ export type Post = {
   createdAt: number;
   sourceUrl?: string;
   sourceRequested?: boolean;
+  // Session-only extras from the composer (not stored in the DB: the
+  // reasons table has no columns for them — see PostComposer).
+  sourceType?: string;
+  dims?: string[];
 };
+
+/**
+ * Live vote units for a list of posts (the single definition used by the
+ * homepage cards, the detail PROS/CONS bar and the radar, so they can
+ * never disagree). One post = 1 vote on its side; a like on a post adds
+ * a vote to that post's side; a dislike adds a vote to the other side.
+ * Static seed pros/cons are never used here.
+ */
+export function votesFromPosts(list: Post[]): { pos: number; neg: number } {
+  let pos = 0;
+  let neg = 0;
+  for (const p of list) {
+    if (p.stance === "positive") {
+      pos += 1 + p.likes;
+      neg += p.dislikes;
+    } else {
+      neg += 1 + p.likes;
+      pos += p.dislikes;
+    }
+  }
+  return { pos, neg };
+}
+
+/** Live vote units for one leader, from the board-counts fetch. */
+export type BoardCount = { pos: number; neg: number };
 
 export type Rebuttal = {
   id: string;
@@ -103,7 +132,10 @@ type Ctx = {
   pointsEvents: PointsEvent[];
   loadLeaderData: (slug: string) => Promise<void>;
   leaderDbReady: Record<string, boolean>;
-  submitPost: (leader: Leader, stance: "positive" | "negative", text: string, sourceUrl?: string, adToken?: string | null) => Promise<SubmitResult>;
+  /** Live vote units per leader slug (homepage board). Empty = no votes. */
+  boardCounts: Record<string, BoardCount>;
+  loadBoardCounts: () => Promise<void>;
+  submitPost: (leader: Leader, stance: "positive" | "negative", text: string, sourceUrl?: string, adToken?: string | null, opts?: { displayName?: string; sourceType?: string; dims?: string[] }) => Promise<SubmitResult>;
   vote: (postId: string, dir: 1 | -1) => Promise<string | null>;
   addRebuttalTo: (reasonId: string, kind: "support" | "rebuttal", text: string) => Promise<string | null>;
   reportPost: (reasonId: string, reason: string) => Promise<string | null>;
@@ -138,6 +170,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [pointsEvents, setPointsEvents] = useState<PointsEvent[]>([]);
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const [leaderDbReady, setLeaderDbReady] = useState<Record<string, boolean>>({});
+  const [boardCounts, setBoardCounts] = useState<Record<string, BoardCount>>({});
+  const boardCountsInflight = useRef<Promise<void> | null>(null);
   const leaderIds = useRef<Record<string, string>>({});
   const loadedLeaders = useRef<Set<string>>(new Set());
 
@@ -310,6 +344,60 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setPointsEvents([]);
   }, []);
 
+  // --- board counts (homepage: live votes for all leaders) --------------
+  // One bulk fetch of published reasons + endorsements, reduced to
+  // vote units per leader slug (same definition as votesFromPosts).
+  // Static seed pros/cons are never read here. With an empty DB (or no
+  // backend) the map stays empty and every card shows Score 0 /
+  // "No votes yet". Concurrent calls are deduped; each homepage mount
+  // refetches so counts are fresh after posting elsewhere.
+  const loadBoardCounts = useCallback(async () => {
+    if (!supabase) return;
+    if (boardCountsInflight.current) return boardCountsInflight.current;
+    const p = (async () => {
+      const { data: leaderRows } = await supabase.from("leaders").select("id, slug").limit(1000);
+      const idToSlug = new Map((leaderRows || []).map((r) => [r.id as string, r.slug as string]));
+      const { data: reasons } = await supabase
+        .from("reasons")
+        .select("id, leader_id, stance")
+        .eq("status", "published")
+        .limit(10000);
+      const reasonMap = new Map<string, { slug: string; stance: string }>();
+      const counts: Record<string, BoardCount> = {};
+      const bump = (slug: string, pos: number, neg: number) => {
+        const c = counts[slug] ?? { pos: 0, neg: 0 };
+        c.pos += pos;
+        c.neg += neg;
+        counts[slug] = c;
+      };
+      for (const r of reasons || []) {
+        const slug = idToSlug.get(r.leader_id as string);
+        if (!slug) continue;
+        reasonMap.set(r.id as string, { slug, stance: r.stance as string });
+        if (r.stance === "positive") bump(slug, 1, 0);
+        else bump(slug, 0, 1);
+      }
+      const { data: ends } = await supabase
+        .from("endorsements")
+        .select("reason_id, dir")
+        .limit(20000);
+      for (const e of ends || []) {
+        const m = reasonMap.get(e.reason_id as string);
+        if (!m) continue;
+        if (m.stance === "positive") {
+          if (e.dir === 1) bump(m.slug, 1, 0);
+          else bump(m.slug, 0, 1);
+        } else {
+          if (e.dir === 1) bump(m.slug, 0, 1);
+          else bump(m.slug, 1, 0);
+        }
+      }
+      setBoardCounts(counts);
+    })();
+    boardCountsInflight.current = p;
+    try { await p; } finally { boardCountsInflight.current = null; }
+  }, []);
+
   // --- leader data (reasons / votes / follow-ups / tags) -------------------
   const loadLeaderData = useCallback(async (slug: string) => {
     if (!supabase || loadedLeaders.current.has(slug)) return;
@@ -408,6 +496,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     const mapped: Post[] = list.map((r) => {
       const m = endorseMap[r.id as string] ?? { likes: 0, dislikes: 0, myVote: 0 as 0 | 1 | -1 };
+      // Anonymous author label: a display name typed in the composer is
+      // shown on this device's own posts only (device-local, see
+      // lib/device.ts); everyone else sees "Anonymous #tail".
+      const anonAuthor = (() => {
+        const tail = String(r.device_hash || "").replace(/[^a-zA-Z0-9]/g, "").slice(-4) || "0000";
+        if (!r.account_id && r.device_hash === deviceHash) {
+          const mine = getDisplayName();
+          if (mine) return mine;
+        }
+        return `Anonymous #${tail}`;
+      })();
       return {
         id: r.id as string,
         leaderSlug: slug,
@@ -415,7 +514,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         text: r.text as string,
         author: r.account_id
           ? ((r.accounts as { display_name?: string } | null)?.display_name || "Member")
-          : `Anonymous #${String(r.device_hash || "").replace(/[^a-zA-Z0-9]/g, "").slice(-4) || "0000"}`,
+          : anonAuthor,
         anonymous: !r.account_id,
         likes: m.likes,
         dislikes: m.dislikes,
@@ -474,6 +573,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const submitPost = useCallback(async (
     leader: Leader, stance: "positive" | "negative", text: string,
     sourceUrl?: string, adToken?: string | null,
+    opts?: { displayName?: string; sourceType?: string; dims?: string[] },
   ): Promise<SubmitResult> => {
     const trimmed = text.trim();
     const limit = charLimit();
@@ -506,12 +606,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     const id = res.data?.id as string | undefined;
     if (id) {
+      // Anonymous display name is device-local (see lib/device.ts): save
+      // it so this device's own posts keep showing it after a reload.
+      if (!user && opts?.displayName?.trim()) setDisplayName(opts.displayName.trim());
       const post: Post = {
         id, leaderSlug: leader.slug, stance, text: trimmed,
-        author: user ? user.name : `Anonymous #${deviceTail()}`,
+        author: user ? user.name : (opts?.displayName?.trim() || `Anonymous #${deviceTail()}`),
         anonymous: !user, likes: 0, dislikes: 0, myVote: 0,
         createdAt: Date.now(),
         sourceUrl: sourceUrl?.trim() || undefined,
+        sourceType: opts?.sourceType || undefined,
+        dims: opts?.dims?.length ? opts.dims : undefined,
       };
       setPosts((prev) => [post, ...prev]);
       if (user) void loadMyPosts();
@@ -656,6 +761,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     register, login, logout,
     posts, myPosts, rebuttals, tags, pointsEvents,
     loadLeaderData, leaderDbReady,
+    boardCounts, loadBoardCounts,
     submitPost, vote, addRebuttalTo, reportPost,
     addTagTo, voteTagById,
     submitNominationTo, suggestPortraitTo,

@@ -63,6 +63,61 @@ export function GhostAvatar({ size = 28 }: { size?: number }) {
   );
 }
 
+export function LeaderPhoto({
+  name, nameZh, lang, photoFile, grade,
+}: {
+  name: string; nameZh: string; lang: string; photoFile?: string;
+  grade?: string;
+}) {
+  // Vertical portrait card photo (Muse v74 homepage / detail left
+  // column): 3:4 portrait, full card width, Wikimedia 250px thumb,
+  // initials fallback on failure, grade badge ("?" when no live votes)
+  // top-left overlapping the photo.
+  const [failed, setFailed] = useState(false);
+  const label = lang === "zh-CN" || lang === "zh-TW" ? nameZh : name;
+  const src = photoFile
+    ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(photoFile)}?width=250`
+    : undefined;
+  const gradeColor: Record<string, string> = { S: "#d4af37", A: "#c0c0c0", B: "#cd7f32", C: "#9ca3af", "?": "#9ca3af" };
+  return (
+    <span style={{ position: "relative", display: "block", width: "100%", aspectRatio: "3 / 4", borderRadius: 8, overflow: "hidden", background: "#e5e7eb" }}>
+      {src && !failed ? (
+        <img
+          src={src}
+          alt={label}
+          loading="lazy"
+          onError={() => setFailed(true)}
+          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+        />
+      ) : (
+        <span
+          style={{
+            display: "flex", alignItems: "center", justifyContent: "center",
+            width: "100%", height: "100%",
+            background: colorFor(name), color: "#fff",
+            fontWeight: 700, fontSize: 40,
+          }}
+        >
+          {initialOf(label, lang)}
+        </span>
+      )}
+      {grade && (
+        <span
+          style={{
+            position: "absolute", top: 6, left: 6, width: 22, height: 22,
+            borderRadius: "50%", background: gradeColor[grade] || "#9ca3af",
+            color: "#fff", fontSize: 11, fontWeight: 800,
+            display: "flex", alignItems: "center", justifyContent: "center",
+            border: "2px solid #fff",
+          }}
+        >
+          {grade}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function LeaderAvatar({
   name, nameZh, lang, photoFile, size = 72, grade,
 }: {

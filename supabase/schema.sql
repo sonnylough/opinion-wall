@@ -739,3 +739,8 @@ grant select on translations to anon, authenticated;
 grant select on contribution_events to authenticated;
 grant select on figure_nominations to authenticated;
 grant select on portrait_suggestions to authenticated;
+-- service_role (seed scripts) needs table privileges too: RLS bypass
+-- alone is not enough, otherwise seed-leaders.mjs fails with
+-- "permission denied for table leaders" (fixed live 2026-12-06).
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
