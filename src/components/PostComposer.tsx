@@ -32,7 +32,7 @@ import { getDisplayName } from "@/lib/device";
 import AdPlayer, { AdKind, pickAd, preloadAds } from "./AdPlayer";
 import { RADAR_DIMS } from "./RadarChart";
 
-type SourceType = "official" | "wire" | "media" | "other";
+type SourceType = "" | "official-media" | "court";
 
 export default function PostComposer({ leader }: { leader: Leader }) {
   const { t, user, submitPost, startAdWatch, finishAdWatch, charLimit, backendConfigured } = useApp();
@@ -42,7 +42,7 @@ export default function PostComposer({ leader }: { leader: Leader }) {
   useEffect(() => { setDisplayName(getDisplayName()); }, []);
   const [text, setText] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
-  const [sourceType, setSourceType] = useState<SourceType>("official");
+  const [sourceType, setSourceType] = useState<SourceType>("");
   const [dims, setDims] = useState<string[]>([]);
   const [needsSource, setNeedsSource] = useState(false);
   const [stance, setStance] = useState<"positive" | "negative">("positive");
@@ -82,10 +82,9 @@ export default function PostComposer({ leader }: { leader: Leader }) {
   };
 
   const sourceTypeLabel = (st: SourceType) =>
-    st === "official" ? t("sourceTypeOfficial")
-      : st === "wire" ? t("sourceTypeWire")
-        : st === "media" ? t("sourceTypeMedia")
-          : t("sourceTypeOther");
+    st === "official-media" ? t("sourceTypeOfficialMedia")
+      : st === "court" ? t("sourceTypeCourt")
+        : t("sourceTypeNone");
 
   const submit = async () => {
     setError("");
@@ -133,6 +132,7 @@ export default function PostComposer({ leader }: { leader: Leader }) {
             id="display-name"
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
+            placeholder={t("composerNamePlaceholder")}
             maxLength={40}
             style={{ display: "block", width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 14, marginTop: 4 }}
           />
@@ -143,24 +143,32 @@ export default function PostComposer({ leader }: { leader: Leader }) {
       <div role="radiogroup" aria-label="Stance" style={{ display: "flex", gap: 16, marginBottom: 12, fontSize: 14 }}>
         <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
           <input type="radio" name="stance" checked={stance === "positive"} onChange={() => setStance("positive")} />
-          ● {t("positive")} {t("pros")}
+          ● {t("positive")}
         </label>
         <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
           <input type="radio" name="stance" checked={stance === "negative"} onChange={() => setStance("negative")} />
-          ○ {t("negative")} {t("cons")}
+          ○ {t("negative")}
         </label>
       </div>
 
+      <label htmlFor="reason-text" style={{ fontSize: 13, fontWeight: 600 }}>
+        {stance === "positive" ? t("reasonLabelPositive") : t("reasonLabelNegative")}
+      </label>
+      <p style={{ fontSize: 12, color: "#6b7280", margin: "2px 0 6px" }}>{t("reasonVoteHint")}</p>
+
       <textarea
+        id="reason-text"
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={t("reasonExample")}
         rows={4}
         style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 8, border: "1px solid #d1d5db", fontSize: 15, resize: "vertical" }}
       />
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#6b7280", marginTop: 4 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12, color: "#6b7280", marginTop: 4 }}>
         <span>{t("writeAnyLanguage")}</span>
-        <span style={{ color: overLimit ? "#dc2626" : "#6b7280" }}>{text.length} / {limit}</span>
+        <span style={{ color: overLimit ? "#dc2626" : "#6b7280", whiteSpace: "nowrap" }}>
+          {t("charsLeft").replace("{n}", String(limit - text.length))} · {(isMember ? t("memberLimit") : t("anonLimit")).replace("{n}", String(limit))}
+        </span>
       </div>
 
       <div style={{ marginTop: 12 }}>
@@ -170,7 +178,7 @@ export default function PostComposer({ leader }: { leader: Leader }) {
             id="source-url"
             value={sourceUrl}
             onChange={(e) => setSourceUrl(e.target.value)}
-            placeholder="https://…"
+            placeholder={t("sourceLinkPlaceholder")}
             type="url"
             style={{ flex: 1, minWidth: 200, padding: "10px 12px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 14 }}
           />
@@ -180,14 +188,12 @@ export default function PostComposer({ leader }: { leader: Leader }) {
             aria-label={t("sourceType")}
             style={{ padding: "10px 12px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 14, background: "#fff" }}
           >
-            <option value="official">{t("sourceTypeOfficial")}</option>
-            <option value="wire">{t("sourceTypeWire")}</option>
-            <option value="media">{t("sourceTypeMedia")}</option>
-            <option value="other">{t("sourceTypeOther")}</option>
+            <option value="">{t("sourceTypeNone")}</option>
+            <option value="official-media">{t("sourceTypeOfficialMedia")}</option>
+            <option value="court">{t("sourceTypeCourt")}</option>
           </select>
         </div>
         <p style={{ fontSize: 12, color: "#6b7280", margin: "4px 0 0" }}>
-          {t("sourceLinkHint")}{" "}
           <Link href="/legal" style={{ color: "#2563eb" }}>{t("verifiedSources")}</Link>
           {" · "}
           <Link href="/legal" style={{ color: "#2563eb" }}>{t("allowedSources")}</Link>
@@ -217,10 +223,11 @@ export default function PostComposer({ leader }: { leader: Leader }) {
 
       <div style={{ border: "1px solid #e5e7eb", borderRadius: 8, background: "#f9fafb", padding: "10px 12px", marginTop: 12, fontSize: 13, lineHeight: 1.6 }}>
         <b>{t("rulesSummary")}</b>
-        <p style={{ margin: "4px 0 0", color: "#374151" }}>{t("rulesSummaryText")}</p>
-        <p style={{ margin: "6px 0 0" }}>
-          <Link href="/legal" style={{ color: "#2563eb" }}>{t("legal")}</Link>
-        </p>
+        <ul style={{ margin: "6px 0 0", paddingLeft: 18, color: "#374151" }}>
+          {[t("rulesItem1"), t("rulesItem2"), t("rulesItem3"), t("rulesItem4"), t("rulesItem5")].map((item, i) => (
+            <li key={i} style={{ marginBottom: 4 }}>{item}</li>
+          ))}
+        </ul>
       </div>
 
       <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, marginTop: 10, cursor: "pointer" }}>
@@ -234,39 +241,47 @@ export default function PostComposer({ leader }: { leader: Leader }) {
       {!isMember && !canPost && (
         <button
           onClick={() => void watchAd()}
-          style={{ display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none", background: "#ea580c", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 14 }}
+          style={{ display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none", background: "#d97706", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 14 }}
         >
           {t("watchAdAnon")}
         </button>
       )}
 
-      <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
-        {isMember || canPost ? (
-          <>
-            <button onClick={() => { setStance("positive"); void submit(); }} style={{ ...btnBase, background: "#16a34a", color: "#fff" }}>
-              {t("postPositive")}
-            </button>
-            <button onClick={() => { setStance("negative"); void submit(); }} style={{ ...btnBase, background: "#dc2626", color: "#fff" }}>
-              {t("postNegative")}
-            </button>
-          </>
-        ) : (
-          <>
-            <button disabled aria-disabled="true" style={{ ...btnBase, background: "#9ca3af", color: "#fff", cursor: "not-allowed" }}>
-              {t("postPositive")}
-            </button>
-            <button disabled aria-disabled="true" style={{ ...btnBase, background: "#9ca3af", color: "#fff", cursor: "not-allowed" }}>
-              {t("postNegative")}
-            </button>
-          </>
-        )}
-      </div>
+      {/* Muse v74 buttons: logged-in users get the green/red pair.
+          Anonymous users get ONE stance button — grey and locked until
+          the 15s ad is watched, then it turns green (positive) or red
+          (negative) and becomes clickable. */}
+      {isMember ? (
+        <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
+          <button onClick={() => { setStance("positive"); void submit(); }} style={{ ...btnBase, background: "#16a34a", color: "#fff" }}>
+            {t("postPositive")}
+          </button>
+          <button onClick={() => { setStance("negative"); void submit(); }} style={{ ...btnBase, background: "#dc2626", color: "#fff" }}>
+            {t("postNegative")}
+          </button>
+        </div>
+      ) : (
+        <button
+          onClick={() => void submit()}
+          disabled={!canPost}
+          aria-disabled={!canPost}
+          style={{
+            display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none",
+            background: !canPost ? "#9ca3af" : stance === "positive" ? "#16a34a" : "#dc2626",
+            color: "#fff", fontSize: 15, fontWeight: 700,
+            cursor: canPost ? "pointer" : "not-allowed", marginTop: 14,
+          }}
+        >
+          <div>{stance === "positive" ? t("postPositiveLocked") : t("postNegativeLocked")}</div>
+          {!canPost && <div style={{ fontSize: 12, fontWeight: 400, marginTop: 2 }}>{t("watchSubtext")}</div>}
+        </button>
+      )}
 
       {/* Anonymous-only hint under the buttons */}
       {!isMember && (
         <p style={{ fontSize: 13, color: "#6b7280", marginTop: 10 }}>
           {t("adMemberHint")}{" "}
-          <Link href="/signup" style={{ color: "#2563eb", fontWeight: 600 }}>{t("signUpNow")}</Link>
+          <Link href="/signup" style={{ color: "#2563eb", fontWeight: 600 }}>{t("signUpNow")} →</Link>
         </p>
       )}
 

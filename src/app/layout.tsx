@@ -13,6 +13,17 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
+      <head>
+        {/* Noto Serif SC — the Muse version's display serif (title, leader
+            names, popup heading). Without it the stack falls back to
+            Songti SC / SimSun / serif. */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;700;900&display=swap"
+          rel="stylesheet"
+        />
+      </head>
       <body>
         <AppProvider>
           <Header />

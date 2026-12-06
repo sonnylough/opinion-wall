@@ -66,6 +66,97 @@ export function scoreFromVotes(pos: number, neg: number): number {
   return (pos - neg) * 10;
 }
 
+// ---- Detail-page title line (Muse v74) ------------------------------------
+// The Muse version shows a SHORT office label + country, never the full
+// role string: "Head of state · United States" (Trump), "Governor of
+// California · United States" (governors keep their state), "Head of
+// government · Bahamas" (prime ministers). The full role ("President of
+// the United States") followed by the country repeats the country name
+// and wraps — that duplication is what Li flagged. Rows whose role
+// already contains " · " (Chinese leaders, US senators) are used as-is.
+// The short label is derived from the stored role + country, so no
+// data rows need to change.
+export function displayTitleEn(l: Leader): string {
+  const role = l.roleEn;
+  const country = l.countryEn;
+  if (role.includes(" · ")) return role;
+  // EU institution presidencies: the "of X" is the institution, and the
+  // office is a head-of-government role (Commission/Council) or a
+  // parliamentary office (Parliament) — never "Head of state".
+  if (role === "President of the European Commission") return `Head of government · ${country}`;
+  if (role === "President of the European Council") return `Head of government · ${country}`;
+  if (role === "President of the European Parliament") return `President of the European Parliament · ${country}`;
+  let r = role;
+  if (l.continent === "Global" || l.continent === "Regional" || role.startsWith("Former ")) {
+    // Org heads and former office-holders: drop the trailing " of <org/place>"
+    // — the country/org name is appended by the display itself.
+    const idx = r.lastIndexOf(" of ");
+    if (idx > 0) r = r.slice(0, idx);
+  } else {
+    // Drop a trailing " of <country>" — matching the stored country
+    // exactly, or as a prefix of it ("Saint Vincent" for
+    // "Saint Vincent and the Grenadines"), or the longer form
+    // ("United States of America" for "United States"). Governors
+    // keep "of California", mayors keep "of New York City".
+    const idx = r.lastIndexOf(" of ");
+    if (idx > 0) {
+      let suffix = r.slice(idx + 4);
+      const bare = suffix.startsWith("the ") ? suffix.slice(4) : suffix;
+      if (country === bare || country.startsWith(bare) || bare.startsWith(country)) {
+        r = r.slice(0, idx);
+      }
+    }
+  }
+  if (r === "President") return `Head of state · ${country}`;
+  if (r === "Prime Minister" || r === "Chancellor" || r === "Premier" || r === "Taoiseach") return `Head of government · ${country}`;
+  if (r === "King" || r === "Queen" || r === "Emir" || r === "Sultan" || r === "Emperor" || r === "Supreme Leader") return `Head of state · ${country}`;
+  return `${r} · ${country}`;
+}
+
+const ZH_LABEL: Record<string, string> = {
+  "Head of state": "国家元首",
+  "Head of government": "政府首脑",
+  Governor: "州长",
+  Mayor: "市长",
+  "Vice President": "副总统",
+  "Secretary-General": "秘书长",
+  "Secretary General": "秘书长",
+  Chairman: "主席",
+  "Crown Prince": "王储",
+  "Former President": "前总统",
+  "Former Prime Minister": "前总理",
+  "Former Governor": "前州长",
+  "Former Mayor": "前市长",
+  "Former Chairman": "前主席",
+  "Secretary of State": "国务卿",
+  "Secretary of Defense": "国防部长",
+  "Secretary of the Treasury": "财政部长",
+  "Attorney General": "司法部长",
+  Speaker: "议长",
+  "Senate Majority Leader": "参议院多数党领袖",
+  "Senate Minority Leader": "参议院少数党领袖",
+  "House Minority Leader": "众议院少数党领袖",
+  "Opposition Leader": "反对党领袖",
+  Taoiseach: "总理",
+  "Chief Adviser": "首席顾问",
+  "Captain Regent": "执政官",
+  "High Representative": "高级代表",
+  "Director-General": "总干事",
+  "Managing Director": "总裁",
+  "Executive Director": "执行主任",
+};
+
+export function displayTitleZh(l: Leader): string {
+  if (l.roleZh.includes(" · ")) return l.roleZh;
+  const en = displayTitleEn(l);
+  const label = en.slice(0, en.lastIndexOf(" · "));
+  const zh = ZH_LABEL[label];
+  // Governors/mayors keep their place in the stored zh role
+  // ("佛罗里达州州长 · 美国"); unknown labels fall back the same way.
+  if (!zh) return `${l.roleZh} · ${l.countryZh}`;
+  return `${zh} · ${l.countryZh}`;
+}
+
 // Flag emoji from an ISO alpha-2 code (regional indicators). Orgs and
 // unknown codes fall back to a globe; EU renders as the EU flag.
 export function flagEmoji(cc: string): string {
@@ -102,7 +193,7 @@ function build(rows: Row[]): Leader[] {
 
 // ---- United States (pinned on the homepage) ----
 const US: Row[] = [
-  ["donald-trump", "Donald Trump", "唐纳德·特朗普", "US", "United States", "美国", "North America", "President of the United States", "美国总统", 124, 96, "Donald Trump official portrait.jpg"],
+  ["donald-trump", "Donald Trump", "唐纳德·特朗普", "US", "United States", "美国", "North America", "President of the United States", "美国总统", 124, 96, "Official Presidential Portrait of President Donald J. Trump (2025) (3x4).jpg"],
   ["jd-vance", "JD Vance", "J·D·万斯", "US", "United States", "美国", "North America", "Vice President of the United States", "美国副总统", 58, 41, "March_2026_Official_Vice_Presidential_Portrait_of_JD_Vance_(medium_crop)_(2).jpg"],
   ["elizabeth-warren", "Elizabeth Warren", "伊丽莎白·沃伦", "US", "United States", "美国", "North America", "United States Senator · Massachusetts", "美国参议员 · 马萨诸塞州", 47, 22, "Elizabeth_Warren_(49375200863)_(cropped).jpg"],
   ["ron-desantis", "Ron DeSantis", "罗恩·德桑蒂斯", "US", "United States", "美国", "North America", "Governor of Florida", "佛罗里达州州长", 39, 31, "Ron_DeSantis_official_photo.jpg"],

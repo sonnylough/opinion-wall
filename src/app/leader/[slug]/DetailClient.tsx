@@ -15,7 +15,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Leader, gradeFromVotes, shareFromVotes, scoreFromVotes } from "@/data/leaders";
-import { useApp, leaderName, countryName, roleName, votesFromPosts } from "@/lib/store";
+import { useApp, leaderName, countryName, titleName, votesFromPosts } from "@/lib/store";
 import { LeaderPhoto, UserAvatar, GhostAvatar, FlagImg } from "@/components/Avatar";
 import PostComposer from "@/components/PostComposer";
 import RadarChart from "@/components/RadarChart";
@@ -164,21 +164,26 @@ export default function DetailClient({ leader }: { leader: Leader }) {
     <>
       <nav style={{ fontSize: 13, color: "#6b7280", marginBottom: 16 }}>
         <Link href="/" style={{ color: "#2563eb", textDecoration: "none" }}>{t("home")}</Link>
-        {" > "}
+        {" › "}
         <span>{countryName(leader, lang)}</span>
-        {" > "}
+        {" › "}
         <span style={{ color: "#111827", fontWeight: 600 }}>{leaderName(leader, lang)}</span>
       </nav>
 
       <div style={{ display: "flex", gap: 24, alignItems: "flex-start", flexWrap: "wrap" }}>
         {/* LEFT column: photo, identity, radar, tags */}
         <div style={{ flex: "0 1 300px", minWidth: 260, maxWidth: "100%" }}>
-          <LeaderPhoto name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={leader.photoFile} grade={grade} posShare={share} totalVotes={total} />
+          <LeaderPhoto name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={leader.photoFile} grade={grade} posShare={share} totalVotes={total} imgWidth={960} />
           <h1 className="ow-serif" style={{ margin: "12px 0 0", fontSize: 28, color: "#10233f", lineHeight: 1.2 }}>
             {leaderName(leader, lang)}
           </h1>
-          <p style={{ margin: "6px 0", color: "#374151", fontSize: 14 }}>
-            {roleName(leader, lang)} · <FlagImg code={leader.countryCode} width={28} height={21} alt={countryName(leader, lang)} /> {countryName(leader, lang)}
+          {/* Muse v74 title line: short office label + country, flag
+              immediately right of the text (24×40). The title never
+              wraps mid-phrase — the old full role + flag + country
+              repeated the country and split "United States" in two. */}
+          <p style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "6px 0", color: "#374151", fontSize: 14 }}>
+            <span style={{ whiteSpace: "nowrap" }}>{titleName(leader, lang)}</span>
+            <FlagImg code={leader.countryCode} width={40} height={24} ring alt={countryName(leader, lang)} />
           </p>
           <a
             href={xHref}
@@ -194,7 +199,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           <p style={{ fontSize: 13, margin: "6px 0 0" }}>
             <a href={wikiUrl} target="_blank" rel="noopener noreferrer">Wikipedia</a>
             {commonsUrl && (
-              <> · <a href={commonsUrl} target="_blank" rel="noopener noreferrer">Wikimedia Commons</a></>
+              <> · <a href={commonsUrl} target="_blank" rel="noopener noreferrer">Public domain</a></>
             )}
           </p>
 
@@ -223,9 +228,9 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           )}
 
           <div style={{ border: "1px solid #e5e7eb", borderRadius: 12, background: "#fff", padding: 12, marginTop: 16 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 4 }}>
-              <b style={{ color: "#10233f", fontSize: 15 }}>{t("radarTitle")}</b>
-              <span style={{ fontSize: 12, color: "#6b7280", whiteSpace: "nowrap" }}>{t("radarNeutral")}</span>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 4, flexWrap: "wrap" }}>
+              <b style={{ color: "#10233f", fontSize: 14, whiteSpace: "nowrap" }}>{t("radarTitle")}</b>
+              <span style={{ fontSize: 11, color: "#6b7280", whiteSpace: "nowrap" }}>{t("radarNeutral")}</span>
             </div>
             <RadarChart positive={pos} negative={neg} />
           </div>
@@ -291,10 +296,10 @@ export default function DetailClient({ leader }: { leader: Leader }) {
             {wallBox(cons, "negative")}
           </div>
 
-          <div style={{ textAlign: "center", marginTop: 16 }}>
+          <div style={{ marginTop: 16 }}>
             <button
               onClick={() => setWallsExpanded((v) => !v)}
-              style={{ padding: "12px 24px", borderRadius: 999, border: "none", background: "#111827", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer" }}
+              style={{ display: "block", width: "100%", padding: "12px 24px", borderRadius: 999, border: "none", background: "#111827", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer" }}
             >
               {wallsExpanded ? t("showFewer") : t("viewAllPosts").replace("{n}", String(totalPosts))}
             </button>

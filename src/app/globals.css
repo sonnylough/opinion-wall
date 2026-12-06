@@ -12,30 +12,26 @@ input, textarea { font-family: inherit; }
 }
 
 /* ---- Opinion Wall homepage (Muse v74 look) ---- */
-/* Centered serif ranking title, one line, NO vw sizing: vw-driven sizes
-   made the glyphs look stretched/flat vs the Muse version, so the size
-   is fixed per breakpoint (desktop 44px, tablet 30px, small 20px,
-   phone 17px) and verified by screenshot to fill one line. */
+/* Centered serif ranking title, one line. The Muse version sizes it
+   in JS as clamp(9px, 96/titleUnits vw, 44px) — titleUnits counts
+   capitals 0.66, other letters 0.49, spaces 0.27 — plus a one-time
+   shrink guard if the loaded font overflows. Georgia's wide/flat
+   glyphs were the "flattened text" complaint, so the stack is the
+   Muse one: Noto Serif SC first, weight 800. The inline font-size
+   comes from page.tsx; this class only carries family/weight. */
 .ow-title {
-  font-family: Georgia, "Times New Roman", serif;
-  font-weight: 700;
+  font-family: "Noto Serif SC", "Songti SC", "SimSun", serif;
+  font-weight: 800;
   text-align: center;
   color: #10233f;
-  font-size: 44px;
   line-height: 1.15;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   margin: 8px 0 4px;
 }
-@media (max-width: 900px) {
-  .ow-title { font-size: 30px; }
-}
+/* Header logo (Muse v74: h-9 sm:h-10) — 40px desktop, 36px mobile. */
+.ow-logo { height: 40px; }
 @media (max-width: 640px) {
-  .ow-title { font-size: 20px; }
-}
-@media (max-width: 480px) {
-  .ow-title { font-size: 17px; }
+  .ow-logo { height: 36px; }
 }
 /* Hamburger: mobile only (Muse version has no ☰ on desktop). */
 .ow-hamburger { display: none; }
@@ -89,5 +85,5 @@ input, textarea { font-family: inherit; }
 @media (max-width: 640px) {
   .ow-country-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-/* Serif leader names on cards and the detail page. */
-.ow-serif { font-family: Georgia, "Times New Roman", serif; }
+/* Serif leader names on cards and the detail page (Muse font-display). */
+.ow-serif { font-family: "Noto Serif SC", "Songti SC", "SimSun", serif; }

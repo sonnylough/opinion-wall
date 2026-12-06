@@ -15,7 +15,7 @@ import React, {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
 } from "react";
 import { LangCode, getDict, Dict } from "./i18n";
-import { Leader } from "@/data/leaders";
+import { Leader, displayTitleEn, displayTitleZh } from "@/data/leaders";
 import {
   supabase, isBackendConfigured, BACKEND_NOT_CONFIGURED,
   startAdWatch as rpcStartAdWatch, issueAdToken as rpcIssueAdToken,
@@ -790,4 +790,10 @@ export function countryName(l: Leader, lang: LangCode): string {
 export function roleName(l: Leader, lang: LangCode): string {
   if (lang === "zh-CN" || lang === "zh-TW") return l.roleZh;
   return l.roleEn;
+}
+// Detail-page title line (Muse v74): short office label + country,
+// e.g. "Head of state · United States" — never the full role string.
+export function titleName(l: Leader, lang: LangCode): string {
+  if (lang === "zh-CN" || lang === "zh-TW") return displayTitleZh(l);
+  return displayTitleEn(l);
 }

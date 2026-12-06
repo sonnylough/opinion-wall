@@ -43,9 +43,10 @@ export default function Header() {
         <Link href="/" aria-label="Opinion Wall — home" style={{ display: "flex", alignItems: "center", textDecoration: "none" }}>
           {/* Real logo (Li, 2026-12-06): orange/navy quote icon + Opinion Wall
               wordmark, 215x87 PNG. The image already carries the wordmark,
-              so no duplicate text next to it. Height 40 (was 28 — too small
-              on the live page); width follows the source aspect ratio. */}
-          <img src="/logo.png" alt="Opinion Wall" style={{ height: 40, width: "auto", display: "block" }} />
+              so no duplicate text next to it. Height 40 desktop / 36
+              mobile (Muse v74: h-9 sm:h-10); width follows the source
+              aspect ratio. */}
+          <img src="/logo.png" alt="Opinion Wall" className="ow-logo" style={{ width: "auto", display: "block" }} />
         </Link>
 
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>

@@ -90,8 +90,8 @@ export default function RadarChart({
       >
         <RadarSvg value={value} hasVotes={hasVotes} size={220} />
       </button>
-      <p style={{ fontSize: 12, color: "#6b7280", margin: "6px 0 0", textAlign: "center" }}>
-        {hasVotes ? t("radarCaption") : t("radarEmpty")}
+      <p style={{ fontSize: 11, color: "#6b7280", margin: "6px 0 0", textAlign: "center" }}>
+        {t("radarCaption")}
       </p>
       {enlarged && (
         <div
@@ -100,14 +100,16 @@ export default function RadarChart({
           onClick={() => setEnlarged(false)}
           style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 95, padding: 16, cursor: "zoom-out" }}
         >
-          <div onClick={(e) => e.stopPropagation()} style={{ background: "#fff", borderRadius: 16, padding: 20, cursor: "default" }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: "#fff", borderRadius: 16, padding: 20, cursor: "default", maxWidth: 480, width: "100%" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 8 }}>
+              <b style={{ color: "#10233f", fontSize: 15 }}>{t("radarTitle")}</b>
+              <span style={{ fontSize: 12, color: "#6b7280", whiteSpace: "nowrap" }}>{t("radarNeutral")}</span>
+            </div>
             <RadarSvg value={value} hasVotes={hasVotes} size={360} />
             <p style={{ fontSize: 13, color: "#6b7280", textAlign: "center" }}>
               {RADAR_DIMS.join(" · ")}
             </p>
-            <div style={{ textAlign: "center" }}>
-              <button onClick={() => setEnlarged(false)} style={{ padding: "8px 18px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", cursor: "pointer" }}>{t("close")}</button>
-            </div>
+            <button onClick={() => setEnlarged(false)} style={{ display: "block", width: "100%", padding: "10px 18px", borderRadius: 999, border: "none", background: "#111827", color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 14 }}>{t("close")}</button>
           </div>
         </div>
       )}

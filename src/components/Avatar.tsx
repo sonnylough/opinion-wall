@@ -66,7 +66,9 @@ export function GhostAvatar({ size = 28 }: { size?: number }) {
 // Real flag image (flagcdn PNG). Emoji flags render as "US"/"CN" letter
 // pairs on Windows Chrome, so flags are always <img> here. Hides itself
 // on load error instead of showing a broken image.
-export function FlagImg({ code, width = 20, height = 15, alt }: { code: string; width?: number; height?: number; alt: string }) {
+// `ring` adds the Muse detail-page treatment: 3px radius + a hairline
+// outline around the flag.
+export function FlagImg({ code, width = 20, height = 15, alt, ring }: { code: string; width?: number; height?: number; alt: string; ring?: boolean }) {
   const [failed, setFailed] = useState(false);
   const src = code ? `https://flagcdn.com/w${width <= 20 ? 40 : 80}/${code.toLowerCase()}.png` : "";
   if (!src || failed) return null;
@@ -79,7 +81,7 @@ export function FlagImg({ code, width = 20, height = 15, alt }: { code: string; 
       height={height}
       loading="lazy"
       onError={() => setFailed(true)}
-      style={{ width, height, objectFit: "cover", borderRadius: 2, display: "inline-block", verticalAlign: "middle", flexShrink: 0 }}
+      style={{ width, height, objectFit: "cover", borderRadius: ring ? 3 : 2, display: "inline-block", verticalAlign: "middle", flexShrink: 0, boxShadow: ring ? "0 0 0 1px rgba(0,0,0,0.15)" : undefined }}
     />
   );
 }
@@ -156,19 +158,20 @@ function StageLight({ posShare, totalVotes }: { posShare?: number; totalVotes?: 
 }
 
 export function LeaderPhoto({
-  name, nameZh, lang, photoFile, grade, posShare, totalVotes,
+  name, nameZh, lang, photoFile, grade, posShare, totalVotes, imgWidth = 250,
 }: {
   name: string; nameZh: string; lang: string; photoFile?: string;
-  grade?: string; posShare?: number; totalVotes?: number;
+  grade?: string; posShare?: number; totalVotes?: number; imgWidth?: number;
 }) {
   // Vertical portrait card photo (Muse v74 homepage / detail left
-  // column): 3:4 portrait, full card width, Wikimedia 250px thumb,
+  // column): 3:4 portrait, full card width, Wikimedia thumb,
   // initials fallback on failure, grade badge ("?" when no live votes)
-  // top-left overlapping the photo.
+  // top-left overlapping the photo. The detail page passes imgWidth 960
+  // (the Muse version's detail portrait); cards use the 250px thumb.
   const [failed, setFailed] = useState(false);
   const label = lang === "zh-CN" || lang === "zh-TW" ? nameZh : name;
   const src = photoFile
-    ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(photoFile)}?width=250`
+    ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(photoFile)}?width=${imgWidth}`
     : undefined;
   const gradeColor: Record<string, string> = { S: "#d4af37", A: "#c0c0c0", B: "#cd7f32", C: "#9ca3af", "?": "#9ca3af" };
   return (

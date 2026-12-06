@@ -12,7 +12,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { LEADERS, boardLeaders, countriesOf, gradeFromVotes, shareFromVotes, scoreFromVotes, Leader } from "@/data/leaders";
 import { useApp, leaderName, countryName } from "@/lib/store";
 import { CONTINENTS, CONTINENT_ZH } from "@/lib/i18n";
@@ -117,6 +117,43 @@ export default function HomePage() {
 
   useEffect(() => { void loadBoardCounts(); }, [loadBoardCounts]);
 
+  // Homepage title sizing (Muse v74): titleUnits counts capitals 0.66,
+  // other letters 0.49, spaces 0.27; size = clamp(9px, 96/units vw, 44px),
+  // with a one-time shrink guard if the loaded font overflows the column.
+  const titleText = t("rankingTitle");
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const titleUnits = useMemo(() => {
+    let units = 0;
+    for (const ch of titleText) {
+      if (ch === " ") units += 0.27;
+      else if (ch >= "A" && ch <= "Z") units += 0.66;
+      else units += 0.49;
+    }
+    return units || 1;
+  }, [titleText]);
+  const [titlePx, setTitlePx] = useState(44);
+  useLayoutEffect(() => {
+    const el = titleRef.current;
+    if (!el) return;
+    const compute = (shrink: boolean) => {
+      const vwPx = (96 / titleUnits) * window.innerWidth / 100;
+      const base = Math.min(44, Math.max(9, vwPx));
+      el.style.fontSize = `${base}px`;
+      if (shrink) {
+        const ratio = el.scrollWidth / el.clientWidth;
+        setTitlePx(ratio > 1 ? base / ratio : base);
+      } else {
+        setTitlePx(base);
+      }
+    };
+    compute(true);
+    const onResize = () => compute(false);
+    window.addEventListener("resize", onResize);
+    let cancelled = false;
+    document.fonts?.ready?.then(() => { if (!cancelled) compute(true); });
+    return () => { cancelled = true; window.removeEventListener("resize", onResize); };
+  }, [titleText, titleUnits]);
+
   const board = useMemo(() => boardLeaders(), []);
   const countries = useMemo(() => countriesOf(LEADERS), []);
 
@@ -212,7 +249,7 @@ export default function HomePage() {
         style={{ display: "block", width: "100%", boxSizing: "border-box", padding: "12px 16px", borderRadius: 999, border: "1px solid #d1d5db", fontSize: 15, background: "#fff" }}
       />
 
-      <h1 className="ow-title">{t("rankingTitle")}</h1>
+      <h1 ref={titleRef} className="ow-title" style={{ fontSize: titlePx }}>{titleText}</h1>
 
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 8, marginTop: 16 }}>
         <button
