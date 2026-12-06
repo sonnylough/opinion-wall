@@ -13,11 +13,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { Leader, gradeFromVotes, shareFromVotes, scoreFromVotes, subdivisionOf } from "@/data/leaders";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Leader, gradeFromVotes, shareFromVotes, scoreFromVotes, subdivisionOf, subdivName } from "@/data/leaders";
 import { useApp, leaderName, countryName, titleName, votesFromPosts } from "@/lib/store";
 import { LeaderPhoto, UserAvatar, GhostAvatar, FlagImg, DirectFlagImg } from "@/components/Avatar";
-import PostComposer from "@/components/PostComposer";
+import PostComposer, { RebuttalTarget } from "@/components/PostComposer";
 import RadarChart from "@/components/RadarChart";
 import Tags from "@/components/Tags";
 import RebuttalThread from "@/components/RebuttalThread";
@@ -38,6 +38,18 @@ export default function DetailClient({ leader }: { leader: Leader }) {
   // (in-place state, no route change) instead of expanding the walls.
   // Detail walls always show the top 10 per side.
   const [debateOpen, setDebateOpen] = useState(false);
+  // Plaza pagination: 10 posts per side per page (20 posts per load).
+  // Reset to the first page every time the plaza is opened.
+  const [plazaShown, setPlazaShown] = useState(WALL_PAGE);
+  // Quote-Rebuttal (Li, 2026-12-06): the post being rebutted right now
+  // (drives the composer), the Option-A filter (one wall narrowed to the
+  // rebuttals of a single post), and the post to flash-highlight.
+  const [rebutting, setRebutting] = useState<RebuttalTarget | null>(null);
+  const [rebuttalFilter, setRebuttalFilter] = useState<{ targetId: string; targetAuthor: string; side: "positive" | "negative" } | null>(null);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const cardRefs = useRef<Record<string, HTMLElement | null>>({});
+  const composerRef = useRef<HTMLDivElement | null>(null);
+  const highlightTimer = useRef<number | null>(null);
 
   useEffect(() => { void loadLeaderData(leader.slug); }, [leader.slug, loadLeaderData]);
 
@@ -48,10 +60,47 @@ export default function DetailClient({ leader }: { leader: Leader }) {
   const grade = gradeFromVotes(pos, neg);
   // Subdivision flag (Muse v74): US flag first, state/city flag second.
   const subdiv = subdivisionOf(leader);
+
+  // Breadcrumb country link: regular countries go to the homepage
+  // filtered by country code; Global/Regional orgs go to the homepage
+  // filtered by org name. (Li, 2026-12-06: the country in the
+  // breadcrumb must be a link, like Home.)
+  const countryHref =
+    leader.continent === "Global" || leader.continent === "Regional"
+      ? `/?org=${encodeURIComponent(leader.countryEn)}`
+      : `/?country=${leader.countryCode}`;
   const score = scoreFromVotes(pos, neg);
-  const pros = mine.filter((p) => p.stance === "positive");
-  const cons = mine.filter((p) => p.stance === "negative");
+  // Posts are ordered by like count, most-liked first (Li, 2026-12-06) —
+  // ties fall back to newest first. Applies to both the detail walls and
+  // the Debate Plaza, which share these lists.
+  const byLikesDesc = (a: (typeof mine)[number], b: (typeof mine)[number]) =>
+    b.likes - a.likes || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  const pros = useMemo(() => mine.filter((p) => p.stance === "positive").sort(byLikesDesc), [mine]);
+  const cons = useMemo(() => mine.filter((p) => p.stance === "negative").sort(byLikesDesc), [mine]);
   const totalPosts = pros.length + cons.length;
+  // Quote-Rebuttal helpers. A rebuttal always crosses camps, so the
+  // rebuttal count of a post is the number of posts whose rebuttingId
+  // points at it (all of them live in the opposite wall).
+  const rebuttalCounts = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const post of mine) if (post.rebuttingId) m[post.rebuttingId] = (m[post.rebuttingId] || 0) + 1;
+    return m;
+  }, [mine]);
+  const snippet = (text: string, n: number) => (text.length > n ? `${text.slice(0, n)}…` : text);
+  const scrollToPost = (id: string) => {
+    const el = cardRefs.current[id];
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlightId(id);
+    if (highlightTimer.current) window.clearTimeout(highlightTimer.current);
+    highlightTimer.current = window.setTimeout(() => setHighlightId(null), 1500);
+  };
+  const startRebuttal = (post: (typeof mine)[number]) => {
+    // Close the plaza first (the composer lives on the detail page).
+    setDebateOpen(false);
+    setRebuttalFilter(null);
+    setRebutting({ id: post.id, author: post.author, snippet: snippet(post.text, 30), stance: post.stance });
+    window.setTimeout(() => composerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
+  };
 
   const wikiUrl = `https://en.wikipedia.org/wiki/${encodeURIComponent(leader.nameEn.replace(/ /g, "_"))}`;
   const commonsUrl = leader.photoFile
@@ -87,8 +136,32 @@ export default function DetailClient({ leader }: { leader: Leader }) {
     if (!err) setPhotoFile("");
   };
 
-  const postCard = (p: (typeof pros)[number]) => (
-    <article key={p.id} style={{ border: "1px solid #e5e7eb", borderRadius: 10, padding: 12, marginBottom: 10, background: "#fff" }}>
+  const postCard = (p: (typeof pros)[number]) => {
+    const target = p.rebuttingId ? mine.find((q) => q.id === p.rebuttingId) : undefined;
+    const nRebuttals = rebuttalCounts[p.id] || 0;
+    return (
+    <article
+      key={p.id}
+      ref={(el) => { cardRefs.current[p.id] = el; }}
+      style={{
+        border: highlightId === p.id ? "2px solid #dc2626" : "1px solid #e5e7eb",
+        borderRadius: 10, padding: 12, marginBottom: 10,
+        background: highlightId === p.id ? "#fef2f2" : "#fff",
+        transition: "border-color .3s, background .3s",
+      }}
+    >
+      {/* Quote header (Quote-Rebuttal): this post rebuts another post.
+          Clicking it scrolls to the target and flashes it for 1.5s. */}
+      {target && (
+        <button
+          type="button"
+          onClick={() => scrollToPost(target.id)}
+          title="Jump to the post being rebutted"
+          style={{ display: "block", width: "100%", textAlign: "left", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 8, padding: "8px 10px", fontSize: 13, lineHeight: 1.5, color: "#374151", cursor: "pointer", marginBottom: 8 }}
+        >
+          ↪ Rebutting @{target.author}: “{snippet(target.text, 60)}”
+        </button>
+      )}
       <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
         {p.anonymous ? <GhostAvatar size={24} /> : <UserAvatar name={p.author} size={24} />}
         <span style={{ fontWeight: 600, fontSize: 13 }}>{p.author}</span>
@@ -134,13 +207,32 @@ export default function DetailClient({ leader }: { leader: Leader }) {
         <button onClick={() => void doReport(p.id)} style={miniBtn} title="Report this reason for owner review">
           🚩 {t("report")}
         </button>
+        <button onClick={() => startRebuttal(p)} style={{ ...miniBtn, color: "#dc2626", borderColor: "#fca5a5" }} title="Rebut this view — your rebuttal posts in the opposite camp">
+          ⚔️ Rebut
+        </button>
       </div>
+      {/* Rebuttal tracker: how many opposite-camp posts rebut this one.
+          Clicking it narrows the opposite wall to just those rebuttals. */}
+      {nRebuttals > 0 && (
+        <button
+          type="button"
+          onClick={() => setRebuttalFilter({ targetId: p.id, targetAuthor: p.author, side: p.stance === "positive" ? "negative" : "positive" })}
+          style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 8, padding: "3px 10px", borderRadius: 999, border: "1px solid #fca5a5", background: "#fef2f2", color: "#dc2626", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+        >
+          ⚔️ {nRebuttals} Rebuttal{nRebuttals === 1 ? "" : "s"}
+        </button>
+      )}
       <RebuttalThread reasonId={p.id} parentStance={p.stance} />
     </article>
-  );
+    );
+  };
 
-  const wallBox = (list: typeof pros, side: "positive" | "negative", showAll = false) => {
-    const shown = showAll ? list : list.slice(0, WALL_PAGE);
+  const wallBox = (list: typeof pros, side: "positive" | "negative", limit = WALL_PAGE) => {
+    // Option A (Quote-Rebuttal filter): when a ⚔️ N Rebuttals badge was
+    // clicked, this wall narrows to only the posts rebutting that target.
+    const filterActive = rebuttalFilter !== null && rebuttalFilter.side === side;
+    const filtered = filterActive ? list.filter((q) => q.rebuttingId === rebuttalFilter.targetId) : list;
+    const shown = filtered.slice(0, limit);
 
   return (
       <div style={{ flex: 1, minWidth: 0, border: "1px solid #e5e7eb", borderRadius: 12, overflow: "hidden", background: "#fff" }}>
@@ -154,10 +246,21 @@ export default function DetailClient({ leader }: { leader: Leader }) {
             ? `👍 ${t("wallPositive").replace("{n}", String(pros.length))}`
             : `👎 ${t("wallNegative").replace("{n}", String(cons.length))}`}
         </div>
+        {filterActive && (
+          <button
+            type="button"
+            onClick={() => setRebuttalFilter(null)}
+            style={{ display: "block", width: "100%", textAlign: "left", background: "#fef2f2", border: "none", borderBottom: "1px solid #fecaca", padding: "8px 12px", fontSize: 13, fontWeight: 600, color: "#dc2626", cursor: "pointer" }}
+          >
+            ⚔️ Viewing rebuttals to @{rebuttalFilter.targetAuthor} ({filtered.length}) — click to restore all {side === "positive" ? "PROS" : "CONS"}
+          </button>
+        )}
         <div style={{ padding: 12 }}>
-          {list.length === 0 && (
+          {filtered.length === 0 && (
             <p style={{ color: "#9ca3af", fontSize: 13, margin: 0 }}>
-              {side === "positive" ? t("noPositiveYet") : t("noNegativeYet")}
+              {filterActive
+                ? `No rebuttals to @${rebuttalFilter.targetAuthor} yet.`
+                : side === "positive" ? t("noPositiveYet") : t("noNegativeYet")}
             </p>
           )}
           {shown.map(postCard)}
@@ -213,7 +316,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
         <nav style={{ fontSize: 13, color: "#6b7280", marginBottom: 16 }}>
           <Link href="/" style={{ color: "#2563eb", textDecoration: "none" }}>{t("home")}</Link>
           {" › "}
-          <span>{countryName(leader, lang)}</span>
+          <Link href={countryHref} style={{ color: "#2563eb", textDecoration: "none" }}>{countryName(leader, lang)}</Link>
           {" › "}
           <button type="button" onClick={() => setDebateOpen(false)} style={{ background: "none", border: "none", padding: 0, cursor: "pointer", color: "#2563eb", fontSize: 13 }}>
             {leaderName(leader, lang)}
@@ -229,10 +332,19 @@ export default function DetailClient({ leader }: { leader: Leader }) {
         <div style={{ position: "relative", marginTop: 20 }}>
           <div style={{ position: "absolute", left: "50%", top: 0, bottom: 0, width: 2, background: "#dc2626", opacity: 0.4, transform: "translateX(-50%)" }} />
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-            {wallBox(pros, "positive", true)}
-            {wallBox(cons, "negative", true)}
+            {wallBox(pros, "positive", plazaShown)}
+            {wallBox(cons, "negative", plazaShown)}
           </div>
         </div>
+        {(pros.length > plazaShown || cons.length > plazaShown) && (
+          <button
+            type="button"
+            onClick={() => setPlazaShown((n) => n + WALL_PAGE)}
+            style={{ display: "block", width: "100%", marginTop: 16, padding: "12px 16px", borderRadius: 12, border: "1px solid #d1d5db", background: "#fff", cursor: "pointer", fontSize: 15, fontWeight: 600, color: "#111827" }}
+          >
+            {t("loadMore")} ({Math.min(pros.length, plazaShown) + Math.min(cons.length, plazaShown)} / {totalPosts})
+          </button>
+        )}
       </>
     );
   }
@@ -242,7 +354,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
       <nav style={{ fontSize: 13, color: "#6b7280", marginBottom: 16 }}>
         <Link href="/" style={{ color: "#2563eb", textDecoration: "none" }}>{t("home")}</Link>
         {" › "}
-        <span>{countryName(leader, lang)}</span>
+        <Link href={countryHref} style={{ color: "#2563eb", textDecoration: "none" }}>{countryName(leader, lang)}</Link>
         {" › "}
         <span style={{ color: "#111827", fontWeight: 600 }}>{leaderName(leader, lang)}</span>
       </nav>
@@ -260,11 +372,20 @@ export default function DetailClient({ leader }: { leader: Leader }) {
               the title (Li, 2026-12-06). */}
           <p style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap", margin: "6px 0", color: "#374151", fontSize: 14 }}>
             <span style={{ whiteSpace: "nowrap" }}>{titleName(leader, lang)}</span>
-            <FlagImg code={leader.countryCode} width={40} height={24} ring alt={countryName(leader, lang)} />
+            {/* Flags are filter buttons (Li, 2026-12-06): national flag ->
+                that country's politicians; state/city flag -> that
+                state/city's politicians. */}
+            <Link href={countryHref} title={countryName(leader, lang)} style={{ display: "inline-flex", lineHeight: 0 }}>
+              <FlagImg code={leader.countryCode} width={40} height={24} ring alt={countryName(leader, lang)} />
+            </Link>
             {subdiv?.kind === "state" ? (
-              <FlagImg code={subdiv.code} width={40} height={24} ring alt={subdiv.code} />
+              <Link href={`/?state=${subdiv.code}`} title={subdivName(subdiv.code)} style={{ display: "inline-flex", lineHeight: 0 }}>
+                <FlagImg code={subdiv.code} width={40} height={24} ring alt={subdiv.code} />
+              </Link>
             ) : subdiv?.kind === "city" ? (
-              <DirectFlagImg src={subdiv.src} alt={subdiv.name} />
+              <Link href={`/?state=${subdiv.code}`} title={subdiv.name} style={{ display: "inline-flex", lineHeight: 0 }}>
+                <DirectFlagImg src={subdiv.src} alt={subdiv.name} />
+              </Link>
             ) : null}
           </p>
           <a
@@ -351,14 +472,16 @@ export default function DetailClient({ leader }: { leader: Leader }) {
 
           <div style={{ marginTop: 16 }}>
             <button
-              onClick={() => setDebateOpen(true)}
+              onClick={() => { setPlazaShown(WALL_PAGE); setDebateOpen(true); }}
               style={{ display: "block", width: "100%", padding: "12px 24px", borderRadius: 999, border: "none", background: "#111827", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer" }}
             >
               {t("viewAllPosts").replace("{n}", String(totalPosts))}
             </button>
           </div>
 
-          <PostComposer leader={leader} />
+          <div ref={composerRef}>
+            <PostComposer leader={leader} rebutting={rebutting} onClearRebutting={() => setRebutting(null)} />
+          </div>
         </div>
       </div>
     </>

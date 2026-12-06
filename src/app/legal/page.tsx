@@ -4,6 +4,11 @@
 // exactly from the Muse version; other interface languages fall back
 // to English here until their translations are added (documented
 // EN-fallback rule for newly added copy).
+// The safety note at the top is translated (helpIpNote) — the page is a
+// client component so it can follow the selected interface language.
+"use client";
+
+import { useApp } from "@/lib/store";
 
 const SECTIONS: { title: string; body: string[] }[] = [
   {
@@ -101,6 +106,7 @@ const pStyle: React.CSSProperties = {
 };
 
 export default function LegalPage() {
+  const { t } = useApp();
   return (
     <div style={{ maxWidth: 800, margin: "0 auto", padding: "24px 16px" }}>
       <h1
@@ -110,7 +116,7 @@ export default function LegalPage() {
         Legal &amp; Rules
       </h1>
       <p style={{ background: "#f3f4f6", borderRadius: 8, padding: 14, fontSize: 14, lineHeight: 1.55, color: "#374151", margin: "0 0 16px" }}>
-        One gentle note: if you are connecting from a place where freedom of speech is restricted, we neither recommend nor encourage taking part — please put your own safety first. You are always very welcome just to read.
+        {t("helpIpNote")}
       </p>
       {SECTIONS.map((s) => (
         <section key={s.title} style={cardStyle}>

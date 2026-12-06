@@ -16,6 +16,7 @@ import React, {
 } from "react";
 import { LangCode, getDict, Dict } from "./i18n";
 import { Leader, displayTitleEn, displayTitleZh } from "@/data/leaders";
+import { toTraditional } from "@/lib/zh-tw";
 import {
   supabase, isBackendConfigured, BACKEND_NOT_CONFIGURED,
   startAdWatch as rpcStartAdWatch, issueAdToken as rpcIssueAdToken,
@@ -41,6 +42,10 @@ export type Post = {
   createdAt: number;
   sourceUrl?: string;
   sourceRequested?: boolean;
+  // Quote-Rebuttal (Li, 2026-12-06): the reason this post directly rebuts.
+  // Present only on cross-camp rebuttals; the post itself lives in the
+  // OPPOSITE wall from its target and counts as 1 vote on its own side.
+  rebuttingId?: string;
   // Session-only extras from the composer (not stored in the DB: the
   // reasons table has no columns for them — see PostComposer).
   sourceType?: string;
@@ -135,7 +140,7 @@ type Ctx = {
   /** Live vote units per leader slug (homepage board). Empty = no votes. */
   boardCounts: Record<string, BoardCount>;
   loadBoardCounts: () => Promise<void>;
-  submitPost: (leader: Leader, stance: "positive" | "negative", text: string, sourceUrl?: string, adToken?: string | null, opts?: { displayName?: string; sourceType?: string; dims?: string[] }) => Promise<SubmitResult>;
+  submitPost: (leader: Leader, stance: "positive" | "negative", text: string, sourceUrl?: string, adToken?: string | null, opts?: { displayName?: string; sourceType?: string; dims?: string[]; rebuttingId?: string }) => Promise<SubmitResult>;
   vote: (postId: string, dir: 1 | -1) => Promise<string | null>;
   addRebuttalTo: (reasonId: string, kind: "support" | "rebuttal", text: string) => Promise<string | null>;
   reportPost: (reasonId: string, reason: string) => Promise<string | null>;
@@ -522,6 +527,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         createdAt: new Date(r.created_at as string).getTime(),
         sourceUrl: (r.source_url as string) || undefined,
         sourceRequested: !!(r as { source_requested?: boolean }).source_requested,
+        rebuttingId: (r.rebutting_id as string) || undefined,
       };
     });
     setPosts((prev) => [...prev.filter((p) => p.leaderSlug !== slug), ...mapped]);
@@ -573,7 +579,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const submitPost = useCallback(async (
     leader: Leader, stance: "positive" | "negative", text: string,
     sourceUrl?: string, adToken?: string | null,
-    opts?: { displayName?: string; sourceType?: string; dims?: string[] },
+    opts?: { displayName?: string; sourceType?: string; dims?: string[]; rebuttingId?: string },
   ): Promise<SubmitResult> => {
     const trimmed = text.trim();
     const limit = charLimit();
@@ -598,6 +604,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       sourceUrl: sourceUrl?.trim() || null,
       adToken: user ? null : adToken,
       deviceHash: getDeviceHash(),
+      rebuttingId: opts?.rebuttingId ?? null,
     });
     if (!res.ok) return { ok: false, error: res.error };
     if (res.data?.error) return { ok: false, error: res.data.error };
@@ -617,6 +624,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         sourceUrl: sourceUrl?.trim() || undefined,
         sourceType: opts?.sourceType || undefined,
         dims: opts?.dims?.length ? opts.dims : undefined,
+        rebuttingId: opts?.rebuttingId || undefined,
       };
       setPosts((prev) => [post, ...prev]);
       if (user) void loadMyPosts();
@@ -779,21 +787,27 @@ export function useApp(): Ctx {
 }
 
 // Leader display name in the current UI language.
+// zh-TW shows Traditional Chinese (converted from the Simplified stored
+// form via toTraditional); zh-CN shows Simplified as stored.
 export function leaderName(l: Leader, lang: LangCode): string {
-  if (lang === "zh-CN" || lang === "zh-TW") return l.nameZh;
+  if (lang === "zh-TW") return toTraditional(l.nameZh);
+  if (lang === "zh-CN") return l.nameZh;
   return l.nameEn;
 }
 export function countryName(l: Leader, lang: LangCode): string {
-  if (lang === "zh-CN" || lang === "zh-TW") return l.countryZh;
+  if (lang === "zh-TW") return toTraditional(l.countryZh);
+  if (lang === "zh-CN") return l.countryZh;
   return l.countryEn;
 }
 export function roleName(l: Leader, lang: LangCode): string {
-  if (lang === "zh-CN" || lang === "zh-TW") return l.roleZh;
+  if (lang === "zh-TW") return toTraditional(l.roleZh);
+  if (lang === "zh-CN") return l.roleZh;
   return l.roleEn;
 }
 // Detail-page title line (Muse v74): short office label + country,
 // e.g. "Head of state · United States" — never the full role string.
 export function titleName(l: Leader, lang: LangCode): string {
-  if (lang === "zh-CN" || lang === "zh-TW") return displayTitleZh(l);
+  if (lang === "zh-TW") return toTraditional(displayTitleZh(l));
+  if (lang === "zh-CN") return displayTitleZh(l);
   return displayTitleEn(l);
 }

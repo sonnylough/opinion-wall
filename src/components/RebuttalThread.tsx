@@ -1,6 +1,11 @@
-// Opinion Wall — follow-ups under a reason.
-// Two kinds, both open: Support (same side) and Rebuttal / challenge
-// (other side). Follow-ups never count toward PROS% / CONS%.
+// Opinion Wall — same-camp follow-ups under a reason (Support only).
+// Quote-Rebuttal (Li, 2026-12-06): cross-camp rebuttals are NO LONGER
+// follow-ups — they are main posts on the opposite side (via the
+// ⚔️ Rebut button, which carries rebutting_id, counts as 1 vote and uses
+// the author's one-post-per-leader quota). So this thread shows Support
+// follow-ups only; a 'rebuttal' follow-up, if one somehow exists in the
+// DB, is hidden here (it belongs in the opposite wall as a main post).
+// Follow-ups never count toward PROS% / CONS%.
 
 "use client";
 
@@ -15,15 +20,15 @@ export default function RebuttalThread({
   parentStance: "positive" | "negative";
 }) {
   const { rebuttals, addRebuttalTo, lang } = useApp();
-  const [kind, setKind] = useState<"support" | "rebuttal">("support");
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState("");
-  const list = rebuttals.filter((r) => r.reasonId === reasonId);
+  // Support follow-ups only (see header comment).
+  const list = rebuttals.filter((r) => r.reasonId === reasonId && r.kind === "support");
 
   const submit = async () => {
     setMsg("");
-    const err = await addRebuttalTo(reasonId, kind, text);
+    const err = await addRebuttalTo(reasonId, "support", text);
     if (err) { setMsg(err); return; }
     setText("");
     setMsg("Follow-up posted.");
@@ -49,17 +54,12 @@ export default function RebuttalThread({
           onClick={() => setOpen(true)}
           style={{ background: "none", border: "none", color: "#2563eb", cursor: "pointer", fontSize: 13, padding: 0 }}
         >
-          💬 {list.length ? `Reply (${list.length})` : "Reply — support or rebut"}
+          💬 {list.length ? `Reply (${list.length})` : "Reply — support"}
         </button>
       ) : (
         <div>
-          <div style={{ display: "flex", gap: 12, fontSize: 13, marginBottom: 6 }}>
-            <label style={{ cursor: "pointer" }}>
-              <input type="radio" checked={kind === "support"} onChange={() => setKind("support")} /> ▲ Support{parentStance === "positive" ? " (agree)" : " (agree)"}
-            </label>
-            <label style={{ cursor: "pointer" }}>
-              <input type="radio" checked={kind === "rebuttal"} onChange={() => setKind("rebuttal")} /> ◆ Rebuttal (challenge)
-            </label>
+          <div style={{ fontSize: 13, marginBottom: 6, color: "#374151" }}>
+            ▲ Support — add a short note agreeing with this post. To argue against it, use the ⚔️ Rebut button below the post instead.
           </div>
           <textarea
             value={text}

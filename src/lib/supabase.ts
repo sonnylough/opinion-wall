@@ -99,6 +99,7 @@ export function postReason(args: {
   sourceUrl?: string | null;
   adToken?: string | null;
   deviceHash: string;
+  rebuttingId?: string | null;
 }) {
   return callRpc<{ id?: string; needs_source?: boolean; error?: string }>("post_reason", {
     p_leader_slug: args.leaderSlug,
@@ -108,6 +109,7 @@ export function postReason(args: {
     p_source_url: args.sourceUrl ?? null,
     p_ad_token: args.adToken ?? null,
     p_device_hash: args.deviceHash,
+    p_rebutting_id: args.rebuttingId ?? null,
   });
 }
 

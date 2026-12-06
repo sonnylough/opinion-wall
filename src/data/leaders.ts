@@ -193,7 +193,15 @@ const US_STATE_CODES: Record<string, string> = {
 // Wikimedia Commons (flagcdn serves no city flags).
 export type SubdivFlagInfo =
   | { kind: "state"; code: string }
-  | { kind: "city"; src: string; name: string };
+  | { kind: "city"; code: string; src: string; name: string };
+
+// Display name for a subdivision code ("us-ca" -> "California",
+// "us-nyc" -> "New York City") — used for the filter button label.
+export function subdivName(code: string): string {
+  if (code === "us-nyc") return "New York City";
+  const entry = Object.entries(US_STATE_CODES).find(([, abbr]) => `us-${abbr}` === code);
+  return entry ? entry[0] : code;
+}
 
 export function subdivisionOf(l: Leader): SubdivFlagInfo | null {
   const role = l.roleEn;
@@ -201,6 +209,7 @@ export function subdivisionOf(l: Leader): SubdivFlagInfo | null {
     if (/New York City/i.test(role)) {
       return {
         kind: "city",
+        code: "us-nyc",
         src: "https://commons.wikimedia.org/wiki/Special:FilePath/Flag%20of%20New%20York%20City.svg?width=80",
         name: "New York City",
       };
@@ -274,6 +283,7 @@ const US: Row[] = [
   ["bernie-sanders", "Bernie Sanders", "伯尼·桑德斯", "US", "United States", "美国", "North America", "United States Senator · Vermont", "美国参议员 · 佛蒙特州", 41, 15, "Bernie_Sanders_February_2026_(cropped).jpg"],
   ["ted-cruz", "Ted Cruz", "泰德·克鲁兹", "US", "United States", "美国", "North America", "United States Senator · Texas", "美国参议员 · 得克萨斯州", 18, 29, "Ted_Cruz_official_116th_portrait_(3x4_cropped).jpg"],
   ["alexandria-ocasio-cortez", "Alexandria Ocasio-Cortez", "亚历山德里娅·奥卡西奥-科尔特斯", "US", "United States", "美国", "North America", "U.S. Representative · New York", "美国众议员 · 纽约州", 33, 21, "Alexandria_Ocasio-Cortez_Official_Portrait.jpg"],
+  ["ilhan-omar", "Ilhan Omar", "伊尔汉·奥马尔", "US", "United States", "美国", "North America", "U.S. Representative · Minnesota", "美国众议员 · 明尼苏达州", 0, 0, "Ilhan Omar, official portrait, 116th Congress (cropped) A.jpg"],
   ["greg-abbott", "Greg Abbott", "格雷格·阿博特", "US", "United States", "美国", "North America", "Governor of Texas", "得克萨斯州州长", 16, 22, "Greg_Abbott_at_NASA_2024_(3x4_cropped).jpg"],
   ["kathy-hochul", "Kathy Hochul", "凯西·霍楚尔", "US", "United States", "美国", "North America", "Governor of New York", "纽约州州长", 12, 15, "Kathy_Hochul_2026.jpg"],
   ["josh-shapiro", "Josh Shapiro", "乔什·夏皮罗", "US", "United States", "美国", "North America", "Governor of Pennsylvania", "宾夕法尼亚州州长", 14, 9, "Gov._Shapiro.jpg"],
@@ -751,7 +761,45 @@ export function boardLeaders(): Leader[] {
   const bySlug = new Map(LEADERS.map((l) => [l.slug, l]));
   const ordered = MUSE_ORDER.map((s) => bySlug.get(s)!).filter(Boolean);
   const seen = new Set(ordered.map((l) => l.slug));
-  return [...ordered, ...LEADERS.filter((l) => !seen.has(l.slug))];
+  const full = [...ordered, ...LEADERS.filter((l) => !seen.has(l.slug))];
+  // The pinned US podium (first 6) stays fixed. The rest is interleaved
+  // by nationality so the same country never sits next to itself — the
+  // roster/file order bunched countries together (Li, 2026-12-06).
+  const PINNED = 6;
+  // The tail must not start with the podium's country either (the
+  // podium ends with a US card, so the tail's first card cannot be US).
+  return [...full.slice(0, PINNED), ...interleaveByCountry(full.slice(PINNED), full[PINNED - 1]?.countryEn ?? "")];
+}
+
+// Deterministic interleave: always take from the country with the most
+// leaders left, never the same country as the previous card. Grouped by
+// country NAME (not code) so each organisation (UN, WHO, IAEA, …) counts
+// as its own nationality instead of all collapsing into "UN". Within one
+// country the original relative order is kept. If only one country is
+// left, its cards follow consecutively (unavoidable).
+function interleaveByCountry(list: Leader[], firstLast: string): Leader[] {
+  const groups = new Map<string, Leader[]>();
+  for (const l of list) {
+    const g = groups.get(l.countryEn);
+    if (g) g.push(l);
+    else groups.set(l.countryEn, [l]);
+  }
+  const out: Leader[] = [];
+  let last = firstLast;
+  while (groups.size > 0) {
+    let best: string | null = null;
+    for (const code of groups.keys()) {
+      if (code === last) continue;
+      if (!best) { best = code; continue; }
+      if (groups.get(code)!.length > groups.get(best)!.length) best = code;
+    }
+    if (!best) best = groups.keys().next().value as string;
+    const g = groups.get(best)!;
+    out.push(g.shift()!);
+    last = best;
+    if (g.length === 0) groups.delete(best);
+  }
+  return out;
 }
 
 export function countriesOf(leaders: Leader[]) {
@@ -762,5 +810,8 @@ export function countriesOf(leaders: Leader[]) {
     if (cur) cur.count += 1;
     else map.set(key, { code: l.countryCode, en: l.countryEn, zh: l.countryZh, continent: l.continent, count: 1 });
   }
-  return [...map.values()];
+  // Countries are listed alphabetically (A-Z by English name) inside
+  // each panel section — the roster order they used to appear in looked
+  // randomly shuffled (Li, 2026-12-06).
+  return [...map.values()].sort((a, b) => a.en.localeCompare(b.en, "en"));
 }

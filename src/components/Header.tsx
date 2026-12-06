@@ -167,24 +167,28 @@ export default function Header() {
 }
 
 export function Footer() {
+  // Compact footer (Li, 2026-12-06): <p> carries the browser's default
+  // 1em top/bottom margins, which left a big gap between the donations
+  // paragraph and the "Opinion Wall · opinionwall.net" line. Reset them
+  // and use a single small flex gap instead.
   return (
     <footer style={{ borderTop: "1px solid #e5e7eb", marginTop: 24, padding: "16px", fontSize: 13, color: "#6b7280", lineHeight: 1.5 }}>
-      <div style={{ maxWidth: 1600, margin: "0 auto" }}>
-        <p>
+      <div style={{ maxWidth: 1600, margin: "0 auto", display: "flex", flexDirection: "column", gap: 6 }}>
+        <p style={{ margin: 0 }}>
           All opinions expressed here are solely those of their individual authors and do not represent the views of this platform.
           Nothing here is a verified factual claim unless accompanied by a cited official source.
           This site is an interactive computer service; user-generated content is provided under the protection of Section 230 of the U.S. Communications Decency Act.
         </p>
-        <p>
+        <p style={{ margin: 0 }}>
           <span style={{ display: "inline-block", border: "1px solid #d97706", color: "#d97706", borderRadius: 999, padding: "4px 12px", fontWeight: 700, fontSize: 11, letterSpacing: "0.025em", whiteSpace: "nowrap" }}>
             🛡 100% Independent &amp; Neutral · Zero Donations or Political Funding Accepted · Scores Cannot Be Bought.
           </span>
         </p>
-        <p>
+        <p style={{ margin: 0 }}>
           This platform does not accept donations or funding of any kind, in order to remain neutral and independent.
           To remain neutral, this platform does not accept or play any political advertising.
         </p>
-        <p>Opinion Wall · opinionwall.net · Operated in the United States, U.S. law applies.</p>
+        <p style={{ margin: 0 }}>Opinion Wall · opinionwall.net · Operated in the United States, U.S. law applies.</p>
       </div>
     </footer>
   );

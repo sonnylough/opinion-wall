@@ -5,7 +5,7 @@
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
-  "description": "Opinion Wall \u2014 production static build for Cloudflare Pages (opinionwall.net). Next.js 14 static export; Supabase Auth + Postgres RPC backend (see supabase/schema.sql); free launch period, paid surfaces hidden.",
+  "description": "Opinion Wall — production static build for Cloudflare Pages (opinionwall.net). Next.js 14 static export; Supabase Auth + Postgres RPC backend (see supabase/schema.sql); free launch period, paid surfaces hidden.",
   "devDependencies": {
     "@types/node": "22.7.0",
     "@types/react": "18.3.3",

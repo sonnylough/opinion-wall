@@ -34,7 +34,23 @@ import { RADAR_DIMS } from "./RadarChart";
 
 type SourceType = "" | "official-media" | "court";
 
-export default function PostComposer({ leader }: { leader: Leader }) {
+// Quote-Rebuttal target (Li, 2026-12-06): when set, this composer writes a
+// cross-camp rebuttal of that post — the stance is forced to the OPPOSITE
+// side and the submission carries rebuttingId, so the new post lands in
+// the opposite wall, counts as 1 vote there, and uses the author's
+// one-post-per-leader quota.
+export type RebuttalTarget = {
+  id: string;
+  author: string;
+  snippet: string;
+  stance: "positive" | "negative";
+};
+
+export default function PostComposer({ leader, rebutting, onClearRebutting }: {
+  leader: Leader;
+  rebutting?: RebuttalTarget | null;
+  onClearRebutting?: () => void;
+}) {
   const { t, user, submitPost, startAdWatch, finishAdWatch, charLimit, backendConfigured } = useApp();
   const [displayName, setDisplayName] = useState("");
   // Load the saved anonymous display name after mount (avoids a
@@ -46,6 +62,11 @@ export default function PostComposer({ leader }: { leader: Leader }) {
   const [dims, setDims] = useState<string[]>([]);
   const [needsSource, setNeedsSource] = useState(false);
   const [stance, setStance] = useState<"positive" | "negative">("positive");
+  // A rebuttal always crosses camps: force the stance to the opposite of
+  // the target post, and re-force it if the target changes.
+  useEffect(() => {
+    if (rebutting) setStance(rebutting.stance === "positive" ? "negative" : "positive");
+  }, [rebutting]);
   const [agreed, setAgreed] = useState(false);
   const [showAd, setShowAd] = useState(false);
   const [adKind, setAdKind] = useState<AdKind>("civio");
@@ -100,7 +121,7 @@ export default function PostComposer({ leader }: { leader: Leader }) {
       leader, stance, text,
       sourceUrl.trim() || undefined,
       tokenRef.current,
-      { displayName: isMember ? undefined : displayName.trim(), sourceType: sourceTypeLabel(sourceType), dims },
+      { displayName: isMember ? undefined : displayName.trim(), sourceType: sourceTypeLabel(sourceType), dims, rebuttingId: rebutting?.id },
     );
     if (res.needsSource) {
       setNeedsSource(true);
@@ -115,6 +136,9 @@ export default function PostComposer({ leader }: { leader: Leader }) {
     setNeedsSource(false);
     setUnlocked(false);
     setDone(true);
+    // A successful rebuttal clears the rebutting context (one rebuttal =
+    // one main post; the composer goes back to a plain independent post).
+    if (rebutting) onClearRebutting?.();
     window.setTimeout(() => setDone(false), 4000);
   };
 
@@ -140,13 +164,29 @@ export default function PostComposer({ leader }: { leader: Leader }) {
         </div>
       )}
 
-      <div role="radiogroup" aria-label="Stance" style={{ display: "flex", gap: 16, marginBottom: 12, fontSize: 14 }}>
-        <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
-          <input type="radio" name="stance" checked={stance === "positive"} onChange={() => setStance("positive")} />
+      {rebutting && (
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 8, background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 8, padding: "8px 10px", fontSize: 13, lineHeight: 1.5, marginBottom: 12 }}>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            ↪ Rebutting @{rebutting.author}: “{rebutting.snippet}”
+          </span>
+          <button
+            type="button"
+            onClick={() => onClearRebutting?.()}
+            aria-label="Cancel rebuttal"
+            style={{ background: "none", border: "none", cursor: "pointer", fontSize: 14, color: "#6b7280", padding: 0, lineHeight: 1.4 }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      <div role="radiogroup" aria-label="Stance" style={{ display: "flex", gap: 16, marginBottom: 12, fontSize: 14, opacity: rebutting ? 0.55 : 1 }}>
+        <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: rebutting ? "default" : "pointer" }}>
+          <input type="radio" name="stance" checked={stance === "positive"} onChange={() => setStance("positive")} disabled={!!rebutting} />
           ● {t("positive")}
         </label>
-        <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
-          <input type="radio" name="stance" checked={stance === "negative"} onChange={() => setStance("negative")} />
+        <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: rebutting ? "default" : "pointer" }}>
+          <input type="radio" name="stance" checked={stance === "negative"} onChange={() => setStance("negative")} disabled={!!rebutting} />
           ○ {t("negative")}
         </label>
       </div>

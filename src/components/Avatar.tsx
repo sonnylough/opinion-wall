@@ -6,6 +6,7 @@
 "use client";
 
 import { useState } from "react";
+import { toTraditional } from "@/lib/zh-tw";
 
 const MORANDI = ["#b5a6a0", "#a3b18a", "#8e9aaf", "#c9ada7", "#9c89b8", "#7d9b76", "#b08968", "#6d8ea0"];
 
@@ -188,7 +189,7 @@ export function LeaderPhoto({
   // top-left overlapping the photo. The detail page passes imgWidth 960
   // (the Muse version's detail portrait); cards use the 250px thumb.
   const [failed, setFailed] = useState(false);
-  const label = lang === "zh-CN" || lang === "zh-TW" ? nameZh : name;
+  const label = lang === "zh-TW" ? toTraditional(nameZh) : lang === "zh-CN" ? nameZh : name;
   const src = photoFile
     ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(photoFile)}?width=${imgWidth}`
     : undefined;
@@ -240,7 +241,7 @@ export function LeaderAvatar({
   size?: number; grade?: string; posShare?: number; totalVotes?: number;
 }) {
   const [failed, setFailed] = useState(false);
-  const label = lang === "zh-CN" || lang === "zh-TW" ? nameZh : name;
+  const label = lang === "zh-TW" ? toTraditional(nameZh) : lang === "zh-CN" ? nameZh : name;
   const src = photoFile
     ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(photoFile)}?width=250`
     : undefined;

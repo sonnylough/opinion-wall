@@ -13,8 +13,9 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { LEADERS, boardLeaders, countriesOf, gradeFromVotes, shareFromVotes, scoreFromVotes, Leader } from "@/data/leaders";
+import { LEADERS, boardLeaders, countriesOf, gradeFromVotes, shareFromVotes, scoreFromVotes, subdivisionOf, subdivName, Leader } from "@/data/leaders";
 import { useApp, leaderName, countryName } from "@/lib/store";
+import { toTraditional } from "@/lib/zh-tw";
 import { CONTINENTS, CONTINENT_ZH } from "@/lib/i18n";
 import { LeaderPhoto, FlagImg } from "@/components/Avatar";
 
@@ -109,13 +110,34 @@ function OrgEmblem({ code }: { code: string }) {
 export default function HomePage() {
   const { t, lang, boardCounts, loadBoardCounts } = useApp();
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<{ type: "all" | "continent" | "country" | "org"; value: string } | null>(null);
+  const [filter, setFilter] = useState<{ type: "all" | "continent" | "country" | "org" | "state"; value: string } | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [sort, setSort] = useState<SortMode>("heat");
   const [shown, setShown] = useState(PAGE);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => { void loadBoardCounts(); }, [loadBoardCounts]);
+
+  // Breadcrumb country/org links land here as ?country=<code> /
+  // ?org=<name> / ?continent=<name> / ?state=<code> — apply that filter
+  // on first load (validated against the roster, so a bad param is ignored).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const country = params.get("country");
+    const org = params.get("org");
+    const continent = params.get("continent");
+    const state = params.get("state");
+    if (country && LEADERS.some((l) => l.countryCode === country)) {
+      setFilter({ type: "country", value: country });
+    } else if (org && LEADERS.some((l) => l.countryEn === org)) {
+      setFilter({ type: "org", value: org });
+    } else if (continent && LEADERS.some((l) => l.continent === continent)) {
+      setFilter({ type: "continent", value: continent });
+    } else if (state && LEADERS.some((l) => subdivisionOf(l)?.code === state)) {
+      setFilter({ type: "state", value: state });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Homepage title sizing (Muse v74): titleUnits counts capitals 0.66,
   // other letters 0.49, spaces 0.27; size = clamp(9px, 96/units vw, 44px),
@@ -163,14 +185,17 @@ export default function HomePage() {
       if (filter.type === "continent") list = list.filter((l) => l.continent === filter.value);
       else if (filter.type === "country") list = list.filter((l) => l.countryCode === filter.value);
       else if (filter.type === "org") list = list.filter((l) => l.countryEn === filter.value);
+      else if (filter.type === "state") list = list.filter((l) => subdivisionOf(l)?.code === filter.value);
     }
     const q = query.trim().toLowerCase();
     if (q) {
       list = list.filter((l) =>
         l.nameEn.toLowerCase().includes(q) ||
         l.nameZh.includes(query.trim()) ||
+        toTraditional(l.nameZh).includes(query.trim()) ||
         l.countryEn.toLowerCase().includes(q) ||
-        l.countryZh.includes(query.trim()),
+        l.countryZh.includes(query.trim()) ||
+        toTraditional(l.countryZh).includes(query.trim()),
       );
     }
     return list;
@@ -220,7 +245,9 @@ export default function HomePage() {
     ? t("allCountries")
     : filter.type === "continent"
       ? (lang === "zh-CN" || lang === "zh-TW" ? CONTINENT_ZH[filter.value as keyof typeof CONTINENT_ZH] ?? filter.value : filter.value)
-      : filter.value === "Global" ? t("global") : filter.value === "Regional" ? t("regional") : filter.value;
+      : filter.type === "state"
+        ? subdivName(filter.value)
+        : filter.value === "Global" ? t("global") : filter.value === "Regional" ? t("regional") : filter.value;
 
   const sortBtn = (mode: SortMode, label: string) => (
     <button

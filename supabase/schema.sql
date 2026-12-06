@@ -66,9 +66,18 @@ create table if not exists reasons (
   source_state_media boolean not null default false,
   status text not null default 'published' check (status in ('published','pending','blocked')),
   created_at timestamptz not null default now(),
+  -- Quote-Rebuttal (Li, 2026-12-06): the reason this post directly rebuts.
+  -- NULL = an independent view; non-NULL = a cross-camp rebuttal that
+  -- appears in the OPPOSITE wall from its target, counts as 1 vote on its
+  -- own side, and uses the author's one-post-per-leader quota. A rebuttal
+  -- must target a reason on the same leader with the opposite stance.
+  rebutting_id uuid references reasons(id) on delete set null,
   unique (leader_id, account_id),
   unique (leader_id, device_hash)
 );
+
+-- Migration for existing databases (run once; safe to re-run):
+alter table reasons add column if not exists rebutting_id uuid references reasons(id) on delete set null;
 
 create table if not exists rebuttals (
   id uuid primary key default gen_random_uuid(),
@@ -374,14 +383,21 @@ $$;
 --   one post per leader per device. Token is consumed (used_at = now()).
 -- B-level evidence flow: without a source the call returns
 --   {needs_source: true} and inserts nothing; with a source it publishes.
+-- NOTE (2026-12-06 Quote-Rebuttal): an 8th parameter p_rebutting_id was
+-- added. PostgreSQL CREATE OR REPLACE cannot change a function's
+-- parameter list, so drop the old 7-param signature first — otherwise
+-- the old version survives as an overload and rebuttals break.
 -- ============================================================================
+drop function if exists public.post_reason(text, text, text, text, text, text, text);
 create or replace function public.post_reason(
   p_leader_slug text, p_stance text, p_text text, p_original_lang text,
-  p_source_url text, p_ad_token text, p_device_hash text
+  p_source_url text, p_ad_token text, p_device_hash text,
+  p_rebutting_id uuid default null
 ) returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_leader uuid; v_uid uuid; v_limit int := 280; v_tier text; v_pro timestamptz;
   v_id uuid; v_needs_source boolean := false;
+  v_target_stance text;
 begin
   if p_stance not in ('positive','negative') then
     return jsonb_build_object('error', 'Invalid stance.');
@@ -392,6 +408,18 @@ begin
   select id into v_leader from leaders where slug = p_leader_slug;
   if v_leader is null then
     return jsonb_build_object('error', 'Leader is not in the database yet — the seed has not been run.');
+  end if;
+  -- Quote-Rebuttal validation: the target must exist, belong to this same
+  -- leader, and hold the OPPOSITE stance (a rebuttal always crosses camps).
+  if p_rebutting_id is not null then
+    select stance into v_target_stance from reasons
+    where id = p_rebutting_id and leader_id = v_leader and status = 'published';
+    if v_target_stance is null then
+      return jsonb_build_object('error', 'The post you are rebutting no longer exists.');
+    end if;
+    if v_target_stance = p_stance then
+      return jsonb_build_object('error', 'A rebuttal must oppose the post it rebuts — pick the opposite side.');
+    end if;
   end if;
   v_uid := auth.uid();
   if v_uid is not null then
@@ -426,9 +454,9 @@ begin
   end if;
   -- B-level evidence flag is set by the client screen (see lib/moderation):
   -- a source URL present means the accusation ships with its source.
-  insert into reasons (leader_id, account_id, device_hash, stance, text, original_lang, source_url, status)
+  insert into reasons (leader_id, account_id, device_hash, stance, text, original_lang, source_url, status, rebutting_id)
   values (v_leader, v_uid, case when v_uid is null then p_device_hash else null end,
-          p_stance, trim(p_text), p_original_lang, nullif(trim(coalesce(p_source_url,'')),''), 'published')
+          p_stance, trim(p_text), p_original_lang, nullif(trim(coalesce(p_source_url,'')),''), 'published', p_rebutting_id)
   returning id into v_id;
   return jsonb_build_object('id', v_id, 'needs_source', v_needs_source);
 end;
@@ -712,7 +740,7 @@ grant execute on function public.check_registration_limit(text) to anon, authent
 grant execute on function public.log_registration(text, citext) to anon, authenticated;
 grant execute on function public.start_ad_watch(text, text) to anon, authenticated;
 grant execute on function public.issue_ad_token(uuid, text) to anon, authenticated;
-grant execute on function public.post_reason(text, text, text, text, text, text, text) to anon, authenticated;
+grant execute on function public.post_reason(text, text, text, text, text, text, text, uuid) to anon, authenticated;
 grant execute on function public.toggle_endorsement(uuid, int, text) to anon, authenticated;
 grant execute on function public.add_rebuttal(uuid, text, text, text) to anon, authenticated;
 grant execute on function public.report_reason(uuid, text, text) to anon, authenticated;
