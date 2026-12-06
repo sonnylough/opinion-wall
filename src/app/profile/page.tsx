@@ -101,9 +101,6 @@ export default function ProfilePage() {
         <div style={{ background: "#16a34a", color: "#fff", borderRadius: 12, padding: 16, fontWeight: 700 }}>
           {t("adFreeLoggedIn")}
         </div>
-        <div style={{ background: "#6b7280", color: "#fff", borderRadius: 12, padding: 16, fontWeight: 700 }}>
-          {t("paidComingSoon")}
-        </div>
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12, marginTop: 16 }}>

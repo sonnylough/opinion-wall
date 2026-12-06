@@ -723,3 +723,19 @@ grant execute on function public.review_nomination(uuid, boolean, text) to authe
 grant execute on function public.suggest_portrait(text, text, text, text) to authenticated;
 grant execute on function public.approve_portrait(uuid, boolean) to authenticated;
 grant execute on function public.redeem_pro() to authenticated;
+
+-- Table grants (fix 2026-12-06: without these, PostgREST returns
+-- 403 Forbidden on /rest/v1/accounts, loadProfile fails silently and
+-- login looks successful but Profile stays on "Please log in").
+-- RLS policies alone do not grant access; the roles need the privileges.
+grant select on leaders to anon, authenticated;
+grant select, insert, update on accounts to authenticated;
+grant select on reasons to anon, authenticated;
+grant select on rebuttals to anon, authenticated;
+grant select on endorsements to anon, authenticated;
+grant select on tags to anon, authenticated;
+grant select on tag_votes to anon, authenticated;
+grant select on translations to anon, authenticated;
+grant select on contribution_events to authenticated;
+grant select on figure_nominations to authenticated;
+grant select on portrait_suggestions to authenticated;
