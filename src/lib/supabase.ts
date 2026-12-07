@@ -373,6 +373,63 @@ export function revokePortrait(leaderSlug: string) {
   });
 }
 
+/**
+ * Owner-only: community reports, one row per reported reason
+ * (migration 0011). Already-hidden reasons are excluded server-side.
+ * The RPC returns a JSONB array on success, or { error } when the
+ * caller is not the owner — check for that object at the call site.
+ */
+export type ReportItem = {
+  reason_id: string;
+  post_text: string;
+  stance: string;
+  leader_slug: string | null;
+  leader_name_en: string | null;
+  author_name: string | null;
+  author_device: string | null;
+  report_count: number;
+  report_reasons: string | null;
+  latest: string;
+};
+
+export function listReports() {
+  return callRpc<ReportItem[] | { error?: string }>("list_reports", {});
+}
+
+/** Owner-only: resolve a report — 'hide' hides the post (records one
+ * 'B' violation against the AUTHOR, 3-strike auto-ban applies) or
+ * 'dismiss' just clears the reports. Either way the report rows for
+ * that reason are deleted. */
+export function resolveReport(reasonId: string, action: "hide" | "dismiss") {
+  return callRpc<{ ok?: boolean; error?: string }>("resolve_report", {
+    p_reason_id: reasonId,
+    p_action: action,
+  });
+}
+
+/** Owner-only: banned devices, newest first (migration 0011). */
+export type BannedDevice = {
+  device_hash: string;
+  reason: string | null;
+  created_at: string;
+};
+
+export function listBannedDevices() {
+  return callRpc<BannedDevice[] | { error?: string }>("list_banned_devices", {});
+}
+
+/** Owner-only: revoked accounts, newest first (migration 0011). */
+export type RevokedAccount = {
+  id: string;
+  display_name: string;
+  email: string;
+  created_at: string;
+};
+
+export function listRevokedAccounts() {
+  return callRpc<RevokedAccount[] | { error?: string }>("list_revoked_accounts", {});
+}
+
 /** Redeem 100 points for 30 days of Pro. */
 export function redeemPro() {
   return callRpc<{ pro_until?: string; error?: string }>("redeem_pro", {});

@@ -1,16 +1,28 @@
-// Opinion Wall — owner admin backend (Li, 2026-12-07).
-// One in-site admin page for manual review: portrait suggestions AND
-// figure nominations. Each item has Approve / Reject, and rejecting
-// requires a reason, stored as review_note on the row (migration 0010
-// added it to portrait_suggestions; figure_nominations already had it
-// and review_nomination already stores it).
-// Approving a portrait publishes it (+10 points to the suggester);
-// approving a nomination awards +20 points and counts toward the
-// 5-valid-nominations Certified Contributor rule.
+// Opinion Wall — owner admin review platform (Li, 2026-12-07).
+// The real backend review platform at /admin:
+//   * Portraits + Nominations queues — ONE unified list per queue with
+//     an All filter (default), Pending / Approved / Rejected with
+//     counts, a search box (name / QID), and a status badge on EVERY
+//     card, so a reviewed item can never "disappear" the way an
+//     approved nomination did on 2026-12-07 (it had left Pending and
+//     the owner could not find it). Approve / Reject with a required
+//     rejection reason, stored as review_note. Approving a portrait
+//     publishes it (+10 points); approving a nomination awards +20
+//     points and counts toward the 5-valid-nominations Certified
+//     Contributor rule.
+//   * Reports — community reports on posts, grouped per post, with
+//     Hide post / Dismiss actions (migration 0011). Hiding records
+//     one 'B' violation against the post's AUTHOR and applies the
+//     3-strike auto-ban rule.
+//   * Bans — banned devices + revoked accounts, with Unban actions
+//     (existing unban_device / unban_account RPCs).
+//   * Stats row — pending portraits, pending nominations, open
+//     reports, banned devices.
 // Access: owner only — the list RPCs enforce it server-side
 // (accounts.is_owner), and the page also gates on user.isOwner.
-// The lists need migration 0010 run in the Supabase SQL Editor first;
-// until then the page explains that instead of failing silently.
+// The queue lists need migration 0010, the reports/bans lists need
+// migration 0011, both run in the Supabase SQL Editor first; until
+// then the page explains that instead of failing silently.
 // /review-portraits now redirects here.
 
 "use client";
@@ -26,16 +38,45 @@ import {
   reviewPortrait,
   listNominations,
   reviewNomination,
+  listReports,
+  resolveReport,
+  listBannedDevices,
+  listRevokedAccounts,
+  unbanDevice,
+  unbanAccount,
   type PortraitSuggestion,
   type Nomination,
+  type ReportItem,
+  type BannedDevice,
+  type RevokedAccount,
 } from "@/lib/supabase";
 
-type Tab = "portraits" | "nominations";
-type Status = "pending" | "approved" | "rejected";
+type Tab = "portraits" | "nominations" | "reports" | "bans";
+type StatusFilter = "all" | "pending" | "approved" | "rejected";
 
 function photoSrc(photoFile: string): string {
   if (photoFile.startsWith("http")) return photoFile;
   return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(photoFile)}?width=400`;
+}
+
+/** Colored status pill — shown on every queue card so an item's state
+ * is always visible, whatever filter is active. */
+function StatusBadge({ status }: { status: string }) {
+  const { t } = useApp();
+  const label =
+    status === "pending" ? t("reviewPending") : status === "approved" ? t("reviewApproved") : t("reviewRejected");
+  const bg = status === "pending" ? "#fef3c7" : status === "approved" ? "#dcfce7" : "#fee2e2";
+  const fg = status === "pending" ? "#92400e" : status === "approved" ? "#15803d" : "#b91c1c";
+  return (
+    <span
+      style={{
+        display: "inline-block", padding: "2px 10px", borderRadius: 999,
+        background: bg, color: fg, fontSize: 12, fontWeight: 700,
+      }}
+    >
+      {label}
+    </span>
+  );
 }
 
 function ReasonBox({
@@ -116,6 +157,9 @@ function PortraitCard({ s, onDone }: { s: PortraitSuggestion; onDone: (msg: stri
           ) : (
             s.leader_name_en
           )}
+        </div>
+        <div style={{ marginTop: 6 }}>
+          <StatusBadge status={s.status} />
         </div>
         <div style={{ fontSize: 13, color: "#6b7280", marginTop: 4, lineHeight: 1.6 }}>
           {s.license}
@@ -201,6 +245,9 @@ function NominationCard({ n, onDone }: { n: Nomination; onDone: (msg: string) =>
           n.name
         )}
       </div>
+      <div style={{ marginTop: 6 }}>
+        <StatusBadge status={n.status} />
+      </div>
       <div style={{ fontSize: 13, color: "#6b7280", marginTop: 4, lineHeight: 1.6 }}>
         {n.wikidata_id || "?"}
         {" · "}
@@ -241,53 +288,237 @@ function NominationCard({ n, onDone }: { n: Nomination; onDone: (msg: string) =>
   );
 }
 
+function ReportCard({ r, onDone }: { r: ReportItem; onDone: (msg: string) => void }) {
+  const { t } = useApp();
+  const [busy, setBusy] = useState(false);
+
+  const resolve = async (action: "hide" | "dismiss") => {
+    setBusy(true);
+    const res = await resolveReport(r.reason_id, action);
+    setBusy(false);
+    if (!res.ok) { onDone(res.error); return; }
+    if (res.data?.error) { onDone(res.data.error); return; }
+    onDone(`✓ ${action === "hide" ? t("adminReportHide") : t("adminReportDismiss")}`);
+  };
+
+  return (
+    <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: 16 }}>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <span style={{ fontSize: 16 }}>{r.stance === "positive" ? "👍" : "👎"}</span>
+        {r.leader_slug ? (
+          <Link href={`/leader/${r.leader_slug}`} style={{ color: "#10233f", textDecoration: "none", fontWeight: 700, fontSize: 16 }}>
+            {r.leader_name_en || r.leader_slug}
+          </Link>
+        ) : (
+          <span style={{ fontWeight: 700, fontSize: 16 }}>?</span>
+        )}
+        <span
+          style={{
+            display: "inline-block", padding: "2px 10px", borderRadius: 999,
+            background: "#fee2e2", color: "#b91c1c", fontSize: 12, fontWeight: 700,
+          }}
+        >
+          {t("adminReports")}: {r.report_count}
+        </span>
+      </div>
+      <div style={{ fontSize: 14, lineHeight: 1.6, marginTop: 10, background: "#f9fafb", borderRadius: 8, padding: "10px 12px" }}>
+        {r.post_text}
+      </div>
+      <div style={{ fontSize: 13, color: "#6b7280", marginTop: 8, lineHeight: 1.6 }}>
+        @{r.author_name || "?"}
+        {" · "}
+        {r.report_reasons || "—"}
+        {" · "}
+        {new Date(r.latest).toLocaleDateString()}
+      </div>
+      <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+        <button
+          onClick={() => void resolve("hide")}
+          disabled={busy}
+          style={{ padding: "8px 16px", borderRadius: 8, border: "none", background: "#b91c1c", color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 14 }}
+        >
+          {t("adminReportHide")}
+        </button>
+        <button
+          onClick={() => void resolve("dismiss")}
+          disabled={busy}
+          style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", cursor: "pointer", fontSize: 14 }}
+        >
+          {t("adminReportDismiss")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function BanDeviceRow({ d, onDone }: { d: BannedDevice; onDone: (msg: string) => void }) {
+  const { t } = useApp();
+  const [busy, setBusy] = useState(false);
+
+  const unban = async () => {
+    setBusy(true);
+    const res = await unbanDevice(d.device_hash);
+    setBusy(false);
+    if (!res.ok) { onDone(res.error); return; }
+    if (res.data?.error) { onDone(res.data.error); return; }
+    onDone(`✓ ${t("adminUnban")}`);
+  };
+
+  return (
+    <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: 12, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+      <div style={{ flex: 1, minWidth: 200 }}>
+        <div style={{ fontWeight: 700, fontSize: 14 }}>#{d.device_hash.slice(-6)}</div>
+        <div style={{ fontSize: 13, color: "#6b7280", marginTop: 2 }}>
+          {d.reason || "—"}
+          {" · "}
+          {new Date(d.created_at).toLocaleDateString()}
+        </div>
+      </div>
+      <button
+        onClick={() => void unban()}
+        disabled={busy}
+        style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", cursor: "pointer", fontSize: 14 }}
+      >
+        {t("adminUnban")}
+      </button>
+    </div>
+  );
+}
+
+function RevokedAccountRow({ a, onDone }: { a: RevokedAccount; onDone: (msg: string) => void }) {
+  const { t } = useApp();
+  const [busy, setBusy] = useState(false);
+
+  const unban = async () => {
+    setBusy(true);
+    const res = await unbanAccount(a.id);
+    setBusy(false);
+    if (!res.ok) { onDone(res.error); return; }
+    if (res.data?.error) { onDone(res.data.error); return; }
+    onDone(`✓ ${t("adminUnban")}`);
+  };
+
+  return (
+    <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: 12, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+      <div style={{ flex: 1, minWidth: 200 }}>
+        <div style={{ fontWeight: 700, fontSize: 14 }}>@{a.display_name}</div>
+        <div style={{ fontSize: 13, color: "#6b7280", marginTop: 2 }}>
+          {a.email}
+          {" · "}
+          {new Date(a.created_at).toLocaleDateString()}
+        </div>
+      </div>
+      <button
+        onClick={() => void unban()}
+        disabled={busy}
+        style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", cursor: "pointer", fontSize: 14 }}
+      >
+        {t("adminUnban")}
+      </button>
+    </div>
+  );
+}
+
+/** Unwrap a list-RPC result: array on success, error string otherwise.
+ * The RPC itself may return { error } (e.g. not the owner) inside data. */
+function unwrapList<T>(res: { ok: boolean; data?: unknown; error?: string }): { items: T[]; error: string | null } {
+  if (!res.ok) return { items: [], error: res.error ?? "Request failed." };
+  const d = res.data as unknown;
+  if (Array.isArray(d)) return { items: d as T[], error: null };
+  if (d && typeof d === "object" && "error" in (d as Record<string, unknown>)) {
+    return { items: [], error: String((d as Record<string, unknown>).error) };
+  }
+  return { items: [], error: null };
+}
+
+const MIGRATION_ERROR =
+  /list_portrait_suggestions|list_figure_nominations|list_reports|list_banned_devices|list_revoked_accounts|does not exist|PGRST202/i;
+
 export default function AdminPage() {
   const { t, user } = useApp();
   const [tab, setTab] = useState<Tab>("portraits");
-  const [status, setStatus] = useState<Status>("pending");
+  const [status, setStatus] = useState<StatusFilter>("all");
+  const [query, setQuery] = useState("");
   const [portraits, setPortraits] = useState<PortraitSuggestion[]>([]);
   const [nominations, setNominations] = useState<Nomination[]>([]);
+  const [reports, setReports] = useState<ReportItem[]>([]);
+  const [bannedDevices, setBannedDevices] = useState<BannedDevice[]>([]);
+  const [revokedAccounts, setRevokedAccounts] = useState<RevokedAccount[]>([]);
   const [msg, setMsg] = useState("");
   const [needsMigration, setNeedsMigration] = useState(false);
+  const [needsMigration11, setNeedsMigration11] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const load = useCallback(async (tb: Tab, st: Status) => {
+  // Load everything once for the owner: all three statuses of both
+  // queues (so counts and the All filter are client-side and nothing
+  // can hide in an unopened sub-tab), plus reports and bans.
+  const loadAll = useCallback(async () => {
     setLoading(true);
     setMsg("");
     setNeedsMigration(false);
-    const res = tb === "portraits" ? await listPortraitSuggestions(st) : await listNominations(st);
+    setNeedsMigration11(false);
+    const [pp, pa, pr, np, na, nr, rep, bd, ra] = await Promise.all([
+      listPortraitSuggestions("pending"),
+      listPortraitSuggestions("approved"),
+      listPortraitSuggestions("rejected"),
+      listNominations("pending"),
+      listNominations("approved"),
+      listNominations("rejected"),
+      listReports(),
+      listBannedDevices(),
+      listRevokedAccounts(),
+    ]);
     setLoading(false);
-    if (!res.ok) {
-      if (/list_portrait_suggestions|list_figure_nominations|does not exist|PGRST202/i.test(res.error)) setNeedsMigration(true);
-      else setMsg(res.error);
-      if (tb === "portraits") setPortraits([]); else setNominations([]);
-      return;
-    }
-    const d = res.data as unknown;
-    if (Array.isArray(d)) {
-      if (tb === "portraits") setPortraits(d as PortraitSuggestion[]);
-      else setNominations(d as Nomination[]);
-      return;
-    }
-    if (d && typeof d === "object" && "error" in (d as Record<string, unknown>)) {
-      setMsg(String((d as Record<string, unknown>).error));
-      if (tb === "portraits") setPortraits([]); else setNominations([]);
-      return;
-    }
-    if (tb === "portraits") setPortraits([]); else setNominations([]);
+    const byNewest = <T extends { created_at: string }>(a: T, b: T) =>
+      new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    const queueResults = [pp, pa, pr, np, na, nr].map((r) => unwrapList(r));
+    const platformResults = [rep, bd, ra].map((r) => unwrapList(r));
+    const queueMigration = queueResults.some((r) => r.error && MIGRATION_ERROR.test(r.error));
+    const platformMigration = platformResults.some((r) => r.error && MIGRATION_ERROR.test(r.error));
+    if (queueMigration) setNeedsMigration(true);
+    if (platformMigration) setNeedsMigration11(true);
+    const firstError = [...queueResults, ...platformResults].find((r) => r.error)?.error;
+    if (firstError && !queueMigration && !platformMigration) setMsg(firstError);
+    setPortraits(
+      [...(queueResults[0].items as PortraitSuggestion[]), ...(queueResults[1].items as PortraitSuggestion[]), ...(queueResults[2].items as PortraitSuggestion[])].sort(byNewest),
+    );
+    setNominations(
+      [...(queueResults[3].items as Nomination[]), ...(queueResults[4].items as Nomination[]), ...(queueResults[5].items as Nomination[])].sort(byNewest),
+    );
+    setReports(platformResults[0].items as ReportItem[]);
+    setBannedDevices(platformResults[1].items as BannedDevice[]);
+    setRevokedAccounts(platformResults[2].items as RevokedAccount[]);
   }, []);
 
   useEffect(() => {
-    if (user?.isOwner) void load(tab, status);
+    if (user?.isOwner) void loadAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, status, user?.isOwner]);
+  }, [user?.isOwner]);
 
   const onDone = (m: string) => {
     setMsg(m);
-    void load(tab, status);
+    void loadAll();
   };
 
-  const items = tab === "portraits" ? portraits : nominations;
+  const pendingPortraits = portraits.filter((s) => s.status === "pending").length;
+  const pendingNominations = nominations.filter((n) => n.status === "pending").length;
+
+  const q = query.trim().toLowerCase();
+  const visiblePortraits = portraits
+    .filter((s) => status === "all" || s.status === status)
+    .filter((s) => !q || s.leader_name_en.toLowerCase().includes(q) || s.leader_slug.toLowerCase().includes(q));
+  const visibleNominations = nominations
+    .filter((n) => status === "all" || n.status === status)
+    .filter((n) => !q || n.name.toLowerCase().includes(q) || (n.wikidata_id || "").toLowerCase().includes(q));
+
+  const countBy = (items: { status: string }[], st: StatusFilter) =>
+    st === "all" ? items.length : items.filter((i) => i.status === st).length;
+  const queueItems = tab === "portraits" ? portraits : nominations;
+
+  const tabLabel = (tb: Tab) =>
+    tb === "portraits" ? t("adminPortraits") : tb === "nominations" ? t("adminNominations") : tb === "reports" ? t("adminReports") : t("adminBans");
+  const statusLabel = (st: StatusFilter) =>
+    st === "all" ? t("adminAll") : st === "pending" ? t("reviewPending") : st === "approved" ? t("reviewApproved") : t("reviewRejected");
 
   return (
     <div style={{ maxWidth: 800, margin: "0 auto", padding: "24px 16px" }}>
@@ -307,8 +538,21 @@ export default function AdminPage() {
       {user && !user.isOwner && <p style={{ fontSize: 14 }}>{t("reviewOnlyOwner")}</p>}
       {user?.isOwner && (
         <>
-          <div style={{ display: "flex", gap: 6, marginBottom: 12 }}>
-            {(["portraits", "nominations"] as const).map((tb) => (
+          <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+            {[
+              { label: `${t("reviewPending")} · ${t("adminPortraits")}`, value: pendingPortraits },
+              { label: `${t("reviewPending")} · ${t("adminNominations")}`, value: pendingNominations },
+              { label: t("adminReports"), value: reports.length },
+              { label: t("adminBannedDevices"), value: bannedDevices.length },
+            ].map((s) => (
+              <div key={s.label} style={{ flex: 1, minWidth: 120, background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 12, padding: "10px 12px" }}>
+                <div style={{ fontSize: 24, fontWeight: 700, color: "#10233f", lineHeight: 1.2 }}>{s.value}</div>
+                <div style={{ fontSize: 12, color: "#6b7280", marginTop: 2 }}>{s.label}</div>
+              </div>
+            ))}
+          </div>
+          <div style={{ display: "flex", gap: 6, marginBottom: 12, flexWrap: "wrap" }}>
+            {(["portraits", "nominations", "reports", "bans"] as const).map((tb) => (
               <button
                 key={tb}
                 onClick={() => setTab(tb)}
@@ -318,39 +562,80 @@ export default function AdminPage() {
                   border: "none", background: tab === tb ? "#111827" : "#f3f4f6", color: tab === tb ? "#fff" : "#111827",
                 }}
               >
-                {tb === "portraits" ? t("adminPortraits") : t("adminNominations")}
+                {tabLabel(tb)}
               </button>
             ))}
           </div>
-          <div style={{ display: "flex", gap: 6, marginBottom: 16 }}>
-            {(["pending", "approved", "rejected"] as const).map((st) => (
-              <button
-                key={st}
-                onClick={() => setStatus(st)}
-                aria-pressed={status === st}
+          {(tab === "portraits" || tab === "nominations") && (
+            <>
+              <div style={{ display: "flex", gap: 6, marginBottom: 12, flexWrap: "wrap" }}>
+                {(["all", "pending", "approved", "rejected"] as const).map((st) => (
+                  <button
+                    key={st}
+                    onClick={() => setStatus(st)}
+                    aria-pressed={status === st}
+                    style={{
+                      padding: "6px 14px", borderRadius: 999, cursor: "pointer", fontSize: 13, fontWeight: status === st ? 700 : 400,
+                      border: "none", background: status === st ? "#111827" : "#f3f4f6", color: status === st ? "#fff" : "#111827",
+                    }}
+                  >
+                    {statusLabel(st)} ({countBy(queueItems, st)})
+                  </button>
+                ))}
+              </div>
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t("adminSearch")}
                 style={{
-                  padding: "6px 14px", borderRadius: 999, cursor: "pointer", fontSize: 13, fontWeight: status === st ? 700 : 400,
-                  border: "none", background: status === st ? "#111827" : "#f3f4f6", color: status === st ? "#fff" : "#111827",
+                  display: "block", width: "100%", boxSizing: "border-box", marginBottom: 16,
+                  padding: "8px 12px", border: "1px solid #d1d5db", borderRadius: 8, fontSize: 14,
                 }}
-              >
-                {st === "pending" ? t("reviewPending") : st === "approved" ? t("reviewApproved") : t("reviewRejected")}
-              </button>
-            ))}
-          </div>
+              />
+            </>
+          )}
           {needsMigration && (
             <p style={{ fontSize: 14, background: "#fef3c7", borderRadius: 8, padding: 12, lineHeight: 1.6 }}>
               {t("adminMigrationNeeded")}
             </p>
           )}
+          {needsMigration11 && (
+            <p style={{ fontSize: 14, background: "#fef3c7", borderRadius: 8, padding: 12, lineHeight: 1.6 }}>
+              {t("adminMigrationNeeded11")}
+            </p>
+          )}
           {msg && <p style={{ fontSize: 14 }}>{msg}</p>}
           {loading && <p style={{ fontSize: 14, color: "#6b7280" }}>…</p>}
-          {!loading && !needsMigration && items.length === 0 && !msg && (
-            <p style={{ fontSize: 14, color: "#6b7280" }}>{t("reviewEmpty")}</p>
+          {(tab === "portraits" || tab === "nominations") && !loading && !needsMigration &&
+            (tab === "portraits" ? visiblePortraits.length === 0 : visibleNominations.length === 0) && !msg && (
+              <p style={{ fontSize: 14, color: "#6b7280" }}>{t("reviewEmpty")}</p>
+            )}
+          {tab === "reports" && !loading && !needsMigration11 && reports.length === 0 && !msg && (
+            <p style={{ fontSize: 14, color: "#6b7280" }}>{t("adminNoReports")}</p>
+          )}
+          {tab === "bans" && !loading && !needsMigration11 && bannedDevices.length === 0 && revokedAccounts.length === 0 && !msg && (
+            <p style={{ fontSize: 14, color: "#6b7280" }}>{t("adminNoBans")}</p>
           )}
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {tab === "portraits"
-              ? portraits.map((s) => <PortraitCard key={s.id} s={s} onDone={onDone} />)
-              : nominations.map((n) => <NominationCard key={n.id} n={n} onDone={onDone} />)}
+            {tab === "portraits" && visiblePortraits.map((s) => <PortraitCard key={s.id} s={s} onDone={onDone} />)}
+            {tab === "nominations" && visibleNominations.map((n) => <NominationCard key={n.id} n={n} onDone={onDone} />)}
+            {tab === "reports" && reports.map((r) => <ReportCard key={r.reason_id} r={r} onDone={onDone} />)}
+            {tab === "bans" && (
+              <>
+                {bannedDevices.length > 0 && (
+                  <>
+                    <h2 style={{ fontSize: 16, fontWeight: 700, color: "#10233f", margin: "8px 0 0" }}>{t("adminBannedDevices")}</h2>
+                    {bannedDevices.map((d) => <BanDeviceRow key={d.device_hash} d={d} onDone={onDone} />)}
+                  </>
+                )}
+                {revokedAccounts.length > 0 && (
+                  <>
+                    <h2 style={{ fontSize: 16, fontWeight: 700, color: "#10233f", margin: "8px 0 0" }}>{t("adminRevokedAccounts")}</h2>
+                    {revokedAccounts.map((a) => <RevokedAccountRow key={a.id} a={a} onDone={onDone} />)}
+                  </>
+                )}
+              </>
+            )}
           </div>
         </>
       )}
