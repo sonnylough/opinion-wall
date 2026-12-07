@@ -371,13 +371,15 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
           version has ONE button and this now matches it. The button
           just posts with the stance in state: picked by the radio, or
           forced to the opposite camp during a rebuttal.
+          Button color (Li, 2026-12-06): black #111827, always — the
+          green/red coloring is gone, the stance is shown by the radio
+          and the button text, not by the button color.
           Anonymous users get the same single button — grey and locked
-          until the 15s ad is watched, then it turns green (positive)
-          or red (negative) and becomes clickable. */}
+          until the 15s ad is watched, then black and clickable. */}
       {isMember ? (
         <button
           onClick={() => void submit()}
-          style={{ display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none", background: stance === "positive" ? "#16a34a" : "#dc2626", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 14 }}
+          style={{ display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none", background: "#111827", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 14 }}
         >
           {stance === "positive" ? t("postPositive") : t("postNegative")}
         </button>
@@ -388,7 +390,7 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
           aria-disabled={!canPost}
           style={{
             display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none",
-            background: !canPost ? "#9ca3af" : stance === "positive" ? "#16a34a" : "#dc2626",
+            background: !canPost ? "#9ca3af" : "#111827",
             color: "#fff", fontSize: 15, fontWeight: 700,
             cursor: canPost ? "pointer" : "not-allowed", marginTop: 14,
           }}
