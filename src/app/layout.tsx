@@ -8,6 +8,10 @@ export const metadata: Metadata = {
   title: "Opinion Wall — Global Politicians Reputation Ranking",
   description:
     "Opinion Wall is a global, user-driven platform for ranking and debating political leaders. PROS vs CONS, voted by real people — no donations, no political ads, no paid ranking.",
+  icons: {
+    icon: "/favicon.ico",
+    apple: "/apple-touch-icon.png",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

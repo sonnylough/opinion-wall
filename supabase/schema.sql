@@ -391,7 +391,12 @@ begin
   where id = p_watch_id and device_hash = p_device_hash;
   if v_started is null then return null; end if;
   if now() - v_started < interval '15 seconds' then return null; end if;
-  v_token := encode(gen_random_bytes(24), 'hex');
+  -- Token generation must not need pgcrypto: the live DB reports
+  -- "function gen_random_bytes(integer) does not exist" (2026-12-07),
+  -- so issue_ad_token errored on EVERY call and no anonymous post
+  -- could ever get a token. gen_random_uuid() is a PG13+ built-in and
+  -- always available; two UUIDs give 64 hex chars of entropy.
+  v_token := 'ad_' || replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
   insert into ad_tokens (watch_id, device_hash, token, expires_at)
   values (p_watch_id, p_device_hash, v_token, now() + interval '2 minutes');
   return v_token;
