@@ -12,9 +12,11 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useApp } from "@/lib/store";
+import { useApp, countryName } from "@/lib/store";
+import { LEADERS } from "@/data/leaders";
+import { FlagImg } from "@/components/Avatar";
 
 type WikiCheck = { name: string; wikiUrl: string; qid: string };
 
@@ -24,8 +26,12 @@ async function fetchJson(url: string) {
   return res.json();
 }
 
-/** Verify a name / link against Wikipedia + Wikidata. Returns null + error text on failure. */
-async function verifyFigure(value: string): Promise<{ data?: WikiCheck; error?: string }> {
+/** Verify a name / link against Wikipedia + Wikidata. Returns null + error text on failure.
+ * When lockedCountry is set (nominating from a country's page), the figure
+ * must belong to that country: their Wikidata country of citizenship
+ * (P27) must resolve to that ISO code (via the country's own P297),
+ * otherwise the nomination is rejected — the country is locked. */
+async function verifyFigure(value: string, lockedCountry: string | null, t: (k: "submitCountryMismatch" | "submitNoCountry") => string): Promise<{ data?: WikiCheck; error?: string }> {
   const v = value.trim();
   const wikiTitle = v.match(/wikipedia\.org\/wiki\/([^?#]+)/i)?.[1];
   const qidInUrl = v.match(/wikidata\.org\/wiki\/(Q\d+)/i)?.[1] || (v.match(/^Q\d+$/) ? v : null);
@@ -78,6 +84,23 @@ async function verifyFigure(value: string): Promise<{ data?: WikiCheck; error?: 
     }
     const label = entity.entities[qid]?.labels?.en?.value as string | undefined;
     if (label) name = label;
+    // Country lock (Muse version rule): nominating from a country's page
+    // files the figure under that country — reject anyone who does not
+    // belong to it, and anyone whose country cannot be determined.
+    if (lockedCountry) {
+      const countryQids = (claims.P27 || [])
+        .map((c: { mainsnak?: { datavalue?: { value?: { id?: string } } } }) => c.mainsnak?.datavalue?.value?.id)
+        .filter((x: string | undefined): x is string => Boolean(x));
+      if (countryQids.length === 0) return { error: t("submitNoCountry") };
+      const iso = await fetchJson(
+        `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${countryQids.join("|")}&props=claims&format=json&origin=*`,
+      );
+      const ok = countryQids.some((cq: string) => {
+        const p297 = (iso?.entities?.[cq]?.claims?.P297 || []) as { mainsnak?: { datavalue?: { value?: string } } }[];
+        return p297.some((c) => c.mainsnak?.datavalue?.value === lockedCountry);
+      });
+      if (!ok) return { error: t("submitCountryMismatch") };
+    }
     if (!wikiUrl) wikiUrl = `https://www.wikidata.org/wiki/${qid}`;
     return { data: { name, wikiUrl, qid } };
   } catch (e) {
@@ -86,11 +109,20 @@ async function verifyFigure(value: string): Promise<{ data?: WikiCheck; error?: 
 }
 
 export default function SubmitPage() {
-  const { t, user, submitNominationTo, backendConfigured } = useApp();
+  const { t, lang, user, submitNominationTo, backendConfigured } = useApp();
   const [value, setValue] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState<WikiCheck | null>(null);
+  // Country lock from the homepage nominate card (?country=CN): the
+  // nomination will be filed under this country (Muse version).
+  const [lockedCountry, setLockedCountry] = useState<string | null>(null);
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get("country");
+    if (c && /^[A-Z]{2}$/.test(c) && LEADERS.some((l) => l.countryCode === c)) setLockedCountry(c);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const lockedLeader = lockedCountry ? LEADERS.find((l) => l.countryCode === lockedCountry) : undefined;
 
   const submit = async () => {
     setMsg("");
@@ -104,7 +136,7 @@ export default function SubmitPage() {
       return;
     }
     setBusy(true);
-    const check = await verifyFigure(value);
+    const check = await verifyFigure(value, lockedCountry, t);
     if (check.error || !check.data) { setMsg(check.error || "Verification failed."); setBusy(false); return; }
     setChecked(check.data);
     const err = await submitNominationTo(check.data.name, check.data.wikiUrl, check.data.qid);
@@ -123,6 +155,13 @@ export default function SubmitPage() {
       <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: "28px 28px 24px" }}>
         <h1 style={{ fontFamily: "Georgia, 'Times New Roman', serif", color: "#10233f", textAlign: "center", fontSize: 30, margin: "0 0 12px" }}>{t("submitFigure")}</h1>
         <p style={{ color: "#4b5563", fontSize: 14, lineHeight: 1.6, margin: "0 0 20px" }}>{t("submitDesc")}</p>
+        {lockedCountry && lockedLeader && (
+          <p style={{ margin: "0 0 16px", display: "flex", alignItems: "center", gap: 6, background: "#f3f4f6", borderRadius: 999, padding: "6px 12px", fontSize: 13, fontWeight: 700, width: "fit-content" }}>
+            {t("submitCountryNote")}
+            <FlagImg code={lockedCountry} width={20} height={15} alt={countryName(lockedLeader, lang)} />
+            {countryName(lockedLeader, lang)}
+          </p>
+        )}
         {!user && (
           <div style={{ background: "#f3f4f6", borderRadius: 8, padding: 16, textAlign: "center" }}>
             <p style={{ fontSize: 14, color: "#374151", margin: "0 0 12px" }}>{t("submitLoginOnly")}</p>

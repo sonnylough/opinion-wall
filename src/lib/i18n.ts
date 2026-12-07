@@ -76,6 +76,16 @@ export const STRINGS = {
   legal: "Legal & Rules",
   pointsRules: "Points Rules",
   submitFigure: "Submit Figure",
+  nominateInCountry: "+ Nominate a Politician in {name}",
+  nominateCardHint: "Log in, enter a name or Wikipedia link, and AI review files them under {name} automatically",
+  submitCountryNote: "This nomination will be filed under",
+  submitCountryMismatch: "AI review did not pass: this person's country does not match this page's country, so they were not added under it.",
+  submitNoCountry: "We couldn't determine this person's country, so they were not added. Try a clearer name or a Wikipedia link.",
+
+
+
+
+
   home: "Home",
   pros: "PROS",
   cons: "CONS",
@@ -431,7 +441,17 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
     searchPlaceholder: "按姓名搜索，支持任何语言…",
     language: "语言", login: "登录", signUp: "注册", logout: "退出登录",
     myProfile: "我的主页", legal: "法律与规则", pointsRules: "积分规则",
-    submitFigure: "提名人物", home: "首页", pros: "正面", cons: "负面",
+    submitFigure: "提名人物",
+    nominateInCountry: "+ 提名{name}的政治人物",
+    nominateCardHint: "登录后输入姓名或维基链接，AI 审核通过即自动收录到{name}",
+    submitCountryNote: "本次提名将归类到",
+    submitCountryMismatch: "AI 审核未通过：此人的所属国家与本页国家不一致，未予收录到该国家下。",
+    submitNoCountry: "未能确定此人的所属国家，未予收录。请换一个更明确的姓名或维基百科链接再试。",
+
+
+
+
+ home: "首页", pros: "正面", cons: "负面",
     votes: "票", postPositive: "发布正面理由，计一票",
     posting: "发布中…",
     postNegative: "发布负面理由，计一票",
@@ -688,7 +708,14 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
     searchPlaceholder: "按姓名搜尋，支援任何語言…",
     language: "語言", login: "登入", signUp: "註冊", logout: "登出",
     myProfile: "我的主頁", legal: "法律與規則", pointsRules: "積分規則",
-    submitFigure: "提名人物", home: "首頁", pros: "正面", cons: "負面",
+    submitFigure: "提名人物",
+    submitCountryMismatch: "AI 審核未通過：此人的所屬國家與本頁國家不一致，未予收錄到該國家下。",
+    submitNoCountry: "未能確定此人的所屬國家，未予收錄。請換一個更明確的姓名或維基百科鏈接再試。",
+
+
+
+
+ home: "首頁", pros: "正面", cons: "負面",
     votes: "票", postPositive: "發佈正面理由，計一票",
     posting: "發佈中…",
     postNegative: "發佈負面理由，計一票",
@@ -946,7 +973,17 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
     language: "Idioma", login: "Iniciar sesión", signUp: "Registrarse",
     logout: "Cerrar sesión", myProfile: "Mi perfil",
     legal: "Aviso legal y normas", pointsRules: "Reglas de puntos",
-    submitFigure: "Proponer figura", home: "Inicio",
+    submitFigure: "Proponer figura",
+    nominateInCountry: "+ Proponer un político en {name}",
+    nominateCardHint: "Inicia sesión, introduce un nombre o un enlace de Wikipedia, y la revisión con IA lo archivará en {name} automáticamente",
+    submitCountryNote: "Esta propuesta se archivará en",
+    submitCountryMismatch: "La revisión de IA no aprobó: el país de esta persona no coincide con el de esta página, así que no se añadió bajo él.",
+    submitNoCountry: "No pudimos determinar el país de esta persona, así que no se añadió. Prueba con un nombre más claro o un enlace de Wikipedia.",
+
+
+
+
+ home: "Inicio",
     postPositive: "Publicar razón positiva, un voto",
     posting: "Publicando…",
     postNegative: "Publicar razón negativa, cuenta un voto",
@@ -1198,7 +1235,17 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
     language: "Langue", login: "Se connecter", signUp: "S'inscrire",
     logout: "Se déconnecter", myProfile: "Mon profil",
     legal: "Mentions légales et règles", pointsRules: "Règles des points",
-    submitFigure: "Proposer une personnalité", home: "Accueil",
+    submitFigure: "Proposer une personnalité",
+    nominateInCountry: "+ Proposer un politicien en {name}",
+    nominateCardHint: "Connectez-vous, saisissez un nom ou un lien Wikipédia, et la vérification par IA le classera automatiquement sous {name}",
+    submitCountryNote: "Cette proposition sera classée sous",
+    submitCountryMismatch: "La vérification par IA n'a pas abouti : le pays de cette personne ne correspond pas à celui de cette page, elle n'a donc pas été ajoutée sous celui-ci.",
+    submitNoCountry: "Nous n'avons pas pu déterminer le pays de cette personne, elle n'a donc pas été ajoutée. Essayez un nom plus clair ou un lien Wikipédia.",
+
+
+
+
+ home: "Accueil",
     postPositive: "Publier un avis positif, une voix",
     posting: "Publication en cours…",
     postNegative: "Publier un avis négatif, compte pour une voix",
@@ -1450,7 +1497,17 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
     language: "اللغة", login: "تسجيل الدخول", signUp: "إنشاء حساب",
     logout: "تسجيل الخروج", myProfile: "ملفي",
     legal: "الشروط والقواعد", pointsRules: "قواعد النقاط",
-    submitFigure: "اقتراح شخصية", home: "الرئيسية",
+    submitFigure: "اقتراح شخصية",
+    nominateInCountry: "+ ترشيح سياسي في {name}",
+    nominateCardHint: "سجّل الدخول، أدخل اسمًا أو رابط ويكيبيديا، وستحفظه مراجعة الذكاء الاصطناعي تحت {name} تلقائيًا",
+    submitCountryNote: "سيُحفظ هذا الترشيح تحت",
+    submitCountryMismatch: "لم تنجح مراجعة الذكاء الاصطناعي: بلد هذا الشخص لا يطابق بلد هذه الصفحة، لذلك لم تتم إضافته تحته.",
+    submitNoCountry: "لم نتمكن من تحديد بلد هذا الشخص، لذلك لم تتم إضافته. جرّب اسمًا أوضح أو رابط ويكيبيديا.",
+
+
+
+
+ home: "الرئيسية",
     postPositive: "انشر سببًا إيجابيًا، صوت واحد",
     posting: "جارٍ النشر…",
     postNegative: "انشر سببًا سلبيًا، يُحتسب صوتًا واحدًا",
@@ -1702,7 +1759,14 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
     language: "Язык", login: "Войти", signUp: "Зарегистрироваться",
     logout: "Выйти", myProfile: "Мой профиль",
     legal: "Правила и право", pointsRules: "Правила баллов",
-    submitFigure: "Предложить фигуру", home: "Главная",
+    submitFigure: "Предложить фигуру",
+    submitCountryMismatch: "Проверка ИИ не пройдена: страна этого человека не совпадает со страной этой страницы, поэтому он не был добавлен под ней.",
+    submitNoCountry: "Не удалось определить страну этого человека, поэтому он не был добавлен. Попробуйте более ясное имя или ссылку на Википедию.",
+
+
+
+
+ home: "Главная",
     postPositive: "Опубликовать довод «за», один голос",
     posting: "Публикация…",
     postNegative: "Опубликовать довод «против», засчитывается голос",
@@ -1954,7 +2018,14 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
     language: "Мова", login: "Увійти", signUp: "Зареєструватися",
     logout: "Вийти", myProfile: "Мій профіль",
     legal: "Правила та право", pointsRules: "Правила балів",
-    submitFigure: "Запропонувати постать", home: "Головна",
+    submitFigure: "Запропонувати постать",
+    submitCountryMismatch: "Перевірка ШІ не пройдена: країна цієї людини не збігається з країною цієї сторінки, тому її не було додано під нею.",
+    submitNoCountry: "Не вдалося визначити країну цієї людини, тому її не було додано. Спробуйте чіткіше ім'я або посилання на Вікіпедію.",
+
+
+
+
+ home: "Головна",
     postPositive: "Опублікувати довід «за», один голос",
     posting: "Публікація…",
     postNegative: "Опублікувати довід «проти», зараховується голос",
@@ -2206,7 +2277,14 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
     language: "زبان", login: "ورود", signUp: "ثبت‌نام",
     logout: "خروج", myProfile: "پروفایل من",
     legal: "قوانین و مقررات", pointsRules: "قوانین امتیاز",
-    submitFigure: "پیشنهاد چهره", home: "خانه",
+    submitFigure: "پیشنهاد چهره",
+    submitCountryMismatch: "بازبینی هوش مصنوعی قبول نشد: کشور این شخص با کشور این صفحه مطابقت ندارد، بنابراین زیر آن افزوده نشد.",
+    submitNoCountry: "نتوانستیم کشور این شخص را تعیین کنیم، بنابراین افزوده نشد. نام روشن‌تر یا یک پیوند ویکی‌پدیا را امتحان کنید.",
+
+
+
+
+ home: "خانه",
     postPositive: "دلیل مثبت منتشر کن، یک رأی",
     posting: "در حال انتشار…",
     postNegative: "دلیل منفی منتشر کن، یک رأی محسوب می‌شود",
@@ -2458,7 +2536,14 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
     language: "Idioma", login: "Entrar", signUp: "Cadastrar-se",
     logout: "Sair", myProfile: "Meu perfil",
     legal: "Termos e regras", pointsRules: "Regras de pontos",
-    submitFigure: "Sugerir figura", home: "Início",
+    submitFigure: "Sugerir figura",
+    submitCountryMismatch: "A revisão por IA não passou: o país desta pessoa não corresponde ao país desta página, pelo que não foi adicionada sob ele.",
+    submitNoCountry: "Não conseguimos determinar o país desta pessoa, pelo que não foi adicionada. Tente um nome mais claro ou uma ligação da Wikipédia.",
+
+
+
+
+ home: "Início",
     postPositive: "Publicar motivo positivo, um voto",
     posting: "Publicando…",
     postNegative: "Publicar motivo negativo, conta um voto",
@@ -2710,7 +2795,14 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
     language: "Lingua", login: "Accedi", signUp: "Registrati",
     logout: "Esci", myProfile: "Il mio profilo",
     legal: "Termini e regole", pointsRules: "Regole dei punti",
-    submitFigure: "Proponi una figura", home: "Home",
+    submitFigure: "Proponi una figura",
+    submitCountryMismatch: "La revisione IA non è passata: il paese di questa persona non corrisponde al paese di questa pagina, quindi non è stata aggiunta sotto di esso.",
+    submitNoCountry: "Non siamo riusciti a determinare il paese di questa persona, quindi non è stata aggiunta. Prova un nome più chiaro o un link Wikipedia.",
+
+
+
+
+ home: "Home",
     postPositive: "Pubblica un motivo positivo, un voto",
     posting: "Pubblicazione in corso…",
     postNegative: "Pubblica un motivo negativo, conta un voto",
@@ -2962,7 +3054,14 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
     language: "Sprache", login: "Anmelden", signUp: "Registrieren",
     logout: "Abmelden", myProfile: "Mein Profil",
     legal: "Rechtliches & Regeln", pointsRules: "Punkteregeln",
-    submitFigure: "Person vorschlagen", home: "Startseite",
+    submitFigure: "Person vorschlagen",
+    submitCountryMismatch: "Die KI-Prüfung wurde nicht bestanden: Das Land dieser Person stimmt nicht mit dem Land dieser Seite überein, daher wurde sie nicht darunter hinzugefügt.",
+    submitNoCountry: "Wir konnten das Land dieser Person nicht bestimmen, daher wurde sie nicht hinzugefügt. Versuche es mit einem klareren Namen oder einem Wikipedia-Link.",
+
+
+
+
+ home: "Startseite",
     postPositive: "Positiven Grund posten, eine Stimme",
     posting: "Wird veröffentlicht…",
     postNegative: "Negativen Grund posten, zählt eine Stimme",
@@ -3214,7 +3313,14 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
     language: "שפה", login: "התחברות", signUp: "הרשמה",
     logout: "התנתקות", myProfile: "הפרופיל שלי",
     legal: "תנאים וכללים", pointsRules: "כללי נקודות",
-    submitFigure: "הצעת דמות", home: "דף הבית",
+    submitFigure: "הצעת דמות",
+    submitCountryMismatch: "סקירת ה־AI לא עברה: המדינה של אדם זה אינה תואמת את מדינת הדף הזה, ולכן לא נוסף תחתיה.",
+    submitNoCountry: "לא הצלחנו לקבוע את מדינתו של אדם זה, ולכן הוא לא נוסף. נסו שם ברור יותר או קישור לוויקיפדיה.",
+
+
+
+
+ home: "דף הבית",
     postPositive: "פרסום סיבה חיובית, קול אחד",
     posting: "מפרסם…",
     postNegative: "פרסום סיבה שלילית, נספר כקול אחד",
@@ -3466,7 +3572,14 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
     language: "言語", login: "ログイン", signUp: "登録",
     logout: "ログアウト", myProfile: "マイプロフィール",
     legal: "利用規約・ルール", pointsRules: "ポイントルール",
-    submitFigure: "人物を推薦", home: "ホーム",
+    submitFigure: "人物を推薦",
+    submitCountryMismatch: "AI レビューを通過しませんでした。この人物の国がこのページの国と一致しないため、その国の下には追加されませんでした。",
+    submitNoCountry: "この人物の国を特定できなかったため、追加されませんでした。より明確な名前か Wikipedia リンクをお試しください。",
+
+
+
+
+ home: "ホーム",
     postPositive: "肯定的な理由を投稿、1票",
     posting: "投稿中…",
     postNegative: "否定的な理由を投稿、1票としてカウント",
@@ -3718,7 +3831,14 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
     language: "언어", login: "로그인", signUp: "가입",
     logout: "로그아웃", myProfile: "내 프로필",
     legal: "이용 약관 및 규칙", pointsRules: "포인트 규칙",
-    submitFigure: "인물 추천", home: "홈",
+    submitFigure: "인물 추천",
+    submitCountryMismatch: "AI 검토를 통과하지 못했습니다: 이 사람의 국가가 이 페이지의 국가와 일치하지 않아 그 국가 아래에 추가되지 않았습니다.",
+    submitNoCountry: "이 사람의 국가를 확인할 수 없어 추가되지 않았습니다. 더 명확한 이름이나 위키피디아 링크를 시도해 주세요.",
+
+
+
+
+ home: "홈",
     postPositive: "긍정적 이유 게시, 1표",
     posting: "게시 중…",
     postNegative: "부정적 이유 게시, 1표로 계산",
@@ -3970,7 +4090,14 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
     language: "भाषा", login: "लॉगिन", signUp: "साइन अप",
     logout: "लॉग आउट", myProfile: "मेरी प्रोफ़ाइल",
     legal: "कानूनी व नियम", pointsRules: "पॉइंट नियम",
-    submitFigure: "व्यक्ति सुझाएँ", home: "होम",
+    submitFigure: "व्यक्ति सुझाएँ",
+    submitCountryMismatch: "AI समीक्षा पास नहीं हुई: इस व्यक्ति का देश इस पृष्ठ के देश से मेल नहीं खाता, इसलिए उन्हें इसके अंतर्गत नहीं जोड़ा गया।",
+    submitNoCountry: "हम इस व्यक्ति का देश निर्धारित नहीं कर सके, इसलिए उन्हें नहीं जोड़ा गया। कोई स्पष्ट नाम या Wikipedia लिंक आज़माएँ।",
+
+
+
+
+ home: "होम",
     postPositive: "सकारात्मक कारण पोस्ट करें, एक वोट",
     posting: "प्रकाशित हो रहा है…",
     postNegative: "नकारात्मक कारण पोस्ट करें, एक वोट गिना जाएगा",
@@ -4222,7 +4349,14 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
     language: "மொழி", login: "உள்நுழை", signUp: "பதிவு",
     logout: "வெளியேறு", myProfile: "என் சுயவிவரம்",
     legal: "சட்டம் & விதிகள்", pointsRules: "புள்ளி விதிகள்",
-    submitFigure: "நபரைப் பரிந்துரை", home: "முகப்பு",
+    submitFigure: "நபரைப் பரிந்துரை",
+    submitCountryMismatch: "AI மதிப்பாய்வு தேர்ச்சி பெறவில்லை: இந்த நபரின் நாடு இந்தப் பக்கத்தின் நாட்டுடன் பொருந்தவில்லை, எனவே அவர்கள் அதன் கீழ் சேர்க்கப்படவில்லை.",
+    submitNoCountry: "இந்த நபரின் நாட்டை எங்களால் தீர்மானிக்க முடியவில்லை, எனவே அவர்கள் சேர்க்கப்படவில்லை. தெளிவான பெயர் அல்லது Wikipedia இணைப்பை முயற்சிக்கவும்.",
+
+
+
+
+ home: "முகப்பு",
     postPositive: "நேர்மறை காரணத்தை இடுக, ஒரு வாக்கு",
     posting: "இடுகையிடப்படுகிறது…",
     postNegative: "எதிர்மறை காரணத்தை இடுக, ஒரு வாக்காக எண்ணப்படும்",
@@ -4474,7 +4608,14 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
     language: "Ngôn ngữ", login: "Đăng nhập", signUp: "Đăng ký",
     logout: "Đăng xuất", myProfile: "Hồ sơ của tôi",
     legal: "Điều khoản & Quy tắc", pointsRules: "Quy tắc điểm",
-    submitFigure: "Đề cử nhân vật", home: "Trang chủ",
+    submitFigure: "Đề cử nhân vật",
+    submitCountryMismatch: "Đánh giá AI không thông qua: quốc gia của người này không khớp với quốc gia của trang này, nên họ không được thêm vào dưới quốc gia đó.",
+    submitNoCountry: "Chúng tôi không thể xác định quốc gia của người này, nên họ không được thêm vào. Hãy thử một cái tên rõ ràng hơn hoặc một liên kết Wikipedia.",
+
+
+
+
+ home: "Trang chủ",
     postPositive: "Đăng lý do tích cực, một phiếu",
     posting: "Đang đăng…",
     postNegative: "Đăng lý do tiêu cực, tính một phiếu",

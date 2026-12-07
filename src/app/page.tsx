@@ -80,6 +80,31 @@ function LeaderCard({ leader, pos, neg, sort }: { leader: Leader; pos: number; n
   );
 }
 
+// Nominate card — restored from the Muse version (Li, 2026-12-07: this
+// feature existed before and was lost in the rebuild). A dashed card at
+// the TRUE end of a single-country ranking: only when there is no
+// continent/org/state filter and no more pages to load. Clicking opens
+// Submit Figure with the country LOCKED — the figure must belong to
+// this country or the nomination is rejected (see submit/page.tsx).
+function NominateTile({ countryCode }: { countryCode: string }) {
+  const { t, lang } = useApp();
+  const leader = LEADERS.find((l) => l.countryCode === countryCode);
+  const name = leader ? countryName(leader, lang) : countryCode;
+  return (
+    <Link
+      href={`/submit/?country=${encodeURIComponent(countryCode)}`}
+      style={{ textDecoration: "none", color: "inherit", background: "#fff", border: "2px dashed #d1d5db", borderRadius: 12, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6, padding: 12, textAlign: "center", minHeight: 176 }}
+    >
+      <span className="ow-serif" style={{ fontWeight: 800, fontSize: 14, lineHeight: 1.4 }}>
+        {t("nominateInCountry").replace("{name}", name)}
+      </span>
+      <span style={{ fontSize: 11, lineHeight: 1.5, color: "#6b7280" }}>
+        {t("nominateCardHint").replace("{name}", name)}
+      </span>
+    </Link>
+  );
+}
+
 // Short codes shown in the emblem circles of the Global / Regional
 // sections of the country panel (Muse version). No logo images —
 // initials only (e.g. no FIFA trademark image).
@@ -467,6 +492,9 @@ export default function HomePage() {
           const c = boardCounts[l.slug] ?? { pos: 0, neg: 0 };
           return <LeaderCard key={l.slug} leader={l} pos={c.pos} neg={c.neg} sort={sort} />;
         })}
+        {filter?.type === "country" && sorted.length <= shown && (
+          <NominateTile countryCode={filter.value} />
+        )}
       </div>
 
       {visible.length === 0 && <p style={{ color: "#6b7280", padding: 24 }}>No leaders match. Try another name, or nominate the missing figure.</p>}
