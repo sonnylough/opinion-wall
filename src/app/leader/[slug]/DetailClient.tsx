@@ -626,12 +626,17 @@ export default function DetailClient({ leader }: { leader: Leader }) {
             )}
           </p>
 
-          <Link
-            href={`/upload-portrait?leader=${leader.slug}`}
-            style={{ display: "inline-block", marginTop: 12, padding: "8px 16px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", color: "#111827", textDecoration: "none", fontSize: 14, fontWeight: 600 }}
-          >
-            {t("uploadSuggestButton")}
-          </Link>
+          {/* Upload button (Li, 2026-12-07): hidden once the leader has
+              a portrait — the +📷 badge on the photo already hides itself;
+              this button now follows the same rule. */}
+          {!displayPhotoFile && (
+            <Link
+              href={`/upload-portrait?leader=${leader.slug}`}
+              style={{ display: "inline-block", marginTop: 12, padding: "8px 16px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", color: "#111827", textDecoration: "none", fontSize: 14, fontWeight: 600 }}
+            >
+              {t("uploadSuggestButton")}
+            </Link>
+          )}
 
 
           <div style={{ border: "1px solid #e5e7eb", borderRadius: 12, background: "#fff", padding: 12, marginTop: 16 }}>
