@@ -111,8 +111,12 @@ export function DirectFlagImg({ src, alt }: { src: string; alt: string }) {
 // CONTINUOUS, no fixed thresholds (Li, 2026-12-06: do not make it
 // rigid, activating only at a fixed value). The positive share (0–100)
 // drives a smooth lean: lean = (share − 50) / 50, in [−1, +1].
-// gold = max(0, lean) — the higher the share, the stronger the faint
-// golden shimmer (subtle by design, "泛着金光, 不要太明显").
+// gold = max(0, lean) — the higher the share, the stronger the golden
+// celebration: a bright warm wash from the top plus golden confetti
+// sparkles (Li, 2026-12-07 01:34 — reference image: Trump portrait
+// glowing gold with scattered gold/red/white confetti; "照片正面的结果
+// 应该是这样的"). This REPLACES the old faint shimmer ("泛着金光, 不要
+// 太明显", 2026-12-06 19:22) — the positive side is now bold, not subtle.
 // cyan = max(0, −lean) — the lower the share, the stronger the cold
 // cyan underlight (strong and dramatic, the reference image's effect).
 // At full negative (Li, 2026-12-06 21:55: "光的范围还要扩大, 一直照到
@@ -141,7 +145,9 @@ function lightFilterFor(posShare?: number, totalVotes?: number): string | undefi
   const lean = lightLean(posShare, totalVotes);
   if (lean > 0) {
     const g = lean;
-    return `sepia(${(0.2 * g).toFixed(2)}) saturate(${(1 + 0.15 * g).toFixed(2)}) hue-rotate(${(-8 * g).toFixed(1)}deg) brightness(${(1 + 0.03 * g).toFixed(2)}) contrast(${(1 + 0.05 * g).toFixed(2)})`;
+    // Bold golden celebration (Li, 2026-12-07 reference): strong warm
+    // wash — the face goes visibly gold, not a faint shimmer.
+    return `sepia(${(0.35 * g).toFixed(2)}) saturate(${(1 + 0.3 * g).toFixed(2)}) hue-rotate(${(-10 * g).toFixed(1)}deg) brightness(${(1 + 0.08 * g).toFixed(2)}) contrast(${(1 + 0.05 * g).toFixed(2)})`;
   }
   if (lean < 0) {
     const c = -lean;
@@ -172,13 +178,55 @@ const UNDERLIGHT: Record<string, { normal: string; under: string }> = {
   },
 };
 
+// Golden confetti particles (Li, 2026-12-07 reference image): scattered
+// gold/red/white sparkles over a positive portrait. Fixed layout so the
+// pattern is stable across renders; x/y in % of the portrait, s = dot
+// diameter in % of portrait width, o = dot opacity. The whole layer's
+// opacity is the gold lean (see StageLight), so confetti fades in
+// continuously as the share leans positive — no thresholds.
+const CONFETTI: { x: number; y: number; s: number; color: string; o: number }[] = [
+  { x: 6, y: 8, s: 1.6, color: "#fbbf24", o: 0.95 },
+  { x: 14, y: 22, s: 1.1, color: "#ffffff", o: 0.8 },
+  { x: 22, y: 5, s: 1.3, color: "#f59e0b", o: 0.9 },
+  { x: 30, y: 16, s: 0.9, color: "#ef4444", o: 0.85 },
+  { x: 38, y: 7, s: 1.5, color: "#fde68a", o: 0.95 },
+  { x: 47, y: 13, s: 1.0, color: "#fbbf24", o: 0.85 },
+  { x: 55, y: 4, s: 1.4, color: "#ffffff", o: 0.9 },
+  { x: 63, y: 18, s: 1.0, color: "#f97316", o: 0.85 },
+  { x: 71, y: 8, s: 1.7, color: "#fbbf24", o: 0.95 },
+  { x: 79, y: 24, s: 1.1, color: "#fde68a", o: 0.8 },
+  { x: 88, y: 10, s: 1.3, color: "#ef4444", o: 0.85 },
+  { x: 93, y: 30, s: 1.0, color: "#ffffff", o: 0.75 },
+  { x: 10, y: 42, s: 1.2, color: "#f59e0b", o: 0.85 },
+  { x: 18, y: 58, s: 0.9, color: "#ffffff", o: 0.7 },
+  { x: 26, y: 36, s: 1.4, color: "#fbbf24", o: 0.9 },
+  { x: 34, y: 52, s: 1.0, color: "#fde68a", o: 0.8 },
+  { x: 44, y: 44, s: 1.2, color: "#ef4444", o: 0.8 },
+  { x: 52, y: 62, s: 0.9, color: "#ffffff", o: 0.7 },
+  { x: 60, y: 38, s: 1.5, color: "#fbbf24", o: 0.9 },
+  { x: 68, y: 55, s: 1.0, color: "#f97316", o: 0.8 },
+  { x: 76, y: 46, s: 1.2, color: "#fde68a", o: 0.85 },
+  { x: 84, y: 60, s: 1.0, color: "#ffffff", o: 0.7 },
+  { x: 91, y: 48, s: 1.4, color: "#fbbf24", o: 0.9 },
+  { x: 8, y: 74, s: 1.0, color: "#ffffff", o: 0.65 },
+  { x: 24, y: 82, s: 1.3, color: "#f59e0b", o: 0.85 },
+  { x: 42, y: 76, s: 0.9, color: "#fde68a", o: 0.75 },
+  { x: 58, y: 86, s: 1.2, color: "#fbbf24", o: 0.85 },
+  { x: 74, y: 78, s: 1.0, color: "#ef4444", o: 0.75 },
+  { x: 88, y: 84, s: 1.3, color: "#ffffff", o: 0.7 },
+  { x: 95, y: 68, s: 1.0, color: "#fbbf24", o: 0.8 },
+];
+
 function StageLight({ posShare, totalVotes, hideCyan }: { posShare?: number; totalVotes?: number; hideCyan?: boolean }) {
   const lean = lightLean(posShare, totalVotes);
   const gold = Math.max(0, lean);
   const cyan = Math.max(0, -lean);
-  // Gold cone: faint by design; opacity grows with the positive lean.
-  const gc = (0.1 + 0.3 * gold).toFixed(2);
-  const gm = (0.03 + 0.07 * gold).toFixed(2);
+  // Gold top glow: BOLD by design now (Li, 2026-12-07 reference) —
+  // a bright warm wash pouring from the top, opacity and strength
+  // growing with the positive lean. Wider and much stronger than the
+  // old faint cone.
+  const gc = (0.35 + 0.5 * gold).toFixed(2);
+  const gm = (0.15 + 0.25 * gold).toFixed(2);
   // Cyan cone: strong and dramatic; opacity grows as the share drops.
   const cc = (0.3 + 0.6 * cyan).toFixed(2);
   const cm = (0.1 + 0.25 * cyan).toFixed(2);
@@ -203,16 +251,41 @@ function StageLight({ posShare, totalVotes, hideCyan }: { posShare?: number; tot
           background: "radial-gradient(ellipse 65% 42% at 50% -5%, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.12) 45%, transparent 75%)",
         }}
       />
-      {/* Gold top cone — fades in as the share leans positive. */}
+      {/* Gold top glow — bright warm wash, fades in as the share leans
+          positive. Bold by design (Li, 2026-12-07 reference). */}
       {gold > 0 && (
         <span
           aria-hidden
           style={{
             position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
             mixBlendMode: "screen", transition: "opacity 0.7s",
-            background: `radial-gradient(ellipse 65% 42% at 50% -5%, rgba(255, 248, 220, ${gc}) 0%, rgba(253, 224, 71, ${gm}) 45%, transparent 75%)`,
+            background: `radial-gradient(ellipse 80% 55% at 50% -5%, rgba(255, 214, 100, ${gc}) 0%, rgba(255, 190, 60, ${gm}) 45%, transparent 75%)`,
           }}
         />
+      )}
+      {/* Golden confetti — scattered gold/red/white sparkles, like the
+          2026-12-07 reference image. Fixed positions (stable across
+          renders), whole layer fades in with the positive lean. */}
+      {gold > 0 && (
+        <span
+          aria-hidden
+          style={{
+            position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
+            transition: "opacity 0.7s", opacity: gold,
+          }}
+        >
+          {CONFETTI.map((c, i) => (
+            <span
+              key={i}
+              style={{
+                position: "absolute", left: `${c.x}%`, top: `${c.y}%`,
+                width: `${c.s}%`, aspectRatio: "1", borderRadius: "50%",
+                background: c.color, opacity: c.o,
+                boxShadow: `0 0 ${Math.max(2, c.s * 1.2)}px ${c.color}`,
+              }}
+            />
+          ))}
+        </span>
       )}
       {/* Cyan bottom cone — fades in as the share leans negative, and
           grows to cover the face as the negative lean deepens.
