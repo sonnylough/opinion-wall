@@ -203,6 +203,12 @@ type Ctx = {
   /** Live vote units per leader slug (homepage board). Empty = no votes. */
   boardCounts: Record<string, BoardCount>;
   loadBoardCounts: () => Promise<void>;
+  /** Batch-fetch DB portraits (photo_url / license / contributor) for the
+      given slugs and merge them into leaderPhotos. Used by the homepage
+      so approved AI portraits show on the cards, not only on detail
+      pages (Li, 2026-12-07: approved Metsola portrait was missing from
+      the homepage). Slugs already fetched are skipped. */
+  loadLeaderPhotos: (slugs: string[]) => Promise<void>;
   submitPost: (leader: Leader, stance: "positive" | "negative", text: string, sourceUrl?: string, adToken?: string | null, opts?: { displayName?: string; sourceType?: string; dims?: string[]; rebuttingId?: string }) => Promise<SubmitResult>;
   editPost: (reasonId: string, stance: "positive" | "negative", text: string, sourceUrl?: string, sourceType?: string) => Promise<SubmitResult>;
   deletePost: (reasonId: string) => Promise<SubmitResult>;
@@ -499,6 +505,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // --- leader data (reasons / votes / follow-ups / tags) -------------------
+  // DB portraits fetched for the homepage (see loadLeaderPhotos).
+  const leaderPhotosFetched = useRef<Set<string>>(new Set());
+  const loadLeaderPhotos = useCallback(async (slugs: string[]) => {
+    if (!supabase) return;
+    const missing = slugs.filter((s) => !leaderPhotosFetched.current.has(s));
+    if (missing.length === 0) return;
+    missing.forEach((s) => leaderPhotosFetched.current.add(s));
+    const { data: rows } = await supabase
+      .from("leaders")
+      .select("slug, photo_url, photo_license, photo_contributor")
+      .in("slug", missing);
+    if (!rows) return;
+    setLeaderPhotos((m) => {
+      const next = { ...m };
+      for (const r of rows) {
+        next[r.slug as string] = {
+          photoUrl: (r.photo_url as string | null) ?? null,
+          photoLicense: (r.photo_license as string | null) ?? null,
+          photoContributor: (r.photo_contributor as string | null) ?? null,
+        };
+      }
+      return next;
+    });
+  }, []);
+
   const loadLeaderData = useCallback(async (slug: string) => {
     if (!supabase || loadedLeaders.current.has(slug)) return;
     loadedLeaders.current.add(slug);
@@ -1084,7 +1115,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     register, login, logout,
     posts, myPosts, rebuttals, tags, pointsEvents,
     loadLeaderData, leaderDbReady, leaderPhotos,
-    boardCounts, loadBoardCounts,
+    boardCounts, loadBoardCounts, loadLeaderPhotos,
     submitPost, vote, addRebuttalTo, reportPost,
     editPost, deletePost,
     addTagTo, voteTagById,

@@ -24,7 +24,11 @@ const PAGE = 20;
 type SortMode = "heat" | "positive" | "default";
 
 function LeaderCard({ leader, pos, neg, sort }: { leader: Leader; pos: number; neg: number; sort: SortMode }) {
-  const { t, lang } = useApp();
+  const { t, lang, leaderPhotos } = useApp();
+  // Approved AI portrait from the DB wins over the static seed photo
+  // (same rule as the detail page, Li 2026-12-07).
+  const db = leaderPhotos[leader.slug];
+  const photoFile = db && db.photoLicense === "AI-generated" && db.photoUrl ? db.photoUrl : leader.photoFile;
   const total = pos + neg;
   const share = shareFromVotes(pos, neg);
   const grade = gradeFromVotes(pos, neg);
@@ -52,7 +56,7 @@ function LeaderCard({ leader, pos, neg, sort }: { leader: Leader; pos: number; n
       href={`/leader/${leader.slug}/`}
       style={{ textDecoration: "none", color: "inherit", background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, overflow: "hidden", display: "block" }}
     >
-      <LeaderPhoto name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={leader.photoFile} grade={grade} posShare={share} totalVotes={total} contributeTip={t("contributePortraitTip")} />
+      <LeaderPhoto name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={photoFile} grade={grade} posShare={share} totalVotes={total} contributeTip={t("contributePortraitTip")} />
       <div style={{ padding: "8px 8px 10px" }}>
         <div
           className="ow-serif"
@@ -120,7 +124,7 @@ function OrgEmblem({ code }: { code: string }) {
 }
 
 export default function HomePage() {
-  const { t, lang, boardCounts, loadBoardCounts } = useApp();
+  const { t, lang, boardCounts, loadBoardCounts, leaderPhotos, loadLeaderPhotos } = useApp();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<{ type: "all" | "continent" | "country" | "org" | "state"; value: string } | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -232,6 +236,13 @@ export default function HomePage() {
     return list;
   }, [board, filter, query]);
 
+  // A leader counts as "has photo" when it has a static photo OR an
+  // approved AI portrait in the DB (Li, 2026-12-07).
+  const hasPhoto = (l: Leader) => {
+    const db = leaderPhotos[l.slug];
+    return !!((db && db.photoLicense === "AI-generated" && db.photoUrl) || l.photoFile);
+  };
+
   // Sort modes (Li, 2026-12-06 — three distinct browsing intents):
   // - Heat: who is being talked about MOST (total interactions = all
   //   votes, positive + negative). A much-discussed figure ranks first
@@ -256,8 +267,8 @@ export default function HomePage() {
         });
       }
       return [...filtered].sort((a, b) => {
-        const pa = a.photoFile ? 0 : 1;
-        const pb = b.photoFile ? 0 : 1;
+        const pa = hasPhoto(a) ? 0 : 1;
+        const pb = hasPhoto(b) ? 0 : 1;
         if (pa !== pb) return pa - pb;
         return a.nameEn.localeCompare(b.nameEn, "en");
       });
@@ -285,9 +296,17 @@ export default function HomePage() {
       if (ga !== gb) return ga - gb;
       return shareFromVotes(cb.pos, cb.neg) - shareFromVotes(ca.pos, ca.neg);
     });
-  }, [filtered, sort, boardCounts, defaultMode]);
+  }, [filtered, sort, boardCounts, defaultMode, leaderPhotos]);
 
   const visible = sorted.slice(0, shown);
+
+  // Approved AI portraits for the visible cards (Li, 2026-12-07: the
+  // homepage never read DB photos, so an approved portrait only showed
+  // on the detail page). Runs when the visible set changes; already
+  // fetched slugs are skipped inside loadLeaderPhotos.
+  useEffect(() => {
+    void loadLeaderPhotos(sorted.slice(0, shown).map((l) => l.slug));
+  }, [sorted, shown, loadLeaderPhotos]);
 
   // Scroll sentinel: load the next page when the user reaches the bottom.
   useEffect(() => {

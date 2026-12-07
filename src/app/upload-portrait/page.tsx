@@ -31,7 +31,12 @@ function UploadPortraitInner() {
   );
   const [badSlug, setBadSlug] = useState(slugParam !== "" && !getLeader(slugParam));
   const [query, setQuery] = useState("");
-  const [license, setLicense] = useState("Public domain");
+  // Default license is AI-generated (Li, 2026-12-07): local upload is
+  // for self-made images, usually AI-made; the old "Public domain"
+  // default silently produced a portrait that never displays (the
+  // detail page and homepage only show DB photos licensed AI-generated).
+  // All five licenses stay selectable in the dropdown.
+  const [license, setLicense] = useState("AI-generated");
   const [file, setFile] = useState<File | null>(null);
   const [fileName, setFileName] = useState("");
   const [preview, setPreview] = useState("");
