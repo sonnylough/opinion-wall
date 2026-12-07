@@ -127,6 +127,42 @@ Deno.serve(async (req) => {
     if (url.protocol !== "https:" && url.protocol !== "http:") {
       return json({ error: "file_url must be http(s)." }, 400);
     }
+    // SECURITY (Li, 2026-12-07 — stability/security requirement):
+    // when a suggestion id is given, the reviewed file MUST be that
+    // suggestion's own photo_file, and the likeness check must use
+    // the suggestion's leader. Otherwise a caller could get a good
+    // image reviewed and a different (bad) file auto-approved. Fail
+    // fast before any AI call. Without a service key the match cannot
+    // be checked here; autoApprove fail-safes to auto_approved:
+    // false below.
+    let promptName = leaderName;
+    if (suggestionId) {
+      const svcUrl = Deno.env.get("SUPABASE_URL") || "";
+      const svcKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+      if (svcUrl && svcKey) {
+        const svc = createClient(svcUrl, svcKey);
+        const { data: sugg } = await svc
+          .from("portrait_suggestions")
+          .select("id, leader_id, photo_file, status")
+          .eq("id", suggestionId)
+          .maybeSingle();
+        if (!sugg || sugg.status !== "pending") {
+          return json({ pass: false, reasons: ["Suggestion not found or already reviewed."], auto_approved: false });
+        }
+        if (sugg.photo_file !== fileUrl) {
+          return json({ pass: false, reasons: ["The reviewed file does not match the suggestion."], auto_approved: false });
+        }
+        const { data: ldr } = await svc
+          .from("leaders")
+          .select("name_en")
+          .eq("id", sugg.leader_id)
+          .maybeSingle();
+        if (!ldr) {
+          return json({ pass: false, reasons: ["Leader not found."], auto_approved: false });
+        }
+        promptName = ldr.name_en;
+      }
+    }
     const key = Deno.env.get("OPENAI_API_KEY") || "";
     if (!key) {
       return json(
@@ -173,7 +209,7 @@ Deno.serve(async (req) => {
           {
             role: "user",
             content: [
-              { type: "text", text: `Leader: ${leaderName}. Review the portrait below.` },
+              { type: "text", text: `Leader: ${promptName}. Review the portrait below.` },
               { type: "image_url", image_url: { url: dataUrl } },
             ],
           },
@@ -215,7 +251,7 @@ Deno.serve(async (req) => {
     // 2026-12-07). Without one (owner's manual AI check with no
     // suggestion in hand) the owner still approves in /admin.
     if (!suggestionId) return json({ pass: true, reasons: [] });
-    return json(await autoApprove(suggestionId));
+    return json(await autoApprove(suggestionId, fileUrl));
   } catch (e) {
     return json({ error: String(e?.message || e) }, 500);
   }
@@ -230,7 +266,7 @@ Deno.serve(async (req) => {
  * response. Any failure leaves the suggestion pending (fail-safe to
  * human) with auto_note saying why.
  */
-async function autoApprove(suggestionId: string) {
+async function autoApprove(suggestionId: string, fileUrl: string) {
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   if (!supabaseUrl || !serviceKey) {
@@ -253,6 +289,17 @@ async function autoApprove(suggestionId: string) {
       reasons: [],
       auto_approved: false,
       auto_note: "Suggestion not found or already reviewed.",
+    };
+  }
+  // Defense in depth: the reviewed file must still be this
+  // suggestion's own photo_file (also checked in the handler before
+  // the AI call).
+  if (sugg.photo_file !== fileUrl) {
+    return {
+      pass: true,
+      reasons: [],
+      auto_approved: false,
+      auto_note: "The reviewed file does not match the suggestion.",
     };
   }
   const { data: leader } = await supabase

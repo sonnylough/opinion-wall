@@ -560,11 +560,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
    * roster skips any DB row whose slug is already static. */
   const loadDbLeaders = useCallback(async () => {
     if (!supabase) return;
-    const { data: rows } = await supabase
-      .from("leaders")
-      .select(LEADER_ROSTER_FIELDS)
-      .order("created_at", { ascending: true })
-      .limit(2000);
+    let rows: Array<Record<string, unknown>> | null = null;
+    try {
+      const res = await supabase
+        .from("leaders")
+        .select(LEADER_ROSTER_FIELDS)
+        .order("created_at", { ascending: true })
+        .limit(2000);
+      rows = res.data;
+    } catch {
+      // Network/DB failure: fall back to the static roster below.
+      return;
+    }
     if (!rows || rows.length === 0) return; // fallback: static only
     const staticSlugs = new Set(LEADERS.map((l) => l.slug));
     setDbLeaders(rows
