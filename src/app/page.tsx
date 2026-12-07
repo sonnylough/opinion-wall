@@ -246,17 +246,6 @@ export default function HomePage() {
 
   const board = useMemo(() => boardLeaders(), []);
   const countries = useMemo(() => countriesOf(LEADERS), []);
-  // US states present in the roster (Li, 2026-12-07): the navigation
-  // panel offers them under North America, so selecting e.g. California
-  // lists that state's politicians — and the nominate tile shows there.
-  const states = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const l of LEADERS) {
-      const s = subdivisionOf(l);
-      if (s?.kind === "state") m.set(s.code, subdivName(s.code));
-    }
-    return [...m.entries()].map(([code, name]) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name));
-  }, []);
 
   const filtered = useMemo(() => {
     let list = board;
@@ -500,39 +489,6 @@ export default function HomePage() {
                     );
                   })}
                 </div>
-                {/* US states with leaders in the roster (Li, 2026-12-07):
-                    selecting one lists that state's politicians. */}
-                {section === "North America" && states.length > 0 && (
-                  <>
-                    <div style={{ fontWeight: 700, fontSize: 13, color: "#10233f", margin: "10px 0 6px" }}>
-                      {t("usStates")}
-                    </div>
-                    <div className="ow-country-grid">
-                      {states.map((s) => {
-                        const active = filter?.type === "state" && filter.value === s.code;
-                        return (
-                          <button
-                            key={s.code}
-                            onClick={() => {
-                              setFilter({ type: "state", value: s.code });
-                              setShown(PAGE); setPanelOpen(false);
-                            }}
-                            aria-pressed={active}
-                            style={{
-                              display: "flex", alignItems: "center", gap: 6, textAlign: "left", padding: "6px 8px",
-                              borderRadius: 6, border: active ? "2px solid #10233f" : "1px solid #e5e7eb",
-                              background: active ? "#e4f1fa" : "#f9fafb", cursor: "pointer", fontSize: 13, minWidth: 0,
-                              whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-                            }}
-                          >
-                            <FlagImg code={s.code} width={20} height={15} alt={s.name} />
-                            <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </>
-                )}
               </div>
             );
           })}
