@@ -123,14 +123,15 @@ export default function DetailClient({ leader }: { leader: Leader }) {
   };
 
   const wikiUrl = `https://en.wikipedia.org/wiki/${encodeURIComponent(leader.nameEn.replace(/ /g, "_"))}`;
-  // AI portrait (Li, 2026-12-06): when the DB row carries an approved
-  // AI-generated portrait, show it INSTEAD of the static seed photo, and
-  // credit the contributor under the portrait. Any other license keeps
-  // the static photo and the current behaviour.
+  // DB portrait (Li, 2026-12-07): when the DB row carries an APPROVED
+  // portrait — any license, not only AI-generated — show it INSTEAD of
+  // the static seed photo, and credit the contributor under the
+  // portrait. Before this change only AI-generated DB portraits showed,
+  // so an approved PD/CC upload stayed invisible after approval.
   const dbPhoto = leaderPhotos[leader.slug];
-  const isAiPhoto = !!dbPhoto && dbPhoto.photoLicense === "AI-generated" && !!dbPhoto.photoUrl;
-  const displayPhotoFile = isAiPhoto ? (dbPhoto!.photoUrl as string) : leader.photoFile;
-  const commonsUrl = displayPhotoFile
+  const showDbPhoto = !!dbPhoto && !!dbPhoto.photoUrl;
+  const displayPhotoFile = showDbPhoto ? (dbPhoto!.photoUrl as string) : leader.photoFile;
+  const commonsUrl = !showDbPhoto && displayPhotoFile
     ? `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(displayPhotoFile)}`
     : null;
   const xHref = `https://twitter.com/intent/tweet?text=${encodeURIComponent(`${leader.nameEn} — PROS vs CONS on Opinion Wall`)}&url=${encodeURIComponent(`https://opinionwall.net/leader/${leader.slug}/`)}`;
@@ -548,9 +549,9 @@ export default function DetailClient({ leader }: { leader: Leader }) {
         {/* LEFT column: photo, identity, radar, tags */}
         <div style={{ flex: "0 1 300px", minWidth: 260, maxWidth: "100%" }}>
           <LeaderPhoto slug={leader.slug} name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={displayPhotoFile} grade={grade} posShare={share} totalVotes={total} imgWidth={960} contributeTip={t("contributePortraitTip")} onContribute={() => router.push(`/upload-portrait?leader=${leader.slug}`)} />
-          {isAiPhoto && dbPhoto!.photoContributor && (
+          {showDbPhoto && dbPhoto!.photoContributor && (
             <p style={{ fontSize: 13, color: "#6b7280", margin: "8px 0 0" }}>
-              {t("aiPortraitBy").replace("{name}", dbPhoto!.photoContributor)}
+              {(dbPhoto!.photoLicense === "AI-generated" ? t("aiPortraitBy") : t("portraitBy")).replace("{name}", dbPhoto!.photoContributor)}
             </p>
           )}
           <h1 className="ow-serif" style={{ margin: "12px 0 0", fontSize: 28, color: "#10233f", lineHeight: 1.2 }}>
@@ -594,7 +595,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           </p>
           <p style={{ fontSize: 13, margin: "6px 0 0" }}>
             <a href={wikiUrl} target="_blank" rel="noopener noreferrer">Wikipedia</a>
-            {commonsUrl && !isAiPhoto && (
+            {commonsUrl && (
               <> · <a href={commonsUrl} target="_blank" rel="noopener noreferrer">Public domain</a></>
             )}
           </p>

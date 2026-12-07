@@ -15,7 +15,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useApp, countryName } from "@/lib/store";
-import { LEADERS } from "@/data/leaders";
+import { LEADERS, subdivisionOf, subdivName } from "@/data/leaders";
 import { FlagImg } from "@/components/Avatar";
 
 type WikiCheck = { name: string; wikiUrl: string; qid: string };
@@ -30,8 +30,15 @@ async function fetchJson(url: string) {
  * When lockedCountry is set (nominating from a country's page), the figure
  * must belong to that country: their Wikidata country of citizenship
  * (P27) must resolve to that ISO code (via the country's own P297),
- * otherwise the nomination is rejected — the country is locked. */
-async function verifyFigure(value: string, lockedCountry: string | null, t: (k: "submitCountryMismatch" | "submitNoCountry") => string): Promise<{ data?: WikiCheck; error?: string }> {
+ * otherwise the nomination is rejected — the country is locked.
+ * When lockedState is set (nominating from a state's page, e.g. California,
+ * Li 2026-12-07), the figure must be American (P27 -> US) AND their
+ * English Wikipedia article must have a category naming the state
+ * (e.g. "Governors of California"); otherwise the nomination is rejected
+ * — the state is locked. A figure with no English article cannot be
+ * verified for the state and is rejected from the locked flow (they can
+ * still be nominated from the header Submit Figure, without a lock). */
+async function verifyFigure(value: string, lockedCountry: string | null, lockedState: { code: string; name: string } | null, t: (k: "submitCountryMismatch" | "submitNoCountry" | "submitStateMismatch") => string): Promise<{ data?: WikiCheck; error?: string }> {
   const v = value.trim();
   const wikiTitle = v.match(/wikipedia\.org\/wiki\/([^?#]+)/i)?.[1];
   const qidInUrl = v.match(/wikidata\.org\/wiki\/(Q\d+)/i)?.[1] || (v.match(/^Q\d+$/) ? v : null);
@@ -87,7 +94,8 @@ async function verifyFigure(value: string, lockedCountry: string | null, t: (k: 
     // Country lock (Muse version rule): nominating from a country's page
     // files the figure under that country — reject anyone who does not
     // belong to it, and anyone whose country cannot be determined.
-    if (lockedCountry) {
+    const countryToCheck = lockedCountry || (lockedState ? "US" : null);
+    if (countryToCheck) {
       const countryQids = (claims.P27 || [])
         .map((c: { mainsnak?: { datavalue?: { value?: { id?: string } } } }) => c.mainsnak?.datavalue?.value?.id)
         .filter((x: string | undefined): x is string => Boolean(x));
@@ -97,9 +105,30 @@ async function verifyFigure(value: string, lockedCountry: string | null, t: (k: 
       );
       const ok = countryQids.some((cq: string) => {
         const p297 = (iso?.entities?.[cq]?.claims?.P297 || []) as { mainsnak?: { datavalue?: { value?: string } } }[];
-        return p297.some((c) => c.mainsnak?.datavalue?.value === lockedCountry);
+        return p297.some((c) => c.mainsnak?.datavalue?.value === countryToCheck);
       });
-      if (!ok) return { error: t("submitCountryMismatch") };
+      if (!ok) return { error: lockedCountry ? t("submitCountryMismatch") : t("submitStateMismatch").replace("{name}", lockedState!.name) };
+    }
+    // State lock (Li, 2026-12-07): nominating from a state's page files
+    // the figure under that state — their English Wikipedia article must
+    // have a category naming the state.
+    if (lockedState) {
+      const enTitle = entity?.entities?.[qid]?.sitelinks?.enwiki?.title as string | undefined;
+      let belongs = false;
+      if (enTitle) {
+        const cats = await fetchJson(
+          `https://en.wikipedia.org/w/api.php?action=query&format=json&prop=categories&titles=${encodeURIComponent(enTitle)}&cllimit=500&origin=*`,
+        );
+        const pages = (cats?.query?.pages || {}) as Record<string, { categories?: { title?: string }[] }>;
+        const titles = Object.values(pages).flatMap((p) => (p.categories || []).map((c) => c.title || ""));
+        // "Washington" must not match "Washington, D.C." categories.
+        belongs = titles.some((ct) => {
+          if (!ct.toLowerCase().includes(lockedState.name.toLowerCase())) return false;
+          if (lockedState.name === "Washington" && /d\.c\.|district of columbia/i.test(ct)) return false;
+          return true;
+        });
+      }
+      if (!belongs) return { error: t("submitStateMismatch").replace("{name}", lockedState.name) };
     }
     if (!wikiUrl) wikiUrl = `https://www.wikidata.org/wiki/${qid}`;
     return { data: { name, wikiUrl, qid } };
@@ -117,9 +146,16 @@ export default function SubmitPage() {
   // Country lock from the homepage nominate card (?country=CN): the
   // nomination will be filed under this country (Muse version).
   const [lockedCountry, setLockedCountry] = useState<string | null>(null);
+  // State lock from the homepage nominate card on a state page
+  // (?state=us-ca, Li 2026-12-07): filed under this state.
+  const [lockedState, setLockedState] = useState<{ code: string; name: string } | null>(null);
   useEffect(() => {
     const c = new URLSearchParams(window.location.search).get("country");
     if (c && /^[A-Z]{2}$/.test(c) && LEADERS.some((l) => l.countryCode === c)) setLockedCountry(c);
+    const s = new URLSearchParams(window.location.search).get("state");
+    if (s && /^us-[a-z]{2}$/.test(s) && LEADERS.some((l) => subdivisionOf(l)?.code === s)) {
+      setLockedState({ code: s, name: subdivName(s) });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const lockedLeader = lockedCountry ? LEADERS.find((l) => l.countryCode === lockedCountry) : undefined;
@@ -136,7 +172,7 @@ export default function SubmitPage() {
       return;
     }
     setBusy(true);
-    const check = await verifyFigure(value, lockedCountry, t);
+    const check = await verifyFigure(value, lockedCountry, lockedState, t);
     if (check.error || !check.data) { setMsg(check.error || "Verification failed."); setBusy(false); return; }
     setChecked(check.data);
     const err = await submitNominationTo(check.data.name, check.data.wikiUrl, check.data.qid);
@@ -160,6 +196,13 @@ export default function SubmitPage() {
             {t("submitCountryNote")}
             <FlagImg code={lockedCountry} width={20} height={15} alt={countryName(lockedLeader, lang)} />
             {countryName(lockedLeader, lang)}
+          </p>
+        )}
+        {lockedState && !lockedCountry && (
+          <p style={{ margin: "0 0 16px", display: "flex", alignItems: "center", gap: 6, background: "#f3f4f6", borderRadius: 999, padding: "6px 12px", fontSize: 13, fontWeight: 700, width: "fit-content" }}>
+            {t("submitCountryNote")}
+            <FlagImg code={lockedState.code} width={20} height={15} alt={lockedState.name} />
+            {lockedState.name}
           </p>
         )}
         {!user && (

@@ -122,6 +122,11 @@ export default function Header() {
             {t("pointsRules")}
           </button>
           <Link href="/submit" className="ow-nav-desktop" style={{ padding: "8px 14px", borderRadius: 8, background: "#111827", color: "#fff", textDecoration: "none", fontSize: 14, fontWeight: 600 }}>+ {t("submitFigure")}</Link>
+          {/* Owner-only portrait review (Li, 2026-12-07): the header shows
+              it only to the site owner; the page itself enforces it too. */}
+          {user?.isOwner && (
+            <Link href="/review-portraits" className="ow-nav-desktop" style={{ fontSize: 14, color: "#10233f", textDecoration: "none", padding: "8px 6px" }}>{t("reviewPortraits")}</Link>
+          )}
 
           {user ? (
             <>
@@ -159,6 +164,9 @@ export default function Header() {
             {t("pointsRules")}
           </button>
           <Link href="/submit" onClick={() => setMenuOpen(false)} style={{ padding: "10px 4px", textDecoration: "none", color: "#10233f" }}>+ {t("submitFigure")}</Link>
+          {user?.isOwner && (
+            <Link href="/review-portraits" onClick={() => setMenuOpen(false)} style={{ padding: "10px 4px", textDecoration: "none", color: "#10233f" }}>{t("reviewPortraits")}</Link>
+          )}
           {user ? (
             <Link href="/profile" onClick={() => setMenuOpen(false)} style={{ padding: "10px 4px", textDecoration: "none", color: "#10233f" }}>{t("myProfile")}</Link>
           ) : (

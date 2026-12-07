@@ -25,10 +25,11 @@ type SortMode = "heat" | "positive" | "default";
 
 function LeaderCard({ leader, pos, neg, sort }: { leader: Leader; pos: number; neg: number; sort: SortMode }) {
   const { t, lang, leaderPhotos } = useApp();
-  // Approved AI portrait from the DB wins over the static seed photo
-  // (same rule as the detail page, Li 2026-12-07).
+  // Approved DB portrait from the DB wins over the static seed photo —
+  // any license, not only AI-generated (Li, 2026-12-07: an approved
+  // PD/CC upload must show after approval, same rule as the detail page).
   const db = leaderPhotos[leader.slug];
-  const photoFile = db && db.photoLicense === "AI-generated" && db.photoUrl ? db.photoUrl : leader.photoFile;
+  const photoFile = db && db.photoUrl ? db.photoUrl : leader.photoFile;
   const total = pos + neg;
   const share = shareFromVotes(pos, neg);
   const grade = gradeFromVotes(pos, neg);
@@ -86,13 +87,20 @@ function LeaderCard({ leader, pos, neg, sort }: { leader: Leader; pos: number; n
 // continent/org/state filter and no more pages to load. Clicking opens
 // Submit Figure with the country LOCKED — the figure must belong to
 // this country or the nomination is rejected (see submit/page.tsx).
-function NominateTile({ countryCode }: { countryCode: string }) {
+// Restored from the original Muse version (Li, 2026-12-07): a dashed
+// card at the TRUE end of a single-country OR single-state ranking.
+// A state tile (e.g. California) links to /submit/?state=us-ca and the
+// nomination is locked to that state.
+function NominateTile({ countryCode, stateCode }: { countryCode?: string; stateCode?: string }) {
   const { t, lang } = useApp();
-  const leader = LEADERS.find((l) => l.countryCode === countryCode);
-  const name = leader ? countryName(leader, lang) : countryCode;
+  const leader = countryCode ? LEADERS.find((l) => l.countryCode === countryCode) : undefined;
+  const name = countryCode ? (leader ? countryName(leader, lang) : countryCode) : subdivName(stateCode!);
+  const href = countryCode
+    ? `/submit/?country=${encodeURIComponent(countryCode)}`
+    : `/submit/?state=${encodeURIComponent(stateCode!)}`;
   return (
     <Link
-      href={`/submit/?country=${encodeURIComponent(countryCode)}`}
+      href={href}
       style={{ textDecoration: "none", color: "inherit", background: "#fff", border: "2px dashed #d1d5db", borderRadius: 12, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6, padding: 12, textAlign: "center", minHeight: 176 }}
     >
       <span className="ow-serif" style={{ fontWeight: 800, fontSize: 14, lineHeight: 1.4 }}>
@@ -238,6 +246,17 @@ export default function HomePage() {
 
   const board = useMemo(() => boardLeaders(), []);
   const countries = useMemo(() => countriesOf(LEADERS), []);
+  // US states present in the roster (Li, 2026-12-07): the navigation
+  // panel offers them under North America, so selecting e.g. California
+  // lists that state's politicians — and the nominate tile shows there.
+  const states = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const l of LEADERS) {
+      const s = subdivisionOf(l);
+      if (s?.kind === "state") m.set(s.code, subdivName(s.code));
+    }
+    return [...m.entries()].map(([code, name]) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name));
+  }, []);
 
   const filtered = useMemo(() => {
     let list = board;
@@ -265,7 +284,7 @@ export default function HomePage() {
   // approved AI portrait in the DB (Li, 2026-12-07).
   const hasPhoto = (l: Leader) => {
     const db = leaderPhotos[l.slug];
-    return !!((db && db.photoLicense === "AI-generated" && db.photoUrl) || l.photoFile);
+    return !!((db && db.photoUrl) || l.photoFile);
   };
 
   // Sort modes (Li, 2026-12-06 — three distinct browsing intents):
@@ -481,6 +500,39 @@ export default function HomePage() {
                     );
                   })}
                 </div>
+                {/* US states with leaders in the roster (Li, 2026-12-07):
+                    selecting one lists that state's politicians. */}
+                {section === "North America" && states.length > 0 && (
+                  <>
+                    <div style={{ fontWeight: 700, fontSize: 13, color: "#10233f", margin: "10px 0 6px" }}>
+                      {t("usStates")}
+                    </div>
+                    <div className="ow-country-grid">
+                      {states.map((s) => {
+                        const active = filter?.type === "state" && filter.value === s.code;
+                        return (
+                          <button
+                            key={s.code}
+                            onClick={() => {
+                              setFilter({ type: "state", value: s.code });
+                              setShown(PAGE); setPanelOpen(false);
+                            }}
+                            aria-pressed={active}
+                            style={{
+                              display: "flex", alignItems: "center", gap: 6, textAlign: "left", padding: "6px 8px",
+                              borderRadius: 6, border: active ? "2px solid #10233f" : "1px solid #e5e7eb",
+                              background: active ? "#e4f1fa" : "#f9fafb", cursor: "pointer", fontSize: 13, minWidth: 0,
+                              whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+                            }}
+                          >
+                            <FlagImg code={s.code} width={20} height={15} alt={s.name} />
+                            <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
               </div>
             );
           })}
@@ -494,6 +546,9 @@ export default function HomePage() {
         })}
         {filter?.type === "country" && sorted.length <= shown && (
           <NominateTile countryCode={filter.value} />
+        )}
+        {filter?.type === "state" && sorted.length <= shown && (
+          <NominateTile stateCode={filter.value} />
         )}
       </div>
 

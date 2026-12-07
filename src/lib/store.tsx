@@ -166,6 +166,9 @@ export type Account = {
   createdAt: number;
   proUntil: string | null;
   supporterTier: string | null;
+  // Site owner (accounts.is_owner) — the review page and the header
+  // "Review portraits" link are owner-only (Li, 2026-12-07).
+  isOwner: boolean;
 };
 
 export type SubmitResult = {
@@ -295,6 +298,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         certified: !!data.certified, xp: data.xp ?? 0,
         createdAt: new Date(data.created_at).getTime(),
         proUntil: data.pro_until ?? null, supporterTier: data.supporter_tier ?? null,
+        isOwner: !!data.is_owner,
       };
       setUser(acc);
       return acc;
@@ -310,6 +314,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       points: 0, nominations: 0, certified: false, xp: 0,
       createdAt: new Date(inserted.created_at).getTime(),
       proUntil: inserted.pro_until ?? null, supporterTier: inserted.supporter_tier ?? null,
+      isOwner: false,
     };
     setUser(acc);
     return acc;

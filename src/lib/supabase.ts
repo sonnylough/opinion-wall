@@ -304,6 +304,41 @@ export function suggestPortrait(args: {
   });
 }
 
+export type PortraitSuggestion = {
+  id: string;
+  leader_slug: string;
+  leader_name_en: string;
+  photo_file: string;
+  license: string;
+  status: string;
+  created_at: string;
+  suggested_by_name: string | null;
+};
+
+/** Owner-only: list portrait suggestions by status (migration 0009).
+ * The RPC returns a JSONB array on success, or { error } when the
+ * caller is not the owner — check for that object at the call site. */
+export function listPortraitSuggestions(status: "pending" | "approved" | "rejected") {
+  return callRpc<PortraitSuggestion[] | { error?: string }>("list_portrait_suggestions", {
+    p_status: status,
+  });
+}
+
+/** Owner-only: approve (true) or reject (false) a portrait suggestion. */
+export function approvePortrait(suggestionId: string, approve: boolean) {
+  return callRpc<{ ok?: boolean; error?: string }>("approve_portrait", {
+    p_suggestion_id: suggestionId,
+    p_approve: approve,
+  });
+}
+
+/** Owner-only: remove an approved portrait from a leader. */
+export function revokePortrait(leaderSlug: string) {
+  return callRpc<{ ok?: boolean; error?: string }>("revoke_portrait", {
+    p_leader_slug: leaderSlug,
+  });
+}
+
 /** Redeem 100 points for 30 days of Pro. */
 export function redeemPro() {
   return callRpc<{ pro_until?: string; error?: string }>("redeem_pro", {});
