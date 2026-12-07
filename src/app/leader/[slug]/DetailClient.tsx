@@ -143,10 +143,16 @@ export default function DetailClient({ leader }: { leader: Leader }) {
 
   const doTranslate = async (postId: string) => {
     setTranslateMsg("");
-    if (translated[postId]) { setTranslated((m) => ({ ...m, [postId]: false })); return; }
+    // Toggle state is per (post, language), like the translation cache
+    // (Li, 2026-12-07): keyed by postId alone, the button still read
+    // "Show original" after switching UI language while the post showed
+    // the English original — one stale extra click to get back to
+    // "Translate". The key below matches the cache key in store.tsx.
+    const key = `${postId}:${lang}`;
+    if (translated[key]) { setTranslated((m) => ({ ...m, [key]: false })); return; }
     const res = await translatePostText(postId);
     if (res.error) { setTranslateMsg(res.error); return; }
-    setTranslated((m) => ({ ...m, [postId]: true }));
+    setTranslated((m) => ({ ...m, [key]: true }));
   };
 
   const doReport = async (postId: string) => {
@@ -319,10 +325,10 @@ export default function DetailClient({ leader }: { leader: Leader }) {
         />
       ) : (
       <p style={{ margin: "0 0 8px", fontSize: 14, lineHeight: 1.55 }}>
-        {translated[p.id] && translations[`${p.id}:${lang}`] ? translations[`${p.id}:${lang}`] : p.text}
+        {translated[`${p.id}:${lang}`] && translations[`${p.id}:${lang}`] ? translations[`${p.id}:${lang}`] : p.text}
       </p>
       )}
-      {translated[p.id] && translations[`${p.id}:${lang}`] && (
+      {translated[`${p.id}:${lang}`] && translations[`${p.id}:${lang}`] && (
         <p style={{ margin: "0 0 8px", fontSize: 12, color: "#6b7280" }}>Translated — original above in the post history.</p>
       )}
       {p.sourceUrl && (
@@ -352,7 +358,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           👎 {p.dislikes}
         </button>
         <button onClick={() => void doTranslate(p.id)} style={miniBtn}>
-          🌐 {translated[p.id] ? t("showOriginal") : t("translate")}
+          🌐 {translated[`${p.id}:${lang}`] ? t("showOriginal") : t("translate")}
         </button>
         <button onClick={() => void doReport(p.id)} style={miniBtn} title="Report this reason for owner review">
           🚩 {t("report")}
