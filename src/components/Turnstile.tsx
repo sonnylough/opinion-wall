@@ -4,6 +4,10 @@
 // changing it requires a redeploy because NEXT_PUBLIC_* values are
 // inlined at build time. Server-side verification is done by Supabase
 // Auth CAPTCHA protection (secret key lives in Supabase, never here).
+// CAUTION (Li, 2026-12-07): the Pages variable must hold the SITE key
+// only. The secret key was once pasted there by mistake — it leaked
+// into the public JS bundle and had to be rotated. Never put the
+// secret key in any NEXT_PUBLIC_* variable.
 // The token is passed to Supabase Auth signUp as captchaToken; Supabase
 // verifies it server-side when Turnstile is enabled in the Supabase
 // dashboard (Authentication -> Turnstile). No key = no widget, and the
