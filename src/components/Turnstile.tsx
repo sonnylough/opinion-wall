@@ -1,5 +1,9 @@
 // Opinion Wall — Cloudflare Turnstile widget (signup spam defence).
 // Renders only when NEXT_PUBLIC_TURNSTILE_SITE_KEY is configured.
+// The key is set in Cloudflare Pages (Settings → Variables and secrets);
+// changing it requires a redeploy because NEXT_PUBLIC_* values are
+// inlined at build time. Server-side verification is done by Supabase
+// Auth CAPTCHA protection (secret key lives in Supabase, never here).
 // The token is passed to Supabase Auth signUp as captchaToken; Supabase
 // verifies it server-side when Turnstile is enabled in the Supabase
 // dashboard (Authentication -> Turnstile). No key = no widget, and the
