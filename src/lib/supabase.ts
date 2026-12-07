@@ -311,9 +311,41 @@ export type PortraitSuggestion = {
   photo_file: string;
   license: string;
   status: string;
+  review_note: string | null;
   created_at: string;
   suggested_by_name: string | null;
 };
+
+/** Owner-only: list figure nominations by status (migration 0010).
+ * review_nomination already stores the rejection reason in
+ * figure_nominations.review_note (schema.sql). */
+export type Nomination = {
+  id: string;
+  name: string;
+  wiki_url: string | null;
+  wikidata_id: string | null;
+  status: string;
+  review_note: string | null;
+  created_at: string;
+  submitter_name: string | null;
+};
+
+export function listNominations(status: "pending" | "approved" | "rejected") {
+  return callRpc<Nomination[] | { error?: string }>("list_figure_nominations", {
+    p_status: status,
+  });
+}
+
+/** Owner-only: approve (true) or reject (false) a nomination.
+ * `note` is the rejection reason; it is stored on the row. Approving
+ * awards the submitter +20 points (review_nomination RPC). */
+export function reviewNomination(nominationId: string, approve: boolean, note?: string | null) {
+  return callRpc<{ ok?: boolean; error?: string }>("review_nomination", {
+    p_nomination_id: nominationId,
+    p_approve: approve,
+    p_note: note ?? null,
+  });
+}
 
 /** Owner-only: list portrait suggestions by status (migration 0009).
  * The RPC returns a JSONB array on success, or { error } when the
@@ -324,11 +356,13 @@ export function listPortraitSuggestions(status: "pending" | "approved" | "reject
   });
 }
 
-/** Owner-only: approve (true) or reject (false) a portrait suggestion. */
-export function approvePortrait(suggestionId: string, approve: boolean) {
+/** Owner-only: approve (true) or reject (false) a portrait suggestion.
+ * `note` is the rejection reason (migration 0010); stored on the row. */
+export function approvePortrait(suggestionId: string, approve: boolean, note?: string | null) {
   return callRpc<{ ok?: boolean; error?: string }>("approve_portrait", {
     p_suggestion_id: suggestionId,
     p_approve: approve,
+    p_note: note ?? null,
   });
 }
 
