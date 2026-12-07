@@ -40,6 +40,9 @@ export default function ProfilePage() {
   const [editError, setEditError] = useState("");
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  // Delete-result rule (Li, 2026-12-07): every delete shows an explicit
+  // result line, not just a disappearing post.
+  const [deleteMsg, setDeleteMsg] = useState("");
 
   const doSaveEdit = async (postId: string, stance: "positive" | "negative", text: string, sourceUrl: string, sourceType: string) => {
     setEditBusy(true);
@@ -53,10 +56,12 @@ export default function ProfilePage() {
   const doDeletePost = async (postId: string) => {
     setDeleteBusy(true);
     setDeleteError("");
+    setDeleteMsg("");
     const res = await deletePost(postId);
     setDeleteBusy(false);
     if (!res.ok) { setDeleteError(res.error || "Could not delete the post."); return; }
     setConfirmDeleteId(null);
+    setDeleteMsg(t("deletePostDone"));
   };
   const collapseLabelText = (label?: string | null) =>
     label === "vulgar" ? t("collapseVulgar")
@@ -241,6 +246,11 @@ export default function ProfilePage() {
       )}
 
       <h2 style={{ margin: "24px 0 12px", color: "#10233f" }}>{t("myPosts")} ({myPosts.length})</h2>
+      {deleteMsg && (
+        <p style={{ fontSize: 14, color: "#15803d", background: "#dcfce7", borderRadius: 8, padding: "8px 12px", margin: "0 0 12px" }}>
+          ✓ {deleteMsg}
+        </p>
+      )}
       {myPosts.length === 0 ? (
         <p style={{ color: "#9ca3af" }}>{t("noPostsYet")}</p>
       ) : (

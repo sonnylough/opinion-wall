@@ -59,6 +59,9 @@ export default function DetailClient({ leader }: { leader: Leader }) {
   const [editError, setEditError] = useState("");
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  // Delete-result rule (Li, 2026-12-07): every delete shows an explicit
+  // result line, not just a disappearing post.
+  const [deleteMsg, setDeleteMsg] = useState("");
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
   const composerRef = useRef<HTMLDivElement | null>(null);
   const highlightTimer = useRef<number | null>(null);
@@ -189,10 +192,12 @@ export default function DetailClient({ leader }: { leader: Leader }) {
   const doDeletePost = async (postId: string) => {
     setDeleteBusy(true);
     setDeleteError("");
+    setDeleteMsg("");
     const res = await deletePost(postId);
     setDeleteBusy(false);
     if (!res.ok) { setDeleteError(res.error || "Could not delete the post."); return; }
     setConfirmDeleteId(null);
+    setDeleteMsg(t("deletePostDone"));
   };
 
 
@@ -516,6 +521,11 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           <span style={{ fontSize: 13, color: "#6b7280" }}>{t("postsInTotal").replace("{n}", String(totalPosts))}</span>
         </div>
         <div style={{ marginTop: 16 }}>{prosConsBar}</div>
+        {deleteMsg && (
+          <p style={{ fontSize: 14, color: "#15803d", background: "#dcfce7", borderRadius: 8, padding: "8px 12px", margin: "12px 0 0" }}>
+            ✓ {deleteMsg}
+          </p>
+        )}
         <div style={{ position: "relative", marginTop: 20 }}>
           <div style={{ position: "absolute", left: "50%", top: 0, bottom: 0, width: 2, background: "#dc2626", opacity: 0.4, transform: "translateX(-50%)" }} />
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
@@ -545,6 +555,11 @@ export default function DetailClient({ leader }: { leader: Leader }) {
         {" › "}
         <span style={{ color: "#111827", fontWeight: 600 }}>{leaderName(leader, lang)}</span>
       </nav>
+      {deleteMsg && (
+        <p style={{ fontSize: 14, color: "#15803d", background: "#dcfce7", borderRadius: 8, padding: "8px 12px", margin: "0 0 12px" }}>
+          ✓ {deleteMsg}
+        </p>
+      )}
 
       <div style={{ display: "flex", gap: 24, alignItems: "flex-start", flexWrap: "wrap" }}>
         {/* LEFT column: photo, identity, radar, tags */}
@@ -608,6 +623,9 @@ export default function DetailClient({ leader }: { leader: Leader }) {
                     alert(res.data.error);
                     return;
                   }
+                  // Delete-result rule (Li, 2026-12-07): removing a leader
+                  // must say so explicitly, not just navigate home.
+                  alert(t("adminRemoveDone"));
                   router.push("/");
                 }}
                 style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #fecaca", background: "#fff", color: "#b91c1c", cursor: "pointer", fontSize: 13 }}
