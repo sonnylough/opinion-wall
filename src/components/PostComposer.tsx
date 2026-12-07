@@ -34,6 +34,51 @@ import { RADAR_DIMS } from "./RadarChart";
 
 type SourceType = "" | "official-media" | "court";
 
+// Auto-detect the source type from the pasted link (Li, 2026-12-06):
+// a media link should be recognised as a media resource automatically,
+// not left on "No source attached". Official-media outlets + official
+// institutions (.gov/.mil/.int, UN/WHO/World Bank/IMF/EU) -> "official-media";
+// court domains -> "court". Anything else / empty -> "" (no source).
+const OFFICIAL_MEDIA_HOSTS = [
+  "reuters.com", "apnews.com", "ap.org", "afp.com",
+  "bbc.com", "bbc.co.uk",
+  "nytimes.com", "washingtonpost.com", "wsj.com",
+  "theguardian.com", "economist.com", "bloomberg.com", "ft.com",
+  "cnn.com", "dw.com", "france24.com", "aljazeera.com",
+  "npr.org", "cbsnews.com", "nbcnews.com", "abcnews.go.com",
+  "usatoday.com", "thehill.com", "politico.com", "axios.com",
+  "xinhuanet.com", "people.com.cn", "cctv.com", "cgtn.com",
+  "nhk.or.jp", "scmp.com", "straitstimes.com",
+];
+const OFFICIAL_ORG_HOSTS = [
+  "un.org", "who.int", "worldbank.org", "imf.org", "europa.eu",
+  "oecd.org", "nato.int", "wto.org", "icc-cpi.int", "icj-cij.org",
+];
+const COURT_HOSTS = [
+  "supremecourt.gov", "uscourts.gov", "courts.gov",
+  "courtlistener.com", "law.cornell.edu", "justia.com",
+  "findlaw.com", "casetext.com", "uksc.uk",
+];
+function detectSourceType(url: string): SourceType {
+  const v = url.trim();
+  if (!v) return "";
+  let host = "";
+  try {
+    const u = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`);
+    host = u.hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+  const matches = (list: string[]) => list.some((d) => host === d || host.endsWith(`.${d}`));
+  if (matches(COURT_HOSTS) || (host.endsWith(".gov") && host.includes("court"))) return "court";
+  if (
+    matches(OFFICIAL_MEDIA_HOSTS) ||
+    matches(OFFICIAL_ORG_HOSTS) ||
+    host.endsWith(".gov") || host.endsWith(".mil") || host.endsWith(".int")
+  ) return "official-media";
+  return "";
+}
+
 // Quote-Rebuttal target (Li, 2026-12-06): when set, this composer writes a
 // cross-camp rebuttal of that post — the stance is forced to the OPPOSITE
 // side and the submission carries rebuttingId, so the new post lands in
@@ -107,7 +152,12 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
       : st === "court" ? t("sourceTypeCourt")
         : t("sourceTypeNone");
 
-  const submit = async () => {
+  // The post buttons pass their stance explicitly: setStance() is async,
+  // so calling it and then submit() in the same click would still submit
+  // with the OLD stance from the closure (the green/red pair used to lie
+  // about which side the post would land on).
+  const submit = async (stanceOverride?: "positive" | "negative") => {
+    const finalStance = stanceOverride ?? stance;
     setError("");
     if (text.trim().length < 10) { setError("Please write at least 10 characters."); return; }
     if (overLimit) { setError(`Posts are limited to ${limit} characters for your account.`); return; }
@@ -118,7 +168,7 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
       return;
     }
     const res = await submitPost(
-      leader, stance, text,
+      leader, finalStance, text,
       sourceUrl.trim() || undefined,
       tokenRef.current,
       { displayName: isMember ? undefined : displayName.trim(), sourceType: sourceTypeLabel(sourceType), dims, rebuttingId: rebutting?.id },
@@ -181,13 +231,15 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
       )}
 
       <div role="radiogroup" aria-label="Stance" style={{ display: "flex", gap: 16, marginBottom: 12, fontSize: 14, opacity: rebutting ? 0.55 : 1 }}>
-        <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: rebutting ? "default" : "pointer" }}>
-          <input type="radio" name="stance" checked={stance === "positive"} onChange={() => setStance("positive")} disabled={!!rebutting} />
-          ● {t("positive")}
+        <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: rebutting ? "default" : "pointer", position: "relative" }}>
+          <input type="radio" name="stance" checked={stance === "positive"} onChange={() => setStance("positive")} disabled={!!rebutting} style={{ position: "absolute", opacity: 0, width: 0, height: 0 }} />
+          <span style={{ fontSize: 20, lineHeight: 1, opacity: stance === "positive" ? 1 : 0.35, transform: stance === "positive" ? "scale(1.15)" : "none", transition: "opacity .15s, transform .15s" }}>👍</span>
+          {t("positive")}
         </label>
-        <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: rebutting ? "default" : "pointer" }}>
-          <input type="radio" name="stance" checked={stance === "negative"} onChange={() => setStance("negative")} disabled={!!rebutting} />
-          ○ {t("negative")}
+        <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: rebutting ? "default" : "pointer", position: "relative" }}>
+          <input type="radio" name="stance" checked={stance === "negative"} onChange={() => setStance("negative")} disabled={!!rebutting} style={{ position: "absolute", opacity: 0, width: 0, height: 0 }} />
+          <span style={{ fontSize: 20, lineHeight: 1, opacity: stance === "negative" ? 1 : 0.35, transform: stance === "negative" ? "scale(1.15)" : "none", transition: "opacity .15s, transform .15s" }}>👎</span>
+          {t("negative")}
         </label>
       </div>
 
@@ -217,7 +269,11 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
           <input
             id="source-url"
             value={sourceUrl}
-            onChange={(e) => setSourceUrl(e.target.value)}
+            onChange={(e) => {
+              const v = e.target.value;
+              setSourceUrl(v);
+              setSourceType(detectSourceType(v));
+            }}
             placeholder={t("sourceLinkPlaceholder")}
             type="url"
             style={{ flex: 1, minWidth: 200, padding: "10px 12px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 14 }}
@@ -290,16 +346,29 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
       {/* Muse v74 buttons: logged-in users get the green/red pair.
           Anonymous users get ONE stance button — grey and locked until
           the 15s ad is watched, then it turns green (positive) or red
-          (negative) and becomes clickable. */}
+          (negative) and becomes clickable.
+          Rebuttal (Li, 2026-12-06): the stance is FORCED to the opposite
+          camp, so showing both buttons is a trap — the red one would look
+          like it posts negative while the post lands positive. A rebuttal
+          gets ONE button, the forced stance only: just post directly. */}
       {isMember ? (
-        <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
-          <button onClick={() => { setStance("positive"); void submit(); }} style={{ ...btnBase, background: "#16a34a", color: "#fff" }}>
-            {t("postPositive")}
+        rebutting ? (
+          <button
+            onClick={() => void submit(rebutting.stance === "positive" ? "negative" : "positive")}
+            style={{ display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none", background: rebutting.stance === "positive" ? "#dc2626" : "#16a34a", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 14 }}
+          >
+            {rebutting.stance === "positive" ? t("postNegative") : t("postPositive")}
           </button>
-          <button onClick={() => { setStance("negative"); void submit(); }} style={{ ...btnBase, background: "#dc2626", color: "#fff" }}>
-            {t("postNegative")}
-          </button>
-        </div>
+        ) : (
+          <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
+            <button onClick={() => { setStance("positive"); void submit("positive"); }} style={{ ...btnBase, background: "#16a34a", color: "#fff" }}>
+              {t("postPositive")}
+            </button>
+            <button onClick={() => { setStance("negative"); void submit("negative"); }} style={{ ...btnBase, background: "#dc2626", color: "#fff" }}>
+              {t("postNegative")}
+            </button>
+          </div>
+        )
       ) : (
         <button
           onClick={() => void submit()}
