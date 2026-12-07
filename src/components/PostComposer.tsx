@@ -202,9 +202,26 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
   };
 
   const onAdFinished = async () => {
-    // Server issues the token only if >= 15s elapsed server-side.
-    tokenRef.current = watchIdRef.current ? await finishAdWatch(watchIdRef.current) : null;
-    setUnlocked(true);
+    // The server only issues a token once ITS 15s have elapsed, measured
+    // from when start_ad_watch ran on the server — which lags the Watch
+    // tap by the RPC round-trip. The countdown fires at exactly 15.0s
+    // after the tap, so the first issue attempt almost always lands a
+    // fraction early and returns null. Retry until a token is in hand
+    // and only then unlock. (Before this fix the token was fetched
+    // exactly once, so every anonymous post failed with "Please watch
+    // the 15-second ad first." while the UI looked unlocked — and the
+    // Watch button was gone too, so the user was stuck until reload.)
+    let token: string | null = null;
+    for (let i = 0; i < 10 && !token; i++) {
+      if (i > 0) await new Promise((r) => window.setTimeout(r, 1000));
+      token = watchIdRef.current ? await finishAdWatch(watchIdRef.current) : null;
+    }
+    if (token) {
+      tokenRef.current = token;
+      setUnlocked(true);
+    } else {
+      setError("The ad check didn't complete. Please tap Watch the ad again.");
+    }
   };
 
   const toggleDim = (d: string) => {
@@ -231,6 +248,13 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
     if (overLimit) { setError(`Posts are limited to ${limit} characters for your account.`); return; }
     if (!agreed) { setError("Please agree to the posting rules first."); return; }
     if (!isMember && !unlocked) { setError("Please watch the 15-second ad first."); return; }
+    // Defense in depth: if the token is missing even though the ad
+    // finished (e.g. the countdown-end fetch raced the server clock),
+    // fetch it once more now — by submit time the server has definitely
+    // seen 15s. If it is still null, submitPost refuses honestly.
+    if (!isMember && !tokenRef.current && watchIdRef.current) {
+      tokenRef.current = await finishAdWatch(watchIdRef.current);
+    }
     if (!backendConfigured) {
       setError("Backend is not configured yet, so this post cannot be submitted. The site owner needs to connect Supabase first — no post was created.");
       return;

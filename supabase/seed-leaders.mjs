@@ -50,6 +50,16 @@ if (rows.length !== 323) {
 
 const supabase = createClient(url, serviceKey, { auth: { persistSession: false } });
 
+// Preserve DB-managed portraits (Li, 2026-12-07): leaders whose portrait
+// came from an approved suggestion (e.g. Metsola, Nawrocki) have NO photo
+// in leaders.ts, so the old seed overwrote their photo_url with null on
+// every run — the 2026-12-07 04:00 run wiped both approved portraits.
+// Keep the existing DB photo unless the static row carries one.
+const { data: existingPhotos } = await supabase
+  .from("leaders")
+  .select("slug, photo_url, photo_license, photo_contributor");
+const keptPhotos = new Map((existingPhotos ?? []).map((r) => [r.slug, r]));
+
 const payload = rows.map((r) => ({
   slug: r[1],
   name_en: r[2],
@@ -62,8 +72,10 @@ const payload = rows.map((r) => ({
   role_zh: r[9],
   // The photo field is captured raw from the TS source, so unescape it
   // (\" → ") before storing — e.g. Philip_"Brave"_Davis_(profile).jpg.
-  photo_url: r[12] ? r[12].replace(/\\(.)/g, "$1") : null,
-  photo_license: r[12] ? "CC BY-SA" : null,
+  // No static photo: keep whatever the DB already has (approved portrait).
+  photo_url: r[12] ? r[12].replace(/\\(.)/g, "$1") : (keptPhotos.get(r[1])?.photo_url ?? null),
+  photo_license: r[12] ? "CC BY-SA" : (keptPhotos.get(r[1])?.photo_license ?? null),
+  photo_contributor: keptPhotos.get(r[1])?.photo_contributor ?? null,
   org: r[7] === "Global" || r[7] === "Regional",
 }));
 
