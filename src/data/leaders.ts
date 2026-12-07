@@ -361,6 +361,7 @@ const US: Row[] = [
 const CN: Row[] = [
   ["xi-jinping", "Xi Jinping", "习近平", "CN", "China PR", "中华人民共和国", "Asia", "Head of state · China PR", "国家元首 · 中华人民共和国", 88, 34, "Xi Jinping in 2025.jpg"],
   ["li-qiang", "Li Qiang", "李强", "CN", "China PR", "中华人民共和国", "Asia", "Head of government · China PR", "政府首脑 · 中华人民共和国", 41, 19, "Li_Qiang,_Premier_of_the_People's_Republic_of_China_on_October_27,_2025_(cropped).jpg"],
+  ["wang-xinwei", "Wang Xinwei", "王新伟", "CN", "China PR", "中华人民共和国", "Asia", "Governor of Liaoning", "辽宁省省长", 0, 0],
   ["lai-ching-te", "Lai Ching-te", "赖清德", "TW", "Republic of China", "中华民国", "Asia", "Head of state · Republic of China", "国家元首 · 中华民国", 22, 31, "賴清德總統_1.jpg"],
   ["cho-jung-tai", "Cho Jung-tai", "卓荣泰", "TW", "Republic of China", "中华民国", "Asia", "Head of government · Republic of China", "政府首脑 · 中华民国", 9, 14, "卓榮泰院長_2.jpg"],
 ];
@@ -746,6 +747,7 @@ export const MUSE_ORDER = [
 // with the add date so they surface at the top of Newest.
 const ADDED_AT: Record<string, string> = {
   "ilhan-omar": "2026-12-06",
+  "wang-xinwei": "2026-12-07",
 };
 const LAUNCH_DATE = "2026-12-05";
 export function addedDate(l: Leader): string {

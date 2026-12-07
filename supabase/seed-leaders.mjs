@@ -43,8 +43,8 @@ const rows = [
     /^\s*\["([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", (\d+), (\d+)(?:, "((?:[^"\\]|\\.)*)")?\]/gm,
   ),
 ];
-if (rows.length !== 322) {
-  console.error(`Expected 322 leader rows in src/data/leaders.ts, got ${rows.length}. Aborting.`);
+if (rows.length !== 323) {
+  console.error(`Expected 323 leader rows in src/data/leaders.ts, got ${rows.length}. Aborting.`);
   process.exit(1);
 }
 
