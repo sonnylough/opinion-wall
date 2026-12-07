@@ -146,6 +146,10 @@ function PortraitCard({ s, onDone }: { s: PortraitSuggestion; onDone: (msg: stri
   const [busy, setBusy] = useState(false);
   const [ai, setAi] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  // Local revoked flag (Li, 2026-12-07): the suggestion row stays
+  // 'approved' after a revoke by design, so without this the card
+  // looks unchanged and the click looks like nothing happened.
+  const [revoked, setRevoked] = useState(false);
   const leader = LEADERS.find((l) => l.slug === s.leader_slug);
 
   const decide = async (approve: boolean) => {
@@ -164,6 +168,7 @@ function PortraitCard({ s, onDone }: { s: PortraitSuggestion; onDone: (msg: stri
     setBusy(false);
     if (!res.ok) { onDone(res.error); return; }
     if (res.data?.error) { onDone(res.data.error); return; }
+    setRevoked(true);
     onDone(t("reviewRevokedMsg"));
   };
 
@@ -242,7 +247,7 @@ function PortraitCard({ s, onDone }: { s: PortraitSuggestion; onDone: (msg: stri
             </div>
           </>
         )}
-        {s.status === "approved" && (
+        {s.status === "approved" && !revoked && (
           <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
             <button
               onClick={() => void doRevoke()}
@@ -251,6 +256,11 @@ function PortraitCard({ s, onDone }: { s: PortraitSuggestion; onDone: (msg: stri
             >
               {t("reviewRevoke")}
             </button>
+          </div>
+        )}
+        {s.status === "approved" && revoked && (
+          <div style={{ fontSize: 13, marginTop: 12, background: "#dcfce7", borderRadius: 8, padding: "8px 10px" }}>
+            {t("reviewRevokedMsg")}
           </div>
         )}
       </div>
@@ -852,8 +862,10 @@ export default function AdminPage() {
   }, [user?.isOwner]);
 
   const onDone = (m: string) => {
-    setMsg(m);
-    void loadAll();
+    // Reload first, THEN show the message: loadAll() clears the message
+    // at its start, so setting it before the reload wiped the feedback
+    // and a revoke looked like nothing happened (Li, 2026-12-07).
+    void loadAll().then(() => setMsg(m));
     // An approve-and-add / direct add changes the DB roster: refresh
     // the merged roster too, so the new leader shows everywhere at once.
     void loadDbLeaders();
