@@ -1083,13 +1083,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [user, refreshProfile]);
 
   const translatePostText = useCallback(async (postId: string) => {
-    if (translations[postId]) return { text: translations[postId] };
+    // Translate cache fix (Li, 2026-12-07): the cache key MUST include the
+    // target language. Keyed by postId alone, a translation fetched in one
+    // UI language was reused after switching languages (e.g. EN text cached
+    // from an EN→EN click came back for a zh-CN request, so no Chinese ever
+    // appeared). The DB cache in translateReason is already per-lang; the
+    // client cache was not.
+    const key = `${postId}:${lang}`;
+    if (translations[key]) return { text: translations[key] };
     if (!supabase) return { error: BACKEND_NOT_CONFIGURED };
     const res = await translateReason(postId, lang);
     if (!res.ok) return { error: res.error };
     const text = res.data?.text;
     if (!text) return { error: "No translation is available for this post yet." };
-    setTranslations((m) => ({ ...m, [postId]: text }));
+    setTranslations((m) => ({ ...m, [key]: text }));
     return { text };
   }, [lang, supabase, translations]);
 

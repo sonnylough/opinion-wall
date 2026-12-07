@@ -319,10 +319,10 @@ export default function DetailClient({ leader }: { leader: Leader }) {
         />
       ) : (
       <p style={{ margin: "0 0 8px", fontSize: 14, lineHeight: 1.55 }}>
-        {translated[p.id] && translations[p.id] ? translations[p.id] : p.text}
+        {translated[p.id] && translations[`${p.id}:${lang}`] ? translations[`${p.id}:${lang}`] : p.text}
       </p>
       )}
-      {translated[p.id] && translations[p.id] && (
+      {translated[p.id] && translations[`${p.id}:${lang}`] && (
         <p style={{ margin: "0 0 8px", fontSize: 12, color: "#6b7280" }}>Translated — original above in the post history.</p>
       )}
       {p.sourceUrl && (
