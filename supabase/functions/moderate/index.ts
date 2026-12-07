@@ -20,6 +20,14 @@
 //     with a source -> allow, no collapse. Subjective evaluations
 //     ("a joke", "a clown") always pass.
 //
+// Audit trail (migration 0013, Li 2026-12-07): the function logs ONLY
+// a "block" (kind 'reason_blocked') and a "mismatch" (kind
+// 'reason_mismatch') to admin_activity, and only when the caller
+// passes a leader_slug that matches an existing leader. Collapses are
+// NOT logged here — post_reason logs them exactly once, so there is no
+// duplicate. Plain allows are NOT logged. Logging is wrapped in
+// try/catch and can never fail the moderation response.
+//
 // NOT deployed by default and NOT connected in the static build.
 // Deploy (needs a Supabase project + an OpenAI key):
 //   supabase secrets set OPENAI_API_KEY=<key>     # never commit the key
@@ -31,12 +39,49 @@
 // Called from the browser via supabase.functions.invoke("moderate",
 // { body: { action: "moderate", text, ... } }).
 
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
 const MODEL = "gpt-4o-mini";
+
+/** Audit trail (migration 0013): log a block or a mismatch to
+ * admin_activity, only when the caller passed a leader_slug that
+ * matches an existing leader. Collapses and plain allows are never
+ * logged here. Any failure is swallowed — logging must never fail
+ * the moderation response. */
+async function logDecision(
+  slug: unknown,
+  kind: "reason_blocked" | "reason_mismatch",
+  message: string,
+): Promise<void> {
+  try {
+    const s = String(slug || "").trim();
+    if (!s) return;
+    const url = Deno.env.get("SUPABASE_URL") || "";
+    const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    if (!url || !key) return;
+    const supabase = createClient(url, key);
+    const { data: leader } = await supabase
+      .from("leaders")
+      .select("slug")
+      .eq("slug", s)
+      .maybeSingle();
+    if (!leader) return;
+    await supabase.from("admin_activity").insert({
+      kind,
+      actor: "auto",
+      summary: `${kind === "reason_blocked" ? "AI blocked a post" : "AI refused a stance mismatch"} on ${s}: ${message.slice(0, 200)}`,
+      target_type: "leader",
+      target_slug: s,
+    });
+  } catch {
+    // Logging must never fail moderation.
+  }
+}
 
 const MODERATE_SYSTEM = `You are the moderation screen for Opinion Wall, a neutral public-commentary platform where users post short reasons supporting or opposing a political figure. Screen the user post below and return JSON only, exactly this shape: {"decision": "allow" | "block" | "mismatch", "level": "ok" | "A" | "B" | "joke", "collapse": "unsubstantiated" | "vulgar" | "personal_attack" | "graphic" | null, "detected_stance": "positive" | "negative" | "neutral" | null, "dimensions": ["economy" | "diplomacy" | "leadership" | "trust" | "social" | "communication"], "message": "<one short sentence, in the same language as the post text>"}.
 Rules, in order:
@@ -128,6 +173,17 @@ Deno.serve(async (req) => {
     const dimensions = Array.isArray(d.dimensions)
       ? (d.dimensions as unknown[]).filter((x): x is string => typeof x === "string" && DIMS.includes(x)).slice(0, 2)
       : [];
+    // Audit trail (migration 0013): log ONLY a block or a mismatch,
+    // and only for a leader_slug that matches an existing leader.
+    // Collapses are logged exactly once by post_reason; plain allows
+    // are never logged. logDecision swallows its own errors.
+    if (d.decision === "block" || d.decision === "mismatch") {
+      await logDecision(
+        body.leader_slug ?? null,
+        d.decision === "block" ? "reason_blocked" : "reason_mismatch",
+        (d.message || "").slice(0, 280),
+      );
+    }
     return json({
       decision: d.decision,
       level: ["ok", "A", "B", "joke"].includes(d.level || "") ? d.level : "ok",

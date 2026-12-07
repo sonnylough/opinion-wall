@@ -68,8 +68,13 @@ const B_PATTERNS: { re: RegExp; label: string }[] = [
 
 // Vulgar / profane language (collapses as "vulgar"). Deliberately
 // short — the wordlist is a tripwire, not a verdict.
+// NOTE (migration 0013): "whore" and "slut" are NOT here — they are
+// B-level sexual-life claims (see B_PATTERNS): without a source they
+// collapse as "unsubstantiated", with a source they publish normally
+// and the AI is the backstop. Listing them here too would map a
+// sexual-life claim to "vulgar" whenever a source was attached.
 const VULGAR_PATTERNS: RegExp[] = [
-  /\b(fuck|fucking|shit|shitty|damn|bastard|asshole|motherfucker|bullshit|crap|whore|slut|cunt|dickhead)\b/i,
+  /\b(fuck|fucking|shit|shitty|damn|bastard|asshole|motherfucker|bullshit|crap|cunt|dickhead)\b/i,
   /操|他妈|狗屁|放屁|去你妈|草泥马/,
 ];
 

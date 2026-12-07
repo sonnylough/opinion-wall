@@ -517,6 +517,36 @@ export function listActivity() {
   return callRpc<ActivityItem[] | { error?: string }>("list_activity", {});
 }
 
+/**
+ * Owner-only: collapsed posts, newest 50 (migration 0013) — the
+ * /admin Reviews queue. `text` is a 280-character excerpt.
+ */
+export type CollapsedReason = {
+  id: string;
+  leader_slug: string | null;
+  leader_name_en: string | null;
+  stance: string;
+  text: string;
+  collapse_label: string | null;
+  created_at: string;
+};
+
+export function listCollapsedReasons() {
+  return callRpc<CollapsedReason[] | { error?: string }>("list_collapsed_reasons", {});
+}
+
+/**
+ * Owner-only: overturn an AI collapse (migration 0013) — or collapse
+ * a post manually. Un-collapsing clears the label; collapsing keeps
+ * the existing label. The decision is logged to admin_activity.
+ */
+export function setReasonCollapsed(reasonId: string, collapsed: boolean) {
+  return callRpc<{ ok?: boolean; collapsed?: boolean; collapse_label?: string | null; error?: string }>("set_reason_collapsed", {
+    p_reason_id: reasonId,
+    p_collapsed: collapsed,
+  });
+}
+
 /** Redeem 100 points for 30 days of Pro. */
 export function redeemPro() {
   return callRpc<{ pro_until?: string; error?: string }>("redeem_pro", {});
@@ -591,6 +621,10 @@ export async function moderateReason(args: {
   stance?: "positive" | "negative";
   sourceUrl?: string | null;
   sourceType?: string | null;
+  /** Leader slug for the audit trail (migration 0013): the moderate
+   * function logs ONLY a block or a mismatch, and only when this slug
+   * matches an existing leader. Collapses are logged by post_reason. */
+  leaderSlug?: string | null;
 }): Promise<ModerateResult> {
   const client = requireBackend();
   const { data, error } = await client.functions.invoke("moderate", {
@@ -600,6 +634,7 @@ export async function moderateReason(args: {
       stance: args.stance ?? null,
       source_url: args.sourceUrl ?? null,
       source_type: args.sourceType ?? null,
+      leader_slug: args.leaderSlug ?? null,
     },
   });
   if (error || !data || typeof data !== "object") return { unavailable: true };

@@ -227,7 +227,7 @@ type Ctx = {
    * without a reload. */
   loadDbLeaders: () => Promise<void>;
   submitPost: (leader: Leader, stance: "positive" | "negative", text: string, sourceUrl?: string, adToken?: string | null, opts?: { displayName?: string; sourceType?: string; dims?: string[]; rebuttingId?: string }) => Promise<SubmitResult>;
-  editPost: (reasonId: string, stance: "positive" | "negative", text: string, sourceUrl?: string, sourceType?: string) => Promise<SubmitResult>;
+  editPost: (reasonId: string, stance: "positive" | "negative", text: string, sourceUrl?: string, sourceType?: string, leaderSlug?: string) => Promise<SubmitResult>;
   deletePost: (reasonId: string) => Promise<SubmitResult>;
   vote: (postId: string, dir: 1 | -1) => Promise<string | null>;
   addRebuttalTo: (reasonId: string, kind: "support" | "rebuttal", text: string) => Promise<string | null>;
@@ -833,6 +833,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // over the client keyword screen.
     const ai = await moderateReason({
       text: trimmed, stance, sourceUrl: sourceUrl?.trim() || null, sourceType: opts?.sourceType,
+      leaderSlug: leader.slug,
     });
     if (!ai.unavailable) {
       if (ai.decision === "block") {
@@ -936,6 +937,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // contradicts it, the edit is refused (same "mismatch" bar as posting).
   const editPost = useCallback(async (
     reasonId: string, stance: "positive" | "negative", text: string, sourceUrl?: string, sourceType?: string,
+    leaderSlug?: string,
   ): Promise<SubmitResult> => {
     const trimmed = text.trim();
     const limit = charLimit();
@@ -953,6 +955,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // Unavailable (not deployed / no key) -> the client screen governs.
     const ai = await moderateReason({
       text: trimmed, stance, sourceUrl: sourceUrl?.trim() || null, sourceType: sourceType || null,
+      leaderSlug: leaderSlug ?? null,
     });
     if (!ai.unavailable) {
       if (ai.decision === "block") {
@@ -1078,7 +1081,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (count >= 3) {
         const post = posts.find((p) => p.id === reasonId);
         if (post) {
-          const ai = await moderateReason({ text: post.text, stance: post.stance });
+          const ai = await moderateReason({ text: post.text, stance: post.stance, leaderSlug: post.leaderSlug });
           if (!ai.unavailable && ai.decision === "mismatch") {
             const hideRes = await rpcHideReason(reasonId);
             if (hideRes.ok && !hideRes.data?.error) {

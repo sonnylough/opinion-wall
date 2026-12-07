@@ -28,6 +28,13 @@
 //   * Activity — every admin action (approvals, adds, removals,
 //     report resolutions, auto-reviews) is logged to admin_activity
 //     (migration 0012) and listed newest-first here.
+//   * Reviews — ONE unified queue (migration 0013): recently collapsed
+//     posts (with an owner-only Un-collapse button that overturns an
+//     AI collapse), pending nominations, pending portraits, and open
+//     reports, each newest-first. The collapse list comes from
+//     list_collapsed_reasons; every collapse / block / mismatch /
+//     hide / ban is logged to admin_activity, so each decision has an
+//     audit trail (AI or human, and the reason).
 //   * Reports — community reports on posts, grouped per post, with
 //     Hide post / Dismiss actions (migration 0011). Hiding records
 //     one 'B' violation against the post's AUTHOR and applies the
@@ -66,16 +73,19 @@ import {
   unbanDevice,
   unbanAccount,
   listActivity,
+  listCollapsedReasons,
+  setReasonCollapsed,
   type PortraitSuggestion,
   type Nomination,
   type ReportItem,
   type BannedDevice,
   type RevokedAccount,
   type ActivityItem,
+  type CollapsedReason,
 } from "@/lib/supabase";
 import { resolveFigureDetails, resolveInputToQid, slugify, type FigureDetails } from "@/lib/wikidata";
 
-type Tab = "portraits" | "nominations" | "reports" | "bans" | "activity";
+type Tab = "portraits" | "nominations" | "reports" | "bans" | "activity" | "reviews";
 type StatusFilter = "all" | "pending" | "approved" | "rejected";
 
 function photoSrc(photoFile: string): string {
@@ -565,6 +575,62 @@ function ActivityRow({ a }: { a: ActivityItem }) {
   );
 }
 
+/** One collapsed post in the Reviews queue (migration 0013): leader,
+ * stance, collapse label, text excerpt, and the owner's Un-collapse
+ * button — the overturn for an AI collapse (set_reason_collapsed).
+ * The decision is logged to admin_activity. */
+function CollapsedReasonCard({ r, onDone }: { r: CollapsedReason; onDone: (msg: string) => void }) {
+  const { t } = useApp();
+  const [busy, setBusy] = useState(false);
+
+  const uncollapse = async () => {
+    setBusy(true);
+    const res = await setReasonCollapsed(r.id, false);
+    setBusy(false);
+    if (!res.ok) { onDone(res.error); return; }
+    if (res.data?.error) { onDone(res.data.error); return; }
+    onDone(`✓ ${t("adminUncollapse")}`);
+  };
+
+  return (
+    <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: 16 }}>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <span style={{ fontSize: 16 }}>{r.stance === "positive" ? "👍" : "👎"}</span>
+        {r.leader_slug ? (
+          <Link href={`/leader/${r.leader_slug}`} style={{ color: "#10233f", textDecoration: "none", fontWeight: 700, fontSize: 16 }}>
+            {r.leader_name_en || r.leader_slug}
+          </Link>
+        ) : (
+          <span style={{ fontWeight: 700, fontSize: 16 }}>?</span>
+        )}
+        <span
+          style={{
+            display: "inline-block", padding: "2px 10px", borderRadius: 999,
+            background: "#fef3c7", color: "#92400e", fontSize: 12, fontWeight: 700,
+          }}
+        >
+          {r.collapse_label || "collapsed"}
+        </span>
+      </div>
+      <div style={{ fontSize: 14, lineHeight: 1.6, marginTop: 10, background: "#f9fafb", borderRadius: 8, padding: "10px 12px" }}>
+        {r.text}
+      </div>
+      <div style={{ fontSize: 13, color: "#6b7280", marginTop: 8 }}>
+        {new Date(r.created_at).toLocaleDateString()}
+      </div>
+      <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+        <button
+          onClick={() => void uncollapse()}
+          disabled={busy}
+          style={{ padding: "8px 16px", borderRadius: 8, border: "none", background: "#15803d", color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 14 }}
+        >
+          {t("adminUncollapse")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function ReportCard({ r, onDone }: { r: ReportItem; onDone: (msg: string) => void }) {
   const { t } = useApp();
   const [busy, setBusy] = useState(false);
@@ -709,7 +775,7 @@ function unwrapList<T>(res: { ok: boolean; data?: unknown; error?: string }): { 
 }
 
 const MIGRATION_ERROR =
-  /list_portrait_suggestions|list_figure_nominations|list_reports|list_banned_devices|list_revoked_accounts|list_activity|does not exist|PGRST202/i;
+  /list_portrait_suggestions|list_figure_nominations|list_reports|list_banned_devices|list_revoked_accounts|list_activity|list_collapsed_reasons|does not exist|Could not find the function|PGRST202/i;
 
 export default function AdminPage() {
   const { t, user, loadDbLeaders } = useApp();
@@ -722,21 +788,25 @@ export default function AdminPage() {
   const [bannedDevices, setBannedDevices] = useState<BannedDevice[]>([]);
   const [revokedAccounts, setRevokedAccounts] = useState<RevokedAccount[]>([]);
   const [activity, setActivity] = useState<ActivityItem[]>([]);
+  const [collapsedReasons, setCollapsedReasons] = useState<CollapsedReason[]>([]);
   const [msg, setMsg] = useState("");
   const [needsMigration, setNeedsMigration] = useState(false);
   const [needsMigration11, setNeedsMigration11] = useState(false);
+  const [needsMigration13, setNeedsMigration13] = useState(false);
   const [loading, setLoading] = useState(false);
 
   // Load everything once for the owner: all three statuses of both
   // queues (so counts and the All filter are client-side and nothing
-  // can hide in an unopened sub-tab), plus reports, bans and the
-  // activity log (migration 0012).
+  // can hide in an unopened sub-tab), plus reports, bans, the
+  // activity log (migration 0012) and the collapsed-posts list
+  // (migration 0013, for the Reviews queue).
   const loadAll = useCallback(async () => {
     setLoading(true);
     setMsg("");
     setNeedsMigration(false);
     setNeedsMigration11(false);
-    const [pp, pa, pr, np, na, nr, rep, bd, ra, act] = await Promise.all([
+    setNeedsMigration13(false);
+    const [pp, pa, pr, np, na, nr, rep, bd, ra, act, col] = await Promise.all([
       listPortraitSuggestions("pending"),
       listPortraitSuggestions("approved"),
       listPortraitSuggestions("rejected"),
@@ -747,18 +817,22 @@ export default function AdminPage() {
       listBannedDevices(),
       listRevokedAccounts(),
       listActivity(),
+      listCollapsedReasons(),
     ]);
     setLoading(false);
     const byNewest = <T extends { created_at: string }>(a: T, b: T) =>
       new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     const queueResults = [pp, pa, pr, np, na, nr].map((r) => unwrapList(r));
     const platformResults = [rep, bd, ra, act].map((r) => unwrapList(r));
+    const collapsedResult = unwrapList<CollapsedReason>(col);
     const queueMigration = queueResults.some((r) => r.error && MIGRATION_ERROR.test(r.error));
     const platformMigration = platformResults.some((r) => r.error && MIGRATION_ERROR.test(r.error));
+    const collapsedMigration = collapsedResult.error ? MIGRATION_ERROR.test(collapsedResult.error) : false;
     if (queueMigration) setNeedsMigration(true);
     if (platformMigration) setNeedsMigration11(true);
-    const firstError = [...queueResults, ...platformResults].find((r) => r.error)?.error;
-    if (firstError && !queueMigration && !platformMigration) setMsg(firstError);
+    if (collapsedMigration) setNeedsMigration13(true);
+    const firstError = [...queueResults, ...platformResults, collapsedResult].find((r) => r.error)?.error;
+    if (firstError && !queueMigration && !platformMigration && !collapsedMigration) setMsg(firstError);
     setPortraits(
       [...(queueResults[0].items as PortraitSuggestion[]), ...(queueResults[1].items as PortraitSuggestion[]), ...(queueResults[2].items as PortraitSuggestion[])].sort(byNewest),
     );
@@ -769,6 +843,7 @@ export default function AdminPage() {
     setBannedDevices(platformResults[1].items as BannedDevice[]);
     setRevokedAccounts(platformResults[2].items as RevokedAccount[]);
     setActivity(platformResults[3].items as ActivityItem[]);
+    setCollapsedReasons(collapsedResult.items);
   }, []);
 
   useEffect(() => {
@@ -800,7 +875,7 @@ export default function AdminPage() {
   const queueItems = tab === "portraits" ? portraits : nominations;
 
   const tabLabel = (tb: Tab) =>
-    tb === "portraits" ? t("adminPortraits") : tb === "nominations" ? t("adminNominations") : tb === "reports" ? t("adminReports") : tb === "bans" ? t("adminBans") : t("adminActivity");
+    tb === "portraits" ? t("adminPortraits") : tb === "nominations" ? t("adminNominations") : tb === "reports" ? t("adminReports") : tb === "bans" ? t("adminBans") : tb === "reviews" ? t("adminReviews") : t("adminActivity");
   const statusLabel = (st: StatusFilter) =>
     st === "all" ? t("adminAll") : st === "pending" ? t("reviewPending") : st === "approved" ? t("reviewApproved") : t("reviewRejected");
 
@@ -827,6 +902,7 @@ export default function AdminPage() {
               { label: `${t("reviewPending")} · ${t("adminPortraits")}`, value: pendingPortraits },
               { label: `${t("reviewPending")} · ${t("adminNominations")}`, value: pendingNominations },
               { label: t("adminReports"), value: reports.length },
+              { label: t("adminCollapsedReasons"), value: collapsedReasons.length },
               { label: t("adminBannedDevices"), value: bannedDevices.length },
             ].map((s) => (
               <div key={s.label} style={{ flex: 1, minWidth: 120, background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 12, padding: "10px 12px" }}>
@@ -836,7 +912,7 @@ export default function AdminPage() {
             ))}
           </div>
           <div style={{ display: "flex", gap: 6, marginBottom: 12, flexWrap: "wrap" }}>
-            {(["portraits", "nominations", "reports", "bans", "activity"] as const).map((tb) => (
+            {(["portraits", "nominations", "reports", "bans", "activity", "reviews"] as const).map((tb) => (
               <button
                 key={tb}
                 onClick={() => setTab(tb)}
@@ -888,6 +964,11 @@ export default function AdminPage() {
               {t("adminMigrationNeeded11")}
             </p>
           )}
+          {needsMigration13 && (
+            <p style={{ fontSize: 14, background: "#fef3c7", borderRadius: 8, padding: 12, lineHeight: 1.6 }}>
+              {t("adminMigrationNeeded13")}
+            </p>
+          )}
           {msg && <p style={{ fontSize: 14 }}>{msg}</p>}
           {loading && <p style={{ fontSize: 14, color: "#6b7280" }}>…</p>}
           {(tab === "portraits" || tab === "nominations") && !loading && !needsMigration &&
@@ -903,6 +984,9 @@ export default function AdminPage() {
           {tab === "activity" && !loading && !needsMigration11 && activity.length === 0 && !msg && (
             <p style={{ fontSize: 14, color: "#6b7280" }}>{t("reviewEmpty")}</p>
           )}
+          {tab === "reviews" && !loading && !needsMigration13 && collapsedReasons.length === 0 && pendingNominations === 0 && pendingPortraits === 0 && reports.length === 0 && !msg && (
+            <p style={{ fontSize: 14, color: "#6b7280" }}>{t("reviewEmpty")}</p>
+          )}
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             {tab === "portraits" && visiblePortraits.map((s) => <PortraitCard key={s.id} s={s} onDone={onDone} />)}
             {tab === "nominations" && (
@@ -913,6 +997,34 @@ export default function AdminPage() {
             )}
             {tab === "reports" && reports.map((r) => <ReportCard key={r.reason_id} r={r} onDone={onDone} />)}
             {tab === "activity" && activity.map((a) => <ActivityRow key={a.id} a={a} />)}
+            {tab === "reviews" && (
+              <>
+                {collapsedReasons.length > 0 && (
+                  <>
+                    <h2 style={{ fontSize: 16, fontWeight: 700, color: "#10233f", margin: "8px 0 0" }}>{t("adminCollapsedReasons")} ({collapsedReasons.length})</h2>
+                    {collapsedReasons.map((r) => <CollapsedReasonCard key={r.id} r={r} onDone={onDone} />)}
+                  </>
+                )}
+                {pendingNominations > 0 && (
+                  <>
+                    <h2 style={{ fontSize: 16, fontWeight: 700, color: "#10233f", margin: "8px 0 0" }}>{t("adminNominations")} — {t("reviewPending")} ({pendingNominations})</h2>
+                    {nominations.filter((n) => n.status === "pending").map((n) => <NominationCard key={n.id} n={n} onDone={onDone} />)}
+                  </>
+                )}
+                {pendingPortraits > 0 && (
+                  <>
+                    <h2 style={{ fontSize: 16, fontWeight: 700, color: "#10233f", margin: "8px 0 0" }}>{t("adminPortraits")} — {t("reviewPending")} ({pendingPortraits})</h2>
+                    {portraits.filter((s) => s.status === "pending").map((s) => <PortraitCard key={s.id} s={s} onDone={onDone} />)}
+                  </>
+                )}
+                {reports.length > 0 && (
+                  <>
+                    <h2 style={{ fontSize: 16, fontWeight: 700, color: "#10233f", margin: "8px 0 0" }}>{t("adminReports")} ({reports.length})</h2>
+                    {reports.map((r) => <ReportCard key={r.reason_id} r={r} onDone={onDone} />)}
+                  </>
+                )}
+              </>
+            )}
             {tab === "bans" && (
               <>
                 {bannedDevices.length > 0 && (

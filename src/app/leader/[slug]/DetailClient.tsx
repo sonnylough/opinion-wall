@@ -180,7 +180,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
   const doSaveEdit = async (postId: string, stance: "positive" | "negative", text: string, sourceUrl: string, sourceType: string) => {
     setEditBusy(true);
     setEditError("");
-    const res = await editPost(postId, stance, text, sourceUrl, sourceType);
+    const res = await editPost(postId, stance, text, sourceUrl, sourceType, leader.slug);
     setEditBusy(false);
     if (!res.ok) { setEditError(res.error || "Could not save the edit."); return; }
     setEditingId(null);
