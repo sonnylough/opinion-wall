@@ -166,6 +166,10 @@ const UNDERLIGHT: Record<string, { normal: string; under: string }> = {
     normal: "/underlight/elizabeth-warren.jpg",
     under: "/underlight/elizabeth-warren-under.jpg",
   },
+  "bernie-sanders": {
+    normal: "/underlight/bernie-sanders.jpg",
+    under: "/underlight/bernie-sanders-under.jpg",
+  },
 };
 
 function StageLight({ posShare, totalVotes, hideCyan }: { posShare?: number; totalVotes?: number; hideCyan?: boolean }) {
