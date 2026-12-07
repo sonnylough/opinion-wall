@@ -13,13 +13,14 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Leader, gradeFromVotes, shareFromVotes, scoreFromVotes, subdivisionOf, subdivName } from "@/data/leaders";
-import { useApp, leaderName, countryName, titleName, votesFromPosts } from "@/lib/store";
+import { useApp, leaderName, countryName, titleName, votesFromPosts, dimVotesFromPosts } from "@/lib/store";
 import { LeaderPhoto, UserAvatar, GhostAvatar, FlagImg, DirectFlagImg } from "@/components/Avatar";
 import PostComposer, { RebuttalTarget } from "@/components/PostComposer";
 import PostEditForm from "@/components/PostEditForm";
-import RadarChart from "@/components/RadarChart";
+import RadarChart, { DIM_KEY } from "@/components/RadarChart";
 import Tags from "@/components/Tags";
 import RebuttalThread from "@/components/RebuttalThread";
 import { SHOW_PAID_SURFACES } from "@/lib/payments";
@@ -27,14 +28,12 @@ import { SHOW_PAID_SURFACES } from "@/lib/payments";
 const WALL_PAGE = 10;
 
 export default function DetailClient({ leader }: { leader: Leader }) {
-  const { t, lang, posts, vote, loadLeaderData, leaderPhotos, user, suggestPortraitTo, translatePostText, translations, reportPost, backendConfigured, editPost, deletePost } = useApp();
+  const { t, lang, posts, vote, loadLeaderData, leaderPhotos, user, translatePostText, translations, reportPost, backendConfigured, editPost, deletePost } = useApp();
+  const router = useRouter();
   const [translated, setTranslated] = useState<Record<string, boolean>>({});
   const [translateMsg, setTranslateMsg] = useState("");
   const [reportMsg, setReportMsg] = useState("");
   const [voteMsg, setVoteMsg] = useState("");
-  const [photoFile, setPhotoFile] = useState("");
-  const [license, setLicense] = useState("Public domain");
-  const [portraitMsg, setPortraitMsg] = useState("");
   // Debate Plaza view (Muse v74): the View All button opens the plaza
   // (in-place state, no route change) instead of expanding the walls.
   // Detail walls always show the top 10 per side.
@@ -67,6 +66,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
 
   const mine = useMemo(() => posts.filter((p) => p.leaderSlug === leader.slug), [posts, leader.slug]);
   const { pos, neg } = useMemo(() => votesFromPosts(mine), [mine]);
+  const dimVotes = useMemo(() => dimVotesFromPosts(mine), [mine]);
   const total = pos + neg;
   const share = shareFromVotes(pos, neg);
   const grade = gradeFromVotes(pos, neg);
@@ -187,13 +187,6 @@ export default function DetailClient({ leader }: { leader: Leader }) {
     setConfirmDeleteId(null);
   };
 
-  const submitPortrait = async () => {
-    setPortraitMsg("");
-    if (!photoFile.trim()) { setPortraitMsg("Enter a Wikimedia Commons file name, e.g. \"Portrait.jpg\"."); return; }
-    const err = await suggestPortraitTo(leader.slug, photoFile, license);
-    setPortraitMsg(err ? err : "Portrait suggestion submitted for review. Approved portraits earn +10 points.");
-    if (!err) setPhotoFile("");
-  };
 
   const postCard = (p: (typeof pros)[number]) => {
     const target = p.rebuttingId ? mine.find((q) => q.id === p.rebuttingId) : undefined;
@@ -291,10 +284,10 @@ export default function DetailClient({ leader }: { leader: Leader }) {
         <button
           type="button"
           onClick={() => scrollToPost(target.id)}
-          title="Jump to the post being rebutted"
+          title={t("rebuttingJumpTitle")}
           style={{ display: "block", width: "100%", textAlign: "left", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 8, padding: "8px 10px", fontSize: 13, lineHeight: 1.5, color: "#374151", cursor: "pointer", marginBottom: 8 }}
         >
-          ↪ Rebutting @{target.author}: “{snippet(target.text, 60)}”
+          {t("rebuttingLabel").replace("{author}", target.author).replace("{text}", snippet(target.text, 60))}
         </button>
       )}
       {!target && p.rebuttingDeleted && (
@@ -341,7 +334,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
       {p.dims?.length ? (
         <p style={{ margin: "0 0 8px", fontSize: 12 }}>
           {p.dims.map((d) => (
-            <span key={d} style={{ display: "inline-block", padding: "2px 8px", borderRadius: 999, border: "1px solid #d1d5db", marginRight: 6, color: "#374151" }}>{d}</span>
+            <span key={d} style={{ display: "inline-block", padding: "2px 8px", borderRadius: 999, border: "1px solid #d1d5db", marginRight: 6, color: "#374151" }}>{DIM_KEY[d] ? t(DIM_KEY[d]) : d}</span>
           ))}
         </p>
       ) : null}
@@ -367,8 +360,8 @@ export default function DetailClient({ leader }: { leader: Leader }) {
         <button onClick={() => void doFlagWrongStance(p.id)} style={miniBtn} title="Flag this reason as arguing the opposite of its stance">
           🚩 {t("flagWrongStance")}
         </button>
-        <button onClick={() => startRebuttal(p)} style={{ ...miniBtn, color: "#dc2626", borderColor: "#fca5a5" }} title="Rebut this view — your rebuttal posts in the opposite camp">
-          ⚔️ Rebut
+        <button onClick={() => startRebuttal(p)} style={{ ...miniBtn, color: "#dc2626", borderColor: "#fca5a5" }} title={t("rebutButtonTitle")}>
+          {t("rebutButton")}
         </button>
         {/* Edit/delete your own posts (Li, 2026-12-06): only the owner
             sees these. Edit changes text + source only — the stance
@@ -405,7 +398,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           onClick={() => setRebuttalFilter({ targetId: p.id, targetAuthor: p.author, side: p.stance === "positive" ? "negative" : "positive" })}
           style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 8, padding: "3px 10px", borderRadius: 999, border: "1px solid #fca5a5", background: "#fef2f2", color: "#dc2626", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
         >
-          ⚔️ {nRebuttals} Rebuttal{nRebuttals === 1 ? "" : "s"}
+          {nRebuttals === 1 ? t("rebuttalBadgeOne") : t("rebuttalBadgeMany").replace("{n}", String(nRebuttals))}
         </button>
       )}
       <RebuttalThread reasonId={p.id} parentStance={p.stance} />
@@ -438,14 +431,14 @@ export default function DetailClient({ leader }: { leader: Leader }) {
             onClick={() => setRebuttalFilter(null)}
             style={{ display: "block", width: "100%", textAlign: "left", background: "#fef2f2", border: "none", borderBottom: "1px solid #fecaca", padding: "8px 12px", fontSize: 13, fontWeight: 600, color: "#dc2626", cursor: "pointer" }}
           >
-            ⚔️ Viewing rebuttals to @{rebuttalFilter.targetAuthor} ({filtered.length}) — click to restore all {side === "positive" ? "PROS" : "CONS"}
+            {t("rebuttalFilterBanner").replace("{author}", rebuttalFilter.targetAuthor).replace("{n}", String(filtered.length)).replace("{side}", side === "positive" ? t("pros") : t("cons"))}
           </button>
         )}
         <div style={{ padding: 12 }}>
           {filtered.length === 0 && (
             <p style={{ color: "#9ca3af", fontSize: 13, margin: 0 }}>
               {filterActive
-                ? `No rebuttals to @${rebuttalFilter.targetAuthor} yet.`
+                ? t("rebuttalFilterEmpty").replace("{author}", rebuttalFilter.targetAuthor)
                 : side === "positive" ? t("noPositiveYet") : t("noNegativeYet")}
             </p>
           )}
@@ -548,7 +541,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
       <div style={{ display: "flex", gap: 24, alignItems: "flex-start", flexWrap: "wrap" }}>
         {/* LEFT column: photo, identity, radar, tags */}
         <div style={{ flex: "0 1 300px", minWidth: 260, maxWidth: "100%" }}>
-          <LeaderPhoto name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={displayPhotoFile} grade={grade} posShare={share} totalVotes={total} imgWidth={960} contributeTip={t("contributePortraitTip")} onContribute={() => { document.getElementById("portrait-suggest")?.scrollIntoView({ behavior: "smooth", block: "center" }); }} />
+          <LeaderPhoto name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={displayPhotoFile} grade={grade} posShare={share} totalVotes={total} imgWidth={960} contributeTip={t("contributePortraitTip")} onContribute={() => router.push(`/upload-portrait?leader=${leader.slug}`)} />
           {isAiPhoto && dbPhoto!.photoContributor && (
             <p style={{ fontSize: 13, color: "#6b7280", margin: "8px 0 0" }}>
               {t("aiPortraitBy").replace("{name}", dbPhoto!.photoContributor)}
@@ -600,41 +593,20 @@ export default function DetailClient({ leader }: { leader: Leader }) {
             )}
           </p>
 
-          {user && (
-            <div id="portrait-suggest" style={{ marginTop: 12, border: "1px dashed #d1d5db", borderRadius: 10, padding: 10 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>{t("suggestPortraitTitle")}</div>
-              <p style={{ fontSize: 12, color: "#6b7280", margin: "0 0 8px", lineHeight: 1.6 }}>{t("portraitSpecsNote")}</p>
-              <p style={{ fontSize: 12, margin: "0 0 8px" }}>
-                <Link href="/portrait-guide" style={{ color: "#2563eb", textDecoration: "none" }}>{t("guideLink")}</Link>
-              </p>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <input
-                  value={photoFile}
-                  onChange={(e) => setPhotoFile(e.target.value)}
-                  placeholder={t("portraitFilePlaceholder")}
-                  style={{ flex: 1, minWidth: 180, padding: "8px 10px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 13 }}
-                />
-                <select value={license} onChange={(e) => setLicense(e.target.value)} style={{ padding: "8px 10px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 13 }}>
-                  <option>Public domain</option>
-                  <option>CC0</option>
-                  <option>CC BY</option>
-                  <option>CC BY-SA</option>
-                  <option>AI-generated</option>
-                </select>
-                <button onClick={() => void submitPortrait()} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "#111827", color: "#fff", fontWeight: 600, cursor: "pointer", fontSize: 13 }}>
-                  {t("submit")}
-                </button>
-              </div>
-              {portraitMsg && <p style={{ fontSize: 13, margin: "6px 0 0" }}>{portraitMsg}</p>}
-            </div>
-          )}
+          <Link
+            href={`/upload-portrait?leader=${leader.slug}`}
+            style={{ display: "inline-block", marginTop: 12, padding: "8px 16px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", color: "#111827", textDecoration: "none", fontSize: 14, fontWeight: 600 }}
+          >
+            {t("uploadSuggestButton")}
+          </Link>
+
 
           <div style={{ border: "1px solid #e5e7eb", borderRadius: 12, background: "#fff", padding: 12, marginTop: 16 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 4, flexWrap: "wrap" }}>
               <b style={{ color: "#10233f", fontSize: 14, whiteSpace: "nowrap" }}>{t("radarTitle")}</b>
               <span style={{ fontSize: 11, color: "#6b7280", whiteSpace: "nowrap" }}>{t("radarNeutral")}</span>
             </div>
-            <RadarChart positive={pos} negative={neg} />
+            <RadarChart positive={pos} negative={neg} dimVotes={dimVotes} />
           </div>
 
           <div style={{ border: "1px solid #e5e7eb", borderRadius: 12, background: "#fff", padding: 12, marginTop: 16 }}>

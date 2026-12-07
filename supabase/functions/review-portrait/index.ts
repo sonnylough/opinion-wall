@@ -1,7 +1,7 @@
 // Opinion Wall — review-portrait Edge Function (Deno, Supabase).
 // AI pre-review for portrait approvals (Li, 2026-12-06): before the
 // OWNER approves a suggested portrait, the owner's client calls this
-// function with the Commons file URL + the leader's name. The function
+// function with the portrait file URL + the leader's name. The function
 // fetches the image and asks gpt-4o (vision) to check:
 //   (1) is this the named leader (faithful likeness),
 //   (2) any uglification / caricature / cartoon style,
@@ -12,6 +12,14 @@
 // when it passes). The AI never approves or rejects by itself: the
 // owner still makes the final call in approve_portrait, and the
 // +10 portrait points are awarded only on approval.
+//
+// FIXED SPEC (Li, 2026-12-06 22:11): portraits must be exactly
+// 1200 x 1600 px, JPEG only. The function checks JPEG dimensions
+// itself (SOF marker) BEFORE calling the AI: a parseable JPEG of the
+// wrong size fails immediately without spending an AI call. A file
+// whose dimensions cannot be parsed (not a JPEG, or a truncated
+// header) falls through to the AI check (fail open) — the owner
+// makes the final call.
 //
 // NOT deployed by default and NOT connected in the static build.
 // Deploy (needs a Supabase project + an OpenAI key):
@@ -39,6 +47,38 @@ Pass only when ALL of these hold:
 - Setting: a neutral studio headshot only (plain neutral background). A fake news scene — protest, courtroom, rally, war, historical event — FAILS.
 - Clean image: no watermark (including an AI-generator mark) and no text anywhere in the image.
 The "reasons" array lists every check that failed, one short sentence each, in English; empty when it passes. When in doubt about a single check, pass that check — the owner makes the final call. Never invent a failure you cannot see.`;
+
+/**
+ * Read JPEG dimensions from the SOF0 / SOF1 / SOF2 marker (0xFFC0 /
+ * 0xFFC1 / 0xFFC2). Returns null when the bytes are not a JPEG or the
+ * header is truncated / has no SOF before the scan data — the caller
+ * treats that as "cannot tell" and falls through to the AI check
+ * (fail open). Standalone markers (RSTn, TEM) carry no length field,
+ * but they only appear inside scan data, which we never reach: SOS
+ * (0xFFDA) and EOI (0xFFD9) stop the scan first.
+ */
+function jpegDimensions(buf: Uint8Array): { w: number; h: number } | null {
+  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+  let off = 2;
+  while (off + 4 <= buf.length) {
+    // Skip 0xFF fill bytes, then read the marker byte.
+    while (off < buf.length && buf[off] === 0xff) off++;
+    if (off >= buf.length) return null;
+    const marker = buf[off];
+    if (marker === 0xd9 || marker === 0xda) return null;
+    if (off + 3 >= buf.length) return null;
+    const len = (buf[off + 1] << 8) | buf[off + 2];
+    if (len < 2) return null;
+    if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+      if (off + 8 >= buf.length) return null;
+      const h = (buf[off + 4] << 8) | buf[off + 5];
+      const w = (buf[off + 6] << 8) | buf[off + 7];
+      return { w, h };
+    }
+    off += 1 + len;
+  }
+  return null;
+}
 
 function toBase64(buf: ArrayBuffer): string {
   const bytes = new Uint8Array(buf);
@@ -75,9 +115,10 @@ Deno.serve(async (req) => {
         503,
       );
     }
-    // Fetch the image ourselves (the client passes a Commons file URL)
-    // and send it to gpt-4o as base64, so the review does not depend on
-    // the AI provider being able to reach Commons directly.
+    // Fetch the image ourselves (the client passes a Storage public URL
+    // or a Commons file URL) and send it to gpt-4o as base64, so the
+    // review does not depend on the AI provider being able to reach
+    // the host directly.
     const imgRes = await fetch(fileUrl, { headers: { "User-Agent": "OpinionWall-PortraitReview/1.0" } });
     if (!imgRes.ok) {
       return json({ error: "Could not fetch the portrait image." }, 502);
@@ -91,6 +132,16 @@ Deno.serve(async (req) => {
     // paying to send it to the vision model.
     if (buf.byteLength > 10 * 1024 * 1024) {
       return json({ error: "Portrait image is too large to review." }, 400);
+    }
+    // FIXED SIZE (Li, 2026-12-06 22:11): exactly 1200 x 1600 px.
+    // A parseable JPEG of the wrong size fails here, before any AI
+    // call. An unparseable file falls through to the AI check.
+    const dims = jpegDimensions(new Uint8Array(buf));
+    if (dims && (dims.w !== 1200 || dims.h !== 1600)) {
+      return json({
+        pass: false,
+        reasons: [`Portrait must be exactly 1200 × 1600 px (this file is ${dims.w} × ${dims.h}).`],
+      });
     }
     const dataUrl = `data:${contentType || "image/jpeg"};base64,${toBase64(buf)}`;
     const res = await fetch("https://api.openai.com/v1/chat/completions", {

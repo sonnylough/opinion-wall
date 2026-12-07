@@ -39,7 +39,7 @@ import { useApp } from "@/lib/store";
 import { getDisplayName } from "@/lib/device";
 import { collapseFor } from "@/lib/moderation";
 import AdPlayer, { AdKind, pickAd, preloadAds } from "./AdPlayer";
-import { RADAR_DIMS } from "./RadarChart";
+import { RADAR_DIMS, DIM_KEY } from "./RadarChart";
 
 export type SourceType = "" | "official-media" | "court";
 
@@ -294,12 +294,12 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
       {rebutting && (
         <div style={{ display: "flex", alignItems: "flex-start", gap: 8, background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 8, padding: "8px 10px", fontSize: 13, lineHeight: 1.5, marginBottom: 12 }}>
           <span style={{ flex: 1, minWidth: 0 }}>
-            ↪ Rebutting @{rebutting.author}: “{rebutting.snippet}”
+            {t("rebuttingLabel").replace("{author}", rebutting.author).replace("{text}", rebutting.snippet)}
           </span>
           <button
             type="button"
             onClick={() => onClearRebutting?.()}
-            aria-label="Cancel rebuttal"
+            aria-label={t("cancelRebuttal")}
             style={{ background: "none", border: "none", cursor: "pointer", fontSize: 14, color: "#6b7280", padding: 0, lineHeight: 1.4 }}
           >
             ✕
@@ -413,7 +413,7 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
             return (
               <label key={d} style={{ display: "flex", gap: 5, alignItems: "center", cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.45 : 1 }}>
                 <input type="checkbox" checked={checked} disabled={disabled} onChange={() => toggleDim(d)} />
-                {d}
+                {t(DIM_KEY[d])}
               </label>
             );
           })}

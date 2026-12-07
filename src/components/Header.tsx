@@ -81,7 +81,8 @@ export default function Header() {
               <div
                 role="dialog"
                 aria-label={t("language")}
-                style={{ position: "absolute", right: rtl ? undefined : 0, left: rtl ? 0 : undefined, top: "110%", width: 600, maxWidth: "calc(100vw - 32px)", background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, boxShadow: "0 10px 30px rgba(0,0,0,.15)", padding: 16, zIndex: 60 }}
+                className={rtl ? "ow-lang-panel ow-lang-panel-rtl" : "ow-lang-panel"}
+                style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, boxShadow: "0 10px 30px rgba(0,0,0,.15)", padding: 16, zIndex: 60 }}
               >
                 <div className="ow-lang-grid">
                   {LANG_ORDER.map((code) => {
@@ -101,8 +102,8 @@ export default function Header() {
                           fontWeight: active ? 700 : 400,
                         }}
                       >
-                        <span style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.native}</span>
-                        <span style={{ display: "block", fontSize: 12, color: active ? "rgba(255,255,255,.75)" : "#6b7280", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.label}</span>
+                        <span className="ow-lang-name" style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.native}</span>
+                        <span className="ow-lang-label" style={{ display: "block", fontSize: 12, color: active ? "rgba(255,255,255,.75)" : "#6b7280", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.label}</span>
                         {active && <span style={{ display: "block", fontSize: 12, lineHeight: 1.4 }}>✓</span>}
                       </button>
                     );
@@ -179,28 +180,28 @@ export default function Header() {
 }
 
 export function Footer() {
+  const { t } = useApp();
   // Compact footer (Li, 2026-12-06): <p> carries the browser's default
   // 1em top/bottom margins, which left a big gap between the donations
   // paragraph and the "Opinion Wall · opinionwall.net" line. Reset them
   // and use a single small flex gap instead.
+  // Badge: no whiteSpace nowrap — the long text must wrap on phones
+  // instead of overflowing and getting cut off.
   return (
     <footer style={{ borderTop: "1px solid #e5e7eb", marginTop: 24, padding: "16px", fontSize: 13, color: "#6b7280", lineHeight: 1.5 }}>
       <div style={{ maxWidth: 1600, margin: "0 auto", display: "flex", flexDirection: "column", gap: 6 }}>
         <p style={{ margin: 0 }}>
-          All opinions expressed here are solely those of their individual authors and do not represent the views of this platform.
-          Nothing here is a verified factual claim unless accompanied by a cited official source.
-          This site is an interactive computer service; user-generated content is provided under the protection of Section 230 of the U.S. Communications Decency Act.
+          {t("footerDisclaimer")}
         </p>
         <p style={{ margin: 0 }}>
-          <span style={{ display: "inline-block", border: "1px solid #d97706", color: "#d97706", borderRadius: 999, padding: "4px 12px", fontWeight: 700, fontSize: 11, letterSpacing: "0.025em", whiteSpace: "nowrap" }}>
-            🛡 100% Independent &amp; Neutral · Zero Donations or Political Funding Accepted · Scores Cannot Be Bought.
+          <span style={{ display: "inline-block", border: "1px solid #d97706", color: "#d97706", borderRadius: 999, padding: "4px 12px", fontWeight: 700, fontSize: 11, letterSpacing: "0.025em" }}>
+            {t("footerBadge")}
           </span>
         </p>
         <p style={{ margin: 0 }}>
-          This platform does not accept donations or funding of any kind, in order to remain neutral and independent.
-          To remain neutral, this platform does not accept or play any political advertising.
+          {t("footerDonations")}
         </p>
-        <p style={{ margin: 0 }}>Opinion Wall · opinionwall.net · Operated in the United States, U.S. law applies.</p>
+        <p style={{ margin: 0 }}>{t("footerOperated")}</p>
       </div>
     </footer>
   );

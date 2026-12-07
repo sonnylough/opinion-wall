@@ -19,19 +19,22 @@ export default function RebuttalThread({
   reasonId: string;
   parentStance: "positive" | "negative";
 }) {
-  const { rebuttals, addRebuttalTo, lang } = useApp();
+  const { rebuttals, addRebuttalTo, lang, t } = useApp();
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState("");
+  const [msgOk, setMsgOk] = useState(false);
   // Support follow-ups only (see header comment).
   const list = rebuttals.filter((r) => r.reasonId === reasonId && r.kind === "support");
 
   const submit = async () => {
     setMsg("");
+    setMsgOk(false);
     const err = await addRebuttalTo(reasonId, "support", text);
     if (err) { setMsg(err); return; }
     setText("");
-    setMsg("Follow-up posted.");
+    setMsg(t("followupPosted"));
+    setMsgOk(true);
   };
 
   return (
@@ -41,9 +44,9 @@ export default function RebuttalThread({
           {r.anonymous ? <GhostAvatar size={20} /> : <UserAvatar name={r.author} size={20} />}
           <div style={{ minWidth: 0 }}>
             <span style={{ fontWeight: 700, marginRight: 6 }}>
-              {r.kind === "support" ? "▲ Support" : "◆ Rebuttal"}
+              {r.kind === "support" ? t("supportKind") : t("rebuttalKind")}
             </span>
-            <span style={{ color: "#6b7280" }}>{r.anonymous ? "Anonymous" : r.author}</span>
+            <span style={{ color: "#6b7280" }}>{r.anonymous ? t("anonLabel") : r.author}</span>
             <span style={{ color: "#9ca3af" }}> · {new Date(r.createdAt).toLocaleDateString(lang === "zh-CN" || lang === "zh-TW" ? "zh-CN" : "en-US")}</span>
             <p style={{ margin: "2px 0 0", lineHeight: 1.5 }}>{r.text}</p>
           </div>
@@ -54,29 +57,29 @@ export default function RebuttalThread({
           onClick={() => setOpen(true)}
           style={{ background: "none", border: "none", color: "#2563eb", cursor: "pointer", fontSize: 13, padding: 0 }}
         >
-          💬 {list.length ? `Reply (${list.length})` : "Reply — support"}
+          {list.length ? t("followupReply").replace("{n}", String(list.length)) : t("followupReplyEmpty")}
         </button>
       ) : (
         <div>
           <div style={{ fontSize: 13, marginBottom: 6, color: "#374151" }}>
-            ▲ Support — add a short note agreeing with this post. To argue against it, use the ⚔️ Rebut button below the post instead.
+            {t("supportHint")}
           </div>
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Write your follow-up… (3–500 characters)"
+            placeholder={t("followupPlaceholder")}
             rows={2}
             style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 13, resize: "vertical" }}
           />
           <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
             <button onClick={submit} style={{ padding: "6px 14px", borderRadius: 8, border: "none", background: "#111827", color: "#fff", fontWeight: 600, cursor: "pointer", fontSize: 13 }}>
-              Post follow-up
+              {t("followupPost")}
             </button>
             <button onClick={() => setOpen(false)} style={{ padding: "6px 14px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", cursor: "pointer", fontSize: 13 }}>
-              Cancel
+              {t("cancelEdit")}
             </button>
           </div>
-          {msg && <p style={{ fontSize: 13, margin: "6px 0 0", color: msg.includes("posted") ? "#15803d" : "#dc2626" }}>{msg}</p>}
+          {msg && <p style={{ fontSize: 13, margin: "6px 0 0", color: msgOk ? "#15803d" : "#dc2626" }}>{msg}</p>}
         </div>
       )}
     </div>

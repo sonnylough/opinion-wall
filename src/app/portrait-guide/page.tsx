@@ -8,10 +8,9 @@
 // changes the person's identity, no fake news scenes (protests,
 // courtrooms, war, historical events). AI portraits must be
 // text-to-image only — never redraw a copyrighted news photograph.
-// Specs: 1:1 square or 3:4 portrait, face 50%+ of the frame, minimum
-// 512 x 512 px for upload (the 3:4 detail display needs 960 x 1280
-// px), recommended 1200 x 1600 px or larger, JPEG/PNG/WebP, max 5MB,
-// no watermark, no text. The example images show a fictional person
+// Specs (FIXED, Li 2026-12-06 22:11): 3:4 portrait only, face 50%+
+// of the frame, exactly 1200 x 1600 px, JPEG only, max 5MB, no
+// watermark, no text. The example images show a fictional person
 // created for this guide, not a real leader.
 
 "use client";
@@ -22,7 +21,6 @@ import { useApp } from "@/lib/store";
 const SPECS = [
   "guideSpecAspect",
   "guideSpecMin",
-  "guideSpecRec",
   "guideSpecFormat",
   "guideSpecStyle",
   "guideSpecFrame",

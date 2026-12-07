@@ -53,6 +53,38 @@ input, textarea { font-family: inherit; }
 @media (max-width: 640px) {
   .ow-lang-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+/* Language panel positioning: desktop anchors to the Language button
+   (absolute, right edge, 600 wide, like the Muse version). On phones
+   the button is NOT at the viewport's right edge (Login + hamburger
+   sit to its right), so an absolute panel overflows left off-screen —
+   switch to fixed, inset 16px, just below the sticky header (mobile
+   header is ~76px tall, so top 84px clears it). */
+.ow-lang-panel {
+  position: absolute;
+  right: 0;
+  top: 110%;
+  width: 600px;
+  max-width: calc(100vw - 32px);
+}
+.ow-lang-panel-rtl { left: 0; right: auto; }
+@media (max-width: 640px) {
+  .ow-lang-panel {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    width: auto;
+    max-width: none;
+    top: 84px;
+  }
+  .ow-lang-panel-rtl { left: 16px; right: 16px; }
+  /* Language names must show in full on phones: let both lines wrap
+     instead of truncating with an ellipsis ("Simplified Chin…"). */
+  .ow-lang-name, .ow-lang-label {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+}
 /* Leader board grid: desktop 10 per row, large tablet 8, tablet 6,
    small 4, phone 3. */
 .ow-board {

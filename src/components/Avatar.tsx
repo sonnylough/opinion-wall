@@ -115,6 +115,16 @@ export function DirectFlagImg({ src, alt }: { src: string; alt: string }) {
 // golden shimmer (subtle by design, "泛着金光, 不要太明显").
 // cyan = max(0, −lean) — the lower the share, the stronger the cold
 // cyan underlight (strong and dramatic, the reference image's effect).
+// At full negative (Li, 2026-12-06 21:55: "光的范围还要扩大, 一直照到
+// 他脸上, 然后上面变暗") the cyan cone GROWS with the cyan strength —
+// wider, taller, its centre rising so the light washes the whole face —
+// and a top-dark shade fades in above it. Geometry interpolates
+// continuously with cyan (no thresholds): at cyan 0 the cone is the
+// narrow 65%×42% @ 105% chin light; at cyan 1 it is 100%×85% @ 70%,
+// covering the face, with the top darkened to ~0.7 for a horror
+// atmosphere (Li, 2026-12-06 21:56: "营造出恐怖的氛围").
+// (v2/v2.1 tried a low concentrated underlight + eye band instead;
+// Li 2026-12-06 22:17 judged this v1 wash "明显更好" — reverted.)
 // A soft white default spotlight is always on, so every portrait is lit
 // and the homepage stays dramatic; the gold/cyan tints fade in smoothly
 // on top of it. 0 votes → share 50 → neutral white only. 0.7s
@@ -135,7 +145,10 @@ function lightFilterFor(posShare?: number, totalVotes?: number): string | undefi
   }
   if (lean < 0) {
     const c = -lean;
-    return `contrast(${(1 + 0.3 * c).toFixed(2)}) brightness(${(1 - 0.15 * c).toFixed(2)}) saturate(${(1 - 0.5 * c).toFixed(2)})`;
+    // Horror underlight at full negative (Li, 2026-12-06 21:56: "营造出
+    // 恐怖的氛围"): harsher contrast, darker and colder than the old
+    // 1.3 / 0.85 / 0.5 — the face goes pale, hard and ghostly.
+    return `contrast(${(1 + 0.45 * c).toFixed(2)}) brightness(${(1 - 0.22 * c).toFixed(2)}) saturate(${(1 - 0.65 * c).toFixed(2)})`;
   }
   return undefined;
 }
@@ -150,6 +163,16 @@ function StageLight({ posShare, totalVotes }: { posShare?: number; totalVotes?: 
   // Cyan cone: strong and dramatic; opacity grows as the share drops.
   const cc = (0.3 + 0.6 * cyan).toFixed(2);
   const cm = (0.1 + 0.25 * cyan).toFixed(2);
+  // Cyan cone geometry grows with the negative lean (Li, 2026-12-06):
+  // narrow chin light at cyan 0 → wide face-covering wash at cyan 1.
+  const cw = (65 + 35 * cyan).toFixed(0);
+  const ch = (42 + 43 * cyan).toFixed(0);
+  const cy = (105 - 35 * cyan).toFixed(0);
+  // Top-dark shade: fades in with the cyan strength, darkening the top
+  // of the portrait while the underlight climbs the face. At full
+  // negative it reaches 0.7 — the top goes properly dark for the
+  // horror atmosphere (Li, 2026-12-06 21:56).
+  const td = (0.7 * cyan).toFixed(2);
   return (
     <>
       {/* White default spotlight — always on. */}
@@ -172,14 +195,27 @@ function StageLight({ posShare, totalVotes }: { posShare?: number; totalVotes?: 
           }}
         />
       )}
-      {/* Cyan bottom cone — fades in as the share leans negative. */}
+      {/* Cyan bottom cone — fades in as the share leans negative, and
+          grows to cover the face as the negative lean deepens. */}
       {cyan > 0 && (
         <span
           aria-hidden
           style={{
             position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
             mixBlendMode: "screen", transition: "opacity 0.7s",
-            background: `radial-gradient(ellipse 65% 42% at 50% 105%, rgba(165, 243, 252, ${cc}) 0%, rgba(34, 211, 238, ${cm}) 45%, transparent 75%)`,
+            background: `radial-gradient(ellipse ${cw}% ${ch}% at 50% ${cy}%, rgba(165, 243, 252, ${cc}) 0%, rgba(34, 211, 238, ${cm}) 45%, transparent 75%)`,
+          }}
+        />
+      )}
+      {/* Top-dark shade — darkens the top of the portrait as the cyan
+          underlight climbs the face (full negative only). */}
+      {cyan > 0 && (
+        <span
+          aria-hidden
+          style={{
+            position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
+            transition: "opacity 0.7s",
+            background: `linear-gradient(to bottom, rgba(8, 12, 28, ${td}) 0%, transparent 55%)`,
           }}
         />
       )}
@@ -212,7 +248,9 @@ export function LeaderPhoto({
   const [failed, setFailed] = useState(false);
   const label = lang === "zh-TW" ? toTraditional(nameZh) : lang === "zh-CN" ? nameZh : name;
   const src = photoFile
-    ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(photoFile)}?width=${imgWidth}`
+    ? photoFile.startsWith("http")
+      ? photoFile // Supabase Storage URL for a locally uploaded portrait (Li, 2026-12-06)
+      : `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(photoFile)}?width=${imgWidth}`
     : undefined;
   const gradeColor: Record<string, string> = { S: "#d4af37", A: "#c0c0c0", B: "#cd7f32", C: "#9ca3af", "?": "#9ca3af" };
   return (
@@ -289,6 +327,7 @@ export function LeaderPhoto({
           </span>
         )
       )}
+
     </span>
   );
 }

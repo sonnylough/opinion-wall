@@ -99,6 +99,32 @@ export function votesFromPosts(list: Post[]): { pos: number; neg: number } {
   return { pos, neg };
 }
 
+/** Live vote units per radar dimension, keyed by the English dim label. */
+export type DimVotes = Record<string, { pos: number; neg: number }>;
+
+/**
+ * Per-dimension vote units (Li, 2026-12-06: opponents can attack one
+ * dimension — e.g. bad diplomacy pulls only Diplomacy down, not the
+ * whole hexagon). Same per-post math as votesFromPosts; a post tagged
+ * with 2 dimensions argues about both, so its full contribution counts
+ * toward each. Dimensions with no tagged posts stay neutral (50).
+ */
+export function dimVotesFromPosts(list: Post[]): DimVotes {
+  const out: DimVotes = {};
+  for (const p of list) {
+    if (!p.dims || p.dims.length === 0) continue;
+    const pPos = p.stance === "positive" ? 1 + p.likes : p.dislikes;
+    const pNeg = p.stance === "positive" ? p.dislikes : 1 + p.likes;
+    for (const d of p.dims) {
+      const cur = out[d] ?? { pos: 0, neg: 0 };
+      cur.pos += pPos;
+      cur.neg += pNeg;
+      out[d] = cur;
+    }
+  }
+  return out;
+}
+
 /** Live vote units for one leader, from the board-counts fetch. */
 export type BoardCount = { pos: number; neg: number };
 

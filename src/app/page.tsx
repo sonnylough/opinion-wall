@@ -36,7 +36,7 @@ function LeaderCard({ leader, pos, neg, sort }: { leader: Leader; pos: number; n
   const metric =
     sort === "heat" ? (
       <div style={{ fontSize: 13, color: "#dc2626", fontWeight: 600, marginTop: 4 }}>
-        🔥 {total} {t("interactions")}
+        {t("heatValue").replace("{n}", String(total))}
       </div>
     ) : sort === "positive" ? (
       <div style={{ fontSize: 13, color: "#16a34a", fontWeight: 600, marginTop: 4 }}>
