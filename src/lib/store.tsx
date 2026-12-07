@@ -622,9 +622,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setLeaderDbReady((m) => ({ ...m, [slug]: true }));
     const leaderId = leaderRow.id as string;
 
+    // Wall query (Li, 2026-12-07): NO accounts() embed here. The anon
+    // role has no SELECT grant on accounts, so embedding it 403s the
+    // WHOLE query (42501) and the wall shows 0 posts to every logged-out
+    // visitor — while the posts sit in the DB as published. Display
+    // names are resolved below from the local session instead (own
+    // posts show your name, everyone else's shows "Member" — the embed
+    // never resolved other users' names anyway, accounts RLS is
+    // self-read only). Same for the rebuttals query below.
     const { data: reasons } = await supabase
       .from("reasons")
-      .select("*, accounts(display_name)")
+      .select("*")
       .eq("leader_id", leaderId)
       .eq("status", "published")
       .order("created_at", { ascending: false });
@@ -652,7 +660,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       const { data: rebs } = await supabase
         .from("rebuttals")
-        .select("*, accounts(display_name)")
+        .select("*")
         .in("reason_id", reasonIds)
         .order("created_at", { ascending: true });
       rebuttalList = (rebs || []).map((r) => ({
@@ -661,7 +669,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         kind: r.kind as "support" | "rebuttal",
         text: r.text as string,
         author: r.account_id
-          ? ((r.accounts as { display_name?: string } | null)?.display_name || "Member")
+          ? (user && r.account_id === user.id ? user.name : "Member")
           : `Anonymous #${String(r.device_hash || "").replace(/[^a-zA-Z0-9]/g, "").slice(-4) || "0000"}`,
         anonymous: !r.account_id,
         createdAt: new Date(r.created_at as string).getTime(),
@@ -724,7 +732,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         stance: r.stance as "positive" | "negative",
         text: r.text as string,
         author: r.account_id
-          ? ((r.accounts as { display_name?: string } | null)?.display_name || "Member")
+          ? (user && r.account_id === user.id ? user.name : "Member")
           : anonAuthor,
         anonymous: !r.account_id,
         likes: m.likes,
