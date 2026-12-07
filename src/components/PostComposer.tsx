@@ -59,8 +59,35 @@ const COURT_HOSTS = [
   "courtlistener.com", "law.cornell.edu", "justia.com",
   "findlaw.com", "casetext.com", "uksc.uk",
 ];
+// Redirect wrappers hide the real source: Meta's link shim (l.meta.ai,
+// l.facebook.com), Google's redirect (?q=) and similar carry the target
+// URL-encoded in a query parameter. Unwrap it (up to 2 levels) and detect
+// on the inner URL instead — otherwise a pasted Reuters link copied from
+// Facebook/WhatsApp shows up as "l.meta.ai" and detects as nothing.
+// Pure shorteners (t.co, bit.ly) don't carry the target in the URL, so
+// those genuinely cannot be detected without fetching.
+const REDIRECT_HOSTS = ["l.meta.ai", "lm.facebook.com", "l.facebook.com", "www.google.com", "google.com"];
+function unwrapRedirect(url: string): string {
+  let current = url.trim();
+  for (let i = 0; i < 2; i++) {
+    let inner = "";
+    try {
+      const u = new URL(/^https?:\/\//i.test(current) ? current : `https://${current}`);
+      const host = u.hostname.toLowerCase().replace(/^www\./, "");
+      const isRedirect = REDIRECT_HOSTS.some((d) => host === d || host.endsWith(`.${d}`));
+      if (!isRedirect) break;
+      inner = u.searchParams.get("u") || u.searchParams.get("url") || u.searchParams.get("q") || "";
+    } catch {
+      break;
+    }
+    if (!inner) break;
+    current = inner;
+  }
+  return current;
+}
+
 function detectSourceType(url: string): SourceType {
-  const v = url.trim();
+  const v = unwrapRedirect(url);
   if (!v) return "";
   let host = "";
   try {
@@ -152,12 +179,11 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
       : st === "court" ? t("sourceTypeCourt")
         : t("sourceTypeNone");
 
-  // The post buttons pass their stance explicitly: setStance() is async,
-  // so calling it and then submit() in the same click would still submit
-  // with the OLD stance from the closure (the green/red pair used to lie
-  // about which side the post would land on).
-  const submit = async (stanceOverride?: "positive" | "negative") => {
-    const finalStance = stanceOverride ?? stance;
+  // The single post button posts with the stance in state (picked by the
+  // 👍/👎 radio, forced to the opposite camp during a rebuttal) — the
+  // button never chooses the stance itself.
+  const submit = async () => {
+    const finalStance = stance;
     setError("");
     if (text.trim().length < 10) { setError("Please write at least 10 characters."); return; }
     if (overLimit) { setError(`Posts are limited to ${limit} characters for your account.`); return; }
@@ -190,11 +216,6 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
     // one main post; the composer goes back to a plain independent post).
     if (rebutting) onClearRebutting?.();
     window.setTimeout(() => setDone(false), 4000);
-  };
-
-  const btnBase: React.CSSProperties = {
-    flex: 1, padding: "12px 10px", borderRadius: 10, border: "none",
-    fontSize: 15, fontWeight: 700, cursor: "pointer",
   };
 
   return (
@@ -343,32 +364,23 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
         </button>
       )}
 
-      {/* Muse v74 buttons: logged-in users get the green/red pair.
-          Anonymous users get ONE stance button — grey and locked until
-          the 15s ad is watched, then it turns green (positive) or red
-          (negative) and becomes clickable.
-          Rebuttal (Li, 2026-12-06): the stance is FORCED to the opposite
-          camp, so showing both buttons is a trap — the red one would look
-          like it posts negative while the post lands positive. A rebuttal
-          gets ONE button, the forced stance only: just post directly. */}
+      {/* ONE post button for everyone (Li, 2026-12-06 — the green/red
+          pair was a logic bug: the stance is already picked by the
+          👍/👎 radio above, so two buttons that also pick the stance
+          are redundant and confusing — which one posts? The Muse v74
+          version has ONE button and this now matches it. The button
+          just posts with the stance in state: picked by the radio, or
+          forced to the opposite camp during a rebuttal.
+          Anonymous users get the same single button — grey and locked
+          until the 15s ad is watched, then it turns green (positive)
+          or red (negative) and becomes clickable. */}
       {isMember ? (
-        rebutting ? (
-          <button
-            onClick={() => void submit(rebutting.stance === "positive" ? "negative" : "positive")}
-            style={{ display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none", background: rebutting.stance === "positive" ? "#dc2626" : "#16a34a", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 14 }}
-          >
-            {rebutting.stance === "positive" ? t("postNegative") : t("postPositive")}
-          </button>
-        ) : (
-          <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
-            <button onClick={() => { setStance("positive"); void submit("positive"); }} style={{ ...btnBase, background: "#16a34a", color: "#fff" }}>
-              {t("postPositive")}
-            </button>
-            <button onClick={() => { setStance("negative"); void submit("negative"); }} style={{ ...btnBase, background: "#dc2626", color: "#fff" }}>
-              {t("postNegative")}
-            </button>
-          </div>
-        )
+        <button
+          onClick={() => void submit()}
+          style={{ display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none", background: stance === "positive" ? "#16a34a" : "#dc2626", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 14 }}
+        >
+          {stance === "positive" ? t("postPositive") : t("postNegative")}
+        </button>
       ) : (
         <button
           onClick={() => void submit()}
