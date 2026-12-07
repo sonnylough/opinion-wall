@@ -15,6 +15,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useApp, countryName } from "@/lib/store";
+import { autoReviewNomination } from "@/lib/supabase";
 import { LEADERS, subdivisionOf, subdivName } from "@/data/leaders";
 import { FlagImg } from "@/components/Avatar";
 
@@ -175,11 +176,25 @@ export default function SubmitPage() {
     const check = await verifyFigure(value, lockedCountry, lockedState, t);
     if (check.error || !check.data) { setMsg(check.error || "Verification failed."); setBusy(false); return; }
     setChecked(check.data);
-    const err = await submitNominationTo(check.data.name, check.data.wikiUrl, check.data.qid);
+    const checkedData = check.data;
+    const res = await submitNominationTo(checkedData.name, checkedData.wikiUrl, checkedData.qid);
     setBusy(false);
-    if (err) { setMsg(err); return; }
-    setMsg(`Submitted for review: ${check.data.name} (${check.data.qid}). Valid nominations earn +20 points; 5 valid nominations certify you as a Contributor.`);
+    if (res.error) { setMsg(res.error); return; }
+    // Auto-review (Li, 2026-12-07): clear cases are approved AND
+    // added to the directory automatically; anything ambiguous stays
+    // pending for the owner. Fire-and-forget — if the function is
+    // slow or unavailable, the nomination still counts as submitted
+    // and the owner reviews it in /admin. Only overwrite the message
+    // when the auto-review answers quickly.
+    setMsg(`Submitted for review: ${checkedData.name} (${checkedData.qid}). Valid nominations earn +20 points; 5 valid nominations certify you as a Contributor.`);
     setValue("");
+    if (res.id) {
+      void autoReviewNomination(res.id, checkedData.qid).then((auto) => {
+        if (auto.unavailable || !auto.auto || !auto.slug) return;
+        setMsg(`Added to the directory: ${checkedData.name} — ${auto.slug}. You earned +20 points.`);
+        setValue("");
+      });
+    }
   };
 
   return (

@@ -9,9 +9,21 @@
 //   (4) any fake news-scene background (protest, courtroom, war,
 //       historical event).
 // It returns { pass, reasons[] } — reasons lists what failed (empty
-// when it passes). The AI never approves or rejects by itself: the
-// owner still makes the final call in approve_portrait, and the
-// +10 portrait points are awarded only on approval.
+// when it passes).
+//
+// AUTO-APPROVE (Li, 2026-12-07): when the caller passes a
+// suggestion_id AND the AI check passes AND the dimension gate
+// passes, the function approves the portrait itself with service-role
+// writes — replicating approve_portrait's effects directly (set
+// leaders.photo_url / photo_license / photo_contributor, set the
+// suggestion approved, award +10 points, write an admin_activity
+// row) — and returns { pass: true, auto_approved: true, slug }.
+// The owner never has to click Approve for a clear portrait. On AI
+// fail / uncertain / unavailable, or when the dimension gate fails,
+// the suggestion stays pending for the owner (fail-safe to human).
+// An INCONCLUSIVE AI answer (unparseable JSON) never auto-approves —
+// it returns pass: true with auto_approved: false and an auto_note,
+// so the owner still reviews it.
 //
 // FIXED SPEC (Li, 2026-12-06 22:11): portraits must be exactly
 // 1200 x 1600 px, JPEG only. The function checks JPEG dimensions
@@ -28,9 +40,12 @@
 // Without the key the function answers 503 and the owner reviews the
 // portrait manually — a missing key never blocks an approval.
 //
-// Called from the browser (owner only) via
+// Called from the browser (owner only, and from the upload page after
+// a successful suggest) via
 // supabase.functions.invoke("review-portrait",
-//   { body: { file_url, leader_name } }).
+//   { body: { file_url, leader_name, suggestion_id? } }).
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -96,6 +111,10 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const fileUrl = String(body?.file_url || "").trim();
     const leaderName = String(body?.leader_name || "").trim();
+    // suggestion_id (optional): when present AND the checks pass, the
+    // portrait is auto-approved server-side (Li, 2026-12-07). The
+    // caller passes the id it got back from suggest_portrait.
+    const suggestionId = String(body?.suggestion_id || "").trim() || null;
     if (!fileUrl || !leaderName) {
       return json({ error: "file_url and leader_name are required." }, 400);
     }
@@ -171,20 +190,147 @@ Deno.serve(async (req) => {
     try {
       d = JSON.parse(content);
     } catch {
-      // Unparseable answer: fail open — the owner makes the final call.
-      return json({ pass: true, reasons: ["AI review inconclusive; owner review applies."] });
+      // Unparseable answer: fail open for the OWNER's call, but NEVER
+      // auto-approve an inconclusive review — the owner still reviews it.
+      return json({
+        pass: true,
+        reasons: ["AI review inconclusive; owner review applies."],
+        auto_approved: false,
+        auto_note: "AI review inconclusive; owner review applies.",
+      });
     }
     if (typeof d.pass !== "boolean") {
-      return json({ pass: true, reasons: ["AI review inconclusive; owner review applies."] });
+      return json({
+        pass: true,
+        reasons: ["AI review inconclusive; owner review applies."],
+        auto_approved: false,
+        auto_note: "AI review inconclusive; owner review applies.",
+      });
     }
     const reasons = Array.isArray(d.reasons)
       ? d.reasons.filter((r) => typeof r === "string").map((r) => r.slice(0, 200))
       : [];
-    return json({ pass: d.pass, reasons: d.pass ? [] : reasons });
+    if (!d.pass) return json({ pass: false, reasons, auto_approved: false });
+    // PASS — auto-approve when a suggestion id was given (Li,
+    // 2026-12-07). Without one (owner's manual AI check with no
+    // suggestion in hand) the owner still approves in /admin.
+    if (!suggestionId) return json({ pass: true, reasons: [] });
+    return json(await autoApprove(suggestionId));
   } catch (e) {
     return json({ error: String(e?.message || e) }, 500);
   }
 });
+
+/**
+ * Auto-approve a pending portrait suggestion (Li, 2026-12-07).
+ * Replicates approve_portrait's effects directly with service-role
+ * writes — do NOT call the approve_portrait RPC, it requires an
+ * owner uid and this function runs as the service role. Returns the
+ * { pass, reasons, auto_approved, auto_note?, slug? } tail of the
+ * response. Any failure leaves the suggestion pending (fail-safe to
+ * human) with auto_note saying why.
+ */
+async function autoApprove(suggestionId: string) {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  if (!supabaseUrl || !serviceKey) {
+    return {
+      pass: true,
+      reasons: [],
+      auto_approved: false,
+      auto_note: "Auto-approval is not configured on the server.",
+    };
+  }
+  const supabase = createClient(supabaseUrl, serviceKey);
+  const { data: sugg } = await supabase
+    .from("portrait_suggestions")
+    .select("id, leader_id, photo_file, license, suggested_by, status")
+    .eq("id", suggestionId)
+    .maybeSingle();
+  if (!sugg || sugg.status !== "pending") {
+    return {
+      pass: true,
+      reasons: [],
+      auto_approved: false,
+      auto_note: "Suggestion not found or already reviewed.",
+    };
+  }
+  const { data: leader } = await supabase
+    .from("leaders")
+    .select("slug, name_en")
+    .eq("id", sugg.leader_id)
+    .maybeSingle();
+  if (!leader) {
+    return {
+      pass: true,
+      reasons: [],
+      auto_approved: false,
+      auto_note: "Leader not found.",
+    };
+  }
+  const { data: acc } = await supabase
+    .from("accounts")
+    .select("display_name")
+    .eq("id", sugg.suggested_by)
+    .maybeSingle();
+  const { error: approveErr } = await supabase
+    .from("portrait_suggestions")
+    .update({ status: "approved" })
+    .eq("id", suggestionId)
+    .eq("status", "pending");
+  if (approveErr) {
+    return {
+      pass: true,
+      reasons: [],
+      auto_approved: false,
+      auto_note: "Could not mark the suggestion approved.",
+    };
+  }
+  await supabase
+    .from("leaders")
+    .update({
+      photo_url: sugg.photo_file,
+      photo_license: sugg.license,
+      photo_contributor: acc?.display_name || null,
+    })
+    .eq("id", sugg.leader_id);
+  // +10 points — same effects as award_points('portrait', 10):
+  // contribution_events row + accounts points/xp. RPC first, direct
+  // writes only if the RPC call fails.
+  const { error: awardErr } = await supabase.rpc("award_points", {
+    p_account_id: sugg.suggested_by,
+    p_kind: "portrait",
+    p_points: 10,
+    p_reason_id: null,
+    p_note: "Portrait approved (PD/CC0/CC BY/AI-generated)",
+  });
+  if (awardErr) {
+    await supabase.from("contribution_events").insert({
+      account_id: sugg.suggested_by,
+      kind: "portrait",
+      points: 10,
+      reason_id: null,
+      note: "Portrait approved (PD/CC0/CC BY/AI-generated)",
+    });
+    const { data: acc0 } = await supabase
+      .from("accounts")
+      .select("points, xp")
+      .eq("id", sugg.suggested_by)
+      .maybeSingle();
+    await supabase
+      .from("accounts")
+      .update({ points: (acc0?.points ?? 0) + 10, xp: (acc0?.xp ?? 0) + 10 })
+      .eq("id", sugg.suggested_by);
+  }
+  await supabase.from("admin_activity").insert({
+    kind: "portrait_approved",
+    actor: "auto",
+    summary: `Auto-approved portrait: ${leader.name_en} (${leader.slug})`,
+    target_type: "leader",
+    target_slug: leader.slug,
+  });
+  return { pass: true, reasons: [], auto_approved: true, slug: leader.slug };
+}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

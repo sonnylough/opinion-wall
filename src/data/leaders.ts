@@ -23,7 +23,48 @@ export type Leader = {
   cons: number; // seed con votes
   photoFile?: string; // Wikimedia Commons filename (250px thumb)
   org?: boolean;
+  /** DB-added leaders only: the date the row was created (ISO date).
+   * Used by addedDate so a leader added from the site surfaces at the
+   * top of Newest like a freshly seeded one (Li, 2026-12-07). */
+  addedAt?: string;
 };
+
+/**
+ * Map one leaders-table row to a Leader object (DB-driven roster,
+ * Li 2026-12-07: leaders added from /admin or auto-review live in
+ * the DB, not in leaders.ts). Static rows keep their seed pros/cons;
+ * DB rows start at 0/0 — live votes come from the reasons table.
+ */
+export function leaderFromDbRow(r: {
+  slug: string;
+  name_en: string;
+  name_zh: string | null;
+  country_code: string;
+  country_en: string;
+  country_zh: string | null;
+  continent: string;
+  role_en: string;
+  role_zh: string | null;
+  photo_url: string | null;
+  created_at: string | null;
+}): Leader {
+  return {
+    slug: r.slug,
+    nameEn: r.name_en,
+    nameZh: r.name_zh || r.name_en,
+    countryCode: r.country_code,
+    countryEn: r.country_en,
+    countryZh: r.country_zh || r.country_en,
+    continent: r.continent,
+    roleEn: r.role_en,
+    roleZh: r.role_zh || r.role_en,
+    pros: 0,
+    cons: 0,
+    photoFile: r.photo_url || undefined,
+    org: r.continent === "Global" || r.continent === "Regional",
+    addedAt: r.created_at ? r.created_at.slice(0, 10) : undefined,
+  };
+}
 
 export function gradeOf(l: Leader): "S" | "A" | "B" | "C" {
   const total = l.pros + l.cons;
@@ -751,19 +792,21 @@ const ADDED_AT: Record<string, string> = {
 };
 const LAUNCH_DATE = "2026-12-05";
 export function addedDate(l: Leader): string {
-  return ADDED_AT[l.slug] ?? LAUNCH_DATE;
+  return l.addedAt ?? ADDED_AT[l.slug] ?? LAUNCH_DATE;
 }
 
-export function boardLeaders(): Leader[] {
+export function boardLeaders(list: Leader[] = LEADERS): Leader[] {
   // Homepage board order = the Muse v74 board order, transcribed from
   // the user's Muse screenshots (first 40 cards). The Muse version's
   // full 380 order is not recorded anywhere, so positions 41+ follow
   // file order. Do NOT re-sort by seed totals: with all live votes at 0,
   // Heat / Positive-share sorts are stable and preserve this order.
-  const bySlug = new Map(LEADERS.map((l) => [l.slug, l]));
+  // DB-added leaders are appended after the static roster by the
+  // caller (store.allLeaders) and interleave in below like the rest.
+  const bySlug = new Map(list.map((l) => [l.slug, l]));
   const ordered = MUSE_ORDER.map((s) => bySlug.get(s)!).filter(Boolean);
   const seen = new Set(ordered.map((l) => l.slug));
-  const full = [...ordered, ...LEADERS.filter((l) => !seen.has(l.slug))];
+  const full = [...ordered, ...list.filter((l) => !seen.has(l.slug))];
   // The pinned US podium (first 6) stays fixed. The rest is interleaved
   // by nationality so the same country never sits next to itself — the
   // roster/file order bunched countries together (Li, 2026-12-06).

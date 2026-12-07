@@ -87,13 +87,22 @@ console.log(`OK: upserted ${unique.length} leaders by slug (${count ?? "?"} rows
 // votes, tags and rebuttals go with them — the FKs in schema.sql are
 // ON DELETE CASCADE, so deleting the leader row cascades. Run this seed
 // again after any future roster removal and the stale rows are pruned.
+//
+// NEVER delete admin-added leaders (Li, 2026-12-07): leaders added
+// from the site (/admin add, approve-and-add, auto-review) live ONLY
+// in the DB — they have no row in leaders.ts, so the stale-cleanup
+// below would delete them on the next seed run. admin_added = true
+// rows are always excluded from the stale set.
 const rosterSlugs = new Set(unique.map((p) => p.slug));
-const { data: existing, error: listError } = await supabase.from("leaders").select("slug");
+const { data: existing, error: listError } = await supabase.from("leaders").select("slug, admin_added");
 if (listError) {
   console.error("Seed cleanup failed (could not list leaders):", listError.message);
   process.exit(1);
 }
-const stale = (existing ?? []).map((r) => r.slug).filter((s) => !rosterSlugs.has(s));
+const stale = (existing ?? [])
+  .filter((r) => !r.admin_added)
+  .map((r) => r.slug)
+  .filter((s) => !rosterSlugs.has(s));
 if (stale.length) {
   const { error: delError } = await supabase.from("leaders").delete().in("slug", stale);
   if (delError) {

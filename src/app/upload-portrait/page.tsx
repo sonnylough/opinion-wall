@@ -14,22 +14,31 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { LEADERS, getLeader, type Leader } from "@/data/leaders";
+import { type Leader } from "@/data/leaders";
 import { useApp, leaderName } from "@/lib/store";
-import { supabase } from "@/lib/supabase";
+import { supabase, reviewPortrait } from "@/lib/supabase";
 import { getDeviceHash } from "@/lib/device";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const LICENSES = ["Public domain", "CC0", "CC BY", "CC BY-SA", "AI-generated"];
 
 function UploadPortraitInner() {
-  const { t, lang, user, suggestPortraitTo } = useApp();
+  const { t, lang, user, suggestPortraitTo, allLeaders } = useApp();
   const params = useSearchParams();
   const slugParam = params.get("leader") || "";
-  const [leader, setLeader] = useState<Leader | null>(() =>
-    slugParam ? getLeader(slugParam) ?? null : null,
-  );
-  const [badSlug, setBadSlug] = useState(slugParam !== "" && !getLeader(slugParam));
+  // Merged roster (Li, 2026-12-07): leaders added from the site live
+  // only in the DB, so the lookup runs against allLeaders() (static +
+  // DB). allLeaders starts as the static roster and grows when the DB
+  // load lands, so a DB-only slug resolves a moment after first paint
+  // instead of showing "invalid leader".
+  const [leader, setLeader] = useState<Leader | null>(null);
+  const [badSlug, setBadSlug] = useState(false);
+  useEffect(() => {
+    if (!slugParam) { setLeader(null); setBadSlug(false); return; }
+    const found = allLeaders.find((l) => l.slug === slugParam);
+    setLeader(found ?? null);
+    setBadSlug(!found);
+  }, [slugParam, allLeaders]);
   const [query, setQuery] = useState("");
   // Default license is AI-generated (Li, 2026-12-07): local upload is
   // for self-made images, usually AI-made; the old "Public domain"
@@ -134,19 +143,31 @@ function UploadPortraitInner() {
       return;
     }
     const { data } = supabase.storage.from("portraits").getPublicUrl(path);
-    const err = await suggestPortraitTo(leader.slug, data.publicUrl, license);
+    const res = await suggestPortraitTo(leader.slug, data.publicUrl, license);
     setBusy(false);
-    if (err) {
-      setError(err);
+    if (res.error) {
+      setError(res.error);
       return;
     }
     setDone(true);
     setMsg(t("uploadSuccess"));
+    // Auto-review (Li, 2026-12-07): the review-portrait function
+    // checks the image (1200×1600 JPEG gate + AI vision) and, when it
+    // passes, approves it on the spot — no owner click needed. When it
+    // does not pass, the portrait simply stays pending for review in
+    // /admin. Fire-and-forget; the upload already succeeded either way.
+    if (res.id) {
+      void reviewPortrait(data.publicUrl, leaderName(leader, lang), res.id).then((r) => {
+        if (!r.unavailable && r.auto_approved) {
+          setMsg(`${t("adminAutoApproved")} — ${t("uploadSuccess")}`);
+        }
+      });
+    }
   };
 
   const q = query.trim().toLowerCase();
   const matches = q
-    ? LEADERS.filter(
+    ? allLeaders.filter(
         (l) => l.nameEn.toLowerCase().includes(q) || l.nameZh.includes(query.trim()),
       ).slice(0, 8)
     : [];

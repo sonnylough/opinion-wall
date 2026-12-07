@@ -13,7 +13,7 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { LEADERS, boardLeaders, countriesOf, gradeFromVotes, shareFromVotes, scoreFromVotes, subdivisionOf, subdivName, addedDate, Leader } from "@/data/leaders";
+import { boardLeaders, countriesOf, gradeFromVotes, shareFromVotes, scoreFromVotes, subdivisionOf, subdivName, addedDate, Leader } from "@/data/leaders";
 import { useApp, leaderName, countryName } from "@/lib/store";
 import { toTraditional } from "@/lib/zh-tw";
 import { CONTINENTS, CONTINENT_ZH } from "@/lib/i18n";
@@ -92,8 +92,8 @@ function LeaderCard({ leader, pos, neg, sort }: { leader: Leader; pos: number; n
 // A state tile (e.g. California) links to /submit/?state=us-ca and the
 // nomination is locked to that state.
 function NominateTile({ countryCode, stateCode }: { countryCode?: string; stateCode?: string }) {
-  const { t, lang } = useApp();
-  const leader = countryCode ? LEADERS.find((l) => l.countryCode === countryCode) : undefined;
+  const { t, lang, allLeaders } = useApp();
+  const leader = countryCode ? allLeaders.find((l) => l.countryCode === countryCode) : undefined;
   const name = countryCode ? (leader ? countryName(leader, lang) : countryCode) : subdivName(stateCode!);
   const href = countryCode
     ? `/submit/?country=${encodeURIComponent(countryCode)}`
@@ -157,7 +157,7 @@ function OrgEmblem({ code }: { code: string }) {
 }
 
 export default function HomePage() {
-  const { t, lang, boardCounts, loadBoardCounts, leaderPhotos, loadLeaderPhotos } = useApp();
+  const { t, lang, boardCounts, loadBoardCounts, leaderPhotos, loadLeaderPhotos, allLeaders } = useApp();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<{ type: "all" | "continent" | "country" | "org" | "state"; value: string } | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -179,17 +179,17 @@ export default function HomePage() {
     const org = params.get("org");
     const continent = params.get("continent");
     const state = params.get("state");
-    if (country && LEADERS.some((l) => l.countryCode === country)) {
+    if (country && allLeaders.some((l) => l.countryCode === country)) {
       setFilter({ type: "country", value: country });
-    } else if (org && LEADERS.some((l) => l.countryEn === org)) {
+    } else if (org && allLeaders.some((l) => l.countryEn === org)) {
       setFilter({ type: "org", value: org });
-    } else if (continent && LEADERS.some((l) => l.continent === continent)) {
+    } else if (continent && allLeaders.some((l) => l.continent === continent)) {
       setFilter({ type: "continent", value: continent });
-    } else if (state && LEADERS.some((l) => subdivisionOf(l)?.code === state)) {
+    } else if (state && allLeaders.some((l) => subdivisionOf(l)?.code === state)) {
       setFilter({ type: "state", value: state });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [allLeaders]);
 
   // Logo = home (Li, 2026-12-06): the header logo dispatches "ow:go-home"
   // on click. Same-route navigation does not remount this page, so without
@@ -244,8 +244,12 @@ export default function HomePage() {
     return () => { cancelled = true; window.removeEventListener("resize", onResize); };
   }, [titleText, titleUnits]);
 
-  const board = useMemo(() => boardLeaders(), []);
-  const countries = useMemo(() => countriesOf(LEADERS), []);
+  // Merged roster (Li, 2026-12-07): static seed + DB-added leaders.
+  // boardLeaders keeps the pinned top 6 + Muse board order on the
+  // merged list; DB-only rows append after the static roster and
+  // interleave in like the rest.
+  const board = useMemo(() => boardLeaders(allLeaders), [allLeaders]);
+  const countries = useMemo(() => countriesOf(allLeaders), [allLeaders]);
 
   const filtered = useMemo(() => {
     let list = board;

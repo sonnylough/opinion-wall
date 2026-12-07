@@ -15,7 +15,8 @@ import React, {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
 } from "react";
 import { LangCode, getDict, Dict } from "./i18n";
-import { Leader, displayTitleEn, displayTitleZh } from "@/data/leaders";
+import { Leader, displayTitleEn, displayTitleZh, LEADERS, leaderFromDbRow } from "@/data/leaders";
+import { LEADER_ROSTER_FIELDS } from "@/lib/roster-fields";
 import { toTraditional } from "@/lib/zh-tw";
 import {
   supabase, isBackendConfigured, BACKEND_NOT_CONFIGURED,
@@ -212,6 +213,19 @@ type Ctx = {
       pages (Li, 2026-12-07: approved Metsola portrait was missing from
       the homepage). Slugs already fetched are skipped. */
   loadLeaderPhotos: (slugs: string[]) => Promise<void>;
+  /**
+   * Merged roster (Li, 2026-12-07): the static seed roster PLUS any
+   * leaders added from the site (admin add / approve-and-add /
+   * auto-review) that live only in the DB leaders table. DB rows whose
+   * slug is already static are skipped (the seed upserts the static
+   * roster into the DB too). Falls back to the static roster alone
+   * when the DB load fails or returns nothing.
+   */
+  allLeaders: Leader[];
+  /** Fetch the DB leaders table once (roster fields). Called on app
+   * init; call again after an admin add so the merged roster refreshes
+   * without a reload. */
+  loadDbLeaders: () => Promise<void>;
   submitPost: (leader: Leader, stance: "positive" | "negative", text: string, sourceUrl?: string, adToken?: string | null, opts?: { displayName?: string; sourceType?: string; dims?: string[]; rebuttingId?: string }) => Promise<SubmitResult>;
   editPost: (reasonId: string, stance: "positive" | "negative", text: string, sourceUrl?: string, sourceType?: string) => Promise<SubmitResult>;
   deletePost: (reasonId: string) => Promise<SubmitResult>;
@@ -220,8 +234,8 @@ type Ctx = {
   reportPost: (reasonId: string, reason: string) => Promise<string | null>;
   addTagTo: (leaderSlug: string, label: string) => Promise<string | null>;
   voteTagById: (tagId: string) => Promise<string | null>;
-  submitNominationTo: (name: string, wikiUrl?: string, wikidataId?: string) => Promise<string | null>;
-  suggestPortraitTo: (leaderSlug: string, photoFile: string, license: string) => Promise<string | null>;
+  submitNominationTo: (name: string, wikiUrl?: string, wikidataId?: string) => Promise<{ error: string | null; id?: string }>;
+  suggestPortraitTo: (leaderSlug: string, photoFile: string, license: string) => Promise<{ error: string | null; id?: string }>;
   redeemProPoints: () => Promise<{ ok: boolean; error?: string; proUntil?: string }>;
   translatePostText: (postId: string) => Promise<{ text?: string; error?: string }>;
   translations: Record<string, string>;
@@ -264,6 +278,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const [leaderDbReady, setLeaderDbReady] = useState<Record<string, boolean>>({});
   const [leaderPhotos, setLeaderPhotos] = useState<Record<string, { photoUrl: string | null; photoLicense: string | null; photoContributor: string | null }>>({});
+  /** DB leaders table, fetched once on app init (Li, 2026-12-07:
+   * the directory no longer lives only in leaders.ts — leaders
+   * added from /admin or by auto-review live in the DB). Empty /
+   * failed load means the merged roster is the static roster alone. */
+  const [dbLeaders, setDbLeaders] = useState<Leader[]>([]);
+  const dbLeadersLoaded = useRef(false);
   const [boardCounts, setBoardCounts] = useState<Record<string, BoardCount>>({});
   const boardCountsInflight = useRef<Promise<void> | null>(null);
   const leaderIds = useRef<Record<string, string>>({});
@@ -534,6 +554,43 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return next;
     });
   }, []);
+
+  /** DB-driven roster (Li, 2026-12-07): fetch the whole leaders
+   * table once; static rows are seeded into it too, so the merged
+   * roster skips any DB row whose slug is already static. */
+  const loadDbLeaders = useCallback(async () => {
+    if (!supabase) return;
+    const { data: rows } = await supabase
+      .from("leaders")
+      .select(LEADER_ROSTER_FIELDS)
+      .order("created_at", { ascending: true })
+      .limit(2000);
+    if (!rows || rows.length === 0) return; // fallback: static only
+    const staticSlugs = new Set(LEADERS.map((l) => l.slug));
+    setDbLeaders(rows
+      .filter((r) => !staticSlugs.has(r.slug as string))
+      .map((r) => leaderFromDbRow({
+        slug: r.slug as string,
+        name_en: r.name_en as string,
+        name_zh: r.name_zh as string | null,
+        country_code: r.country_code as string,
+        country_en: r.country_en as string,
+        country_zh: r.country_zh as string | null,
+        continent: r.continent as string,
+        role_en: r.role_en as string,
+        role_zh: r.role_zh as string | null,
+        photo_url: r.photo_url as string | null,
+        created_at: r.created_at as string | null,
+      })));
+  }, []);
+
+  const allLeaders = useMemo<Leader[]>(() => [...LEADERS, ...dbLeaders], [dbLeaders]);
+
+  useEffect(() => {
+    if (dbLeadersLoaded.current) return;
+    dbLeadersLoaded.current = true;
+    void loadDbLeaders();
+  }, [loadDbLeaders]);
 
   const loadLeaderData = useCallback(async (slug: string) => {
     if (!supabase || loadedLeaders.current.has(slug)) return;
@@ -1051,27 +1108,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // --- nominations / portraits / points ------------------------------------
-  const submitNominationTo = useCallback(async (name: string, wikiUrl?: string, wikidataId?: string): Promise<string | null> => {
-    if (!user) return "Please log in to nominate a figure.";
-    if (!supabase) return BACKEND_NOT_CONFIGURED;
+  const submitNominationTo = useCallback(async (name: string, wikiUrl?: string, wikidataId?: string): Promise<{ error: string | null; id?: string }> => {
+    if (!user) return { error: "Please log in to nominate a figure." };
+    if (!supabase) return { error: BACKEND_NOT_CONFIGURED };
     const res = await rpcSubmitNomination({
       name: name.trim(), wikiUrl: wikiUrl?.trim() || null,
       wikidataId: wikidataId?.trim() || null, deviceHash: getDeviceHash(),
     });
-    if (!res.ok) return res.error;
-    if (res.data?.error) return res.data.error;
-    return null;
+    if (!res.ok) return { error: res.error };
+    if (res.data?.error) return { error: res.data.error };
+    // Return the new nomination id so the submit page can ask the
+    // auto-review function to check it (Li, 2026-12-07).
+    return { error: null, id: res.data?.id };
   }, [user]);
 
-  const suggestPortraitTo = useCallback(async (leaderSlug: string, photoFile: string, license: string): Promise<string | null> => {
-    if (!user) return "Please log in to suggest a portrait.";
-    if (!supabase) return BACKEND_NOT_CONFIGURED;
+  const suggestPortraitTo = useCallback(async (leaderSlug: string, photoFile: string, license: string): Promise<{ error: string | null; id?: string }> => {
+    if (!user) return { error: "Please log in to suggest a portrait." };
+    if (!supabase) return { error: BACKEND_NOT_CONFIGURED };
     const res = await rpcSuggestPortrait({
       leaderSlug, photoFile: photoFile.trim(), license, deviceHash: getDeviceHash(),
     });
-    if (!res.ok) return res.error;
-    if (res.data?.error) return res.data.error;
-    return null;
+    if (!res.ok) return { error: res.error };
+    if (res.data?.error) return { error: res.data.error };
+    // Return the new suggestion id so the upload page can ask the
+    // review-portrait function to auto-approve it (Li, 2026-12-07).
+    return { error: null, id: res.data?.id };
   }, [user]);
 
   const redeemProPoints = useCallback(async () => {
@@ -1128,6 +1189,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     posts, myPosts, rebuttals, tags, pointsEvents,
     loadLeaderData, leaderDbReady, leaderPhotos,
     boardCounts, loadBoardCounts, loadLeaderPhotos,
+    allLeaders, loadDbLeaders,
     submitPost, vote, addRebuttalTo, reportPost,
     editPost, deletePost,
     addTagTo, voteTagById,

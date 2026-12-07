@@ -5,9 +5,9 @@
 // seed numbers. The breadcrumb (Home > Country > Name) lives in the
 // client so it follows the UI language.
 
-import { notFound } from "next/navigation";
 import { LEADERS, getLeader } from "@/data/leaders";
 import DetailClient from "./DetailClient";
+import DbLeaderFallback from "./DbLeaderFallback";
 
 export function generateStaticParams() {
   return LEADERS.map((l) => ({ slug: l.slug }));
@@ -15,7 +15,17 @@ export function generateStaticParams() {
 
 export default function LeaderPage({ params }: { params: { slug: string } }) {
   const leader = getLeader(params.slug);
-  if (!leader) notFound();
+  // Static export: /leader/<slug>/ is only prerendered for slugs in
+  // generateStaticParams. A leader added from the site (admin add /
+  // auto-review) lives in the DB but has no static HTML — the client
+  // fallback below loads it from the DB instead of 404ing.
+  if (!leader) {
+    return (
+      <div style={{ maxWidth: 1600, margin: "0 auto", padding: "24px 16px" }}>
+        <DbLeaderFallback slug={params.slug} />
+      </div>
+    );
+  }
   return (
     <div style={{ maxWidth: 1600, margin: "0 auto", padding: "24px 16px" }}>
       <DetailClient leader={leader} />

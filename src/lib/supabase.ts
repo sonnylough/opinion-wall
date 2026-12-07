@@ -326,6 +326,9 @@ export type Nomination = {
   wikidata_id: string | null;
   status: string;
   review_note: string | null;
+  /** Why the auto-review left this nomination pending (migration
+   * 0012). Null when the owner or auto-review has not left a note. */
+  auto_note?: string | null;
   created_at: string;
   submitter_name: string | null;
 };
@@ -428,6 +431,90 @@ export type RevokedAccount = {
 
 export function listRevokedAccounts() {
   return callRpc<RevokedAccount[] | { error?: string }>("list_revoked_accounts", {});
+}
+
+/**
+ * Owner-only: add one leader to the directory (migration 0012).
+ * No git / seed / SQL needed — the row goes straight into the DB
+ * leaders table (admin_added = true) and the DB-driven roster picks
+ * it up. Dup check by slug OR wikidata_id.
+ */
+export function addLeader(args: {
+  slug: string;
+  nameEn: string;
+  nameZh: string;
+  countryCode: string;
+  countryEn: string;
+  countryZh: string;
+  continent: string;
+  roleEn: string;
+  roleZh: string;
+  wikidataId?: string | null;
+}) {
+  return callRpc<{ ok?: boolean; slug?: string; error?: string }>("add_leader", {
+    p_slug: args.slug,
+    p_name_en: args.nameEn,
+    p_name_zh: args.nameZh,
+    p_country_code: args.countryCode,
+    p_country_en: args.countryEn,
+    p_country_zh: args.countryZh,
+    p_continent: args.continent,
+    p_role_en: args.roleEn,
+    p_role_zh: args.roleZh,
+    p_wikidata_id: args.wikidataId ?? null,
+  });
+}
+
+/**
+ * Owner-only: approve a nomination AND add the figure to the
+ * directory in one transaction (migration 0012). The +20 points and
+ * certification still apply (review_nomination runs inside).
+ */
+export function approveNominationAndAdd(args: {
+  nominationId: string;
+  slug: string;
+  nameZh: string;
+  countryCode: string;
+  countryEn: string;
+  countryZh: string;
+  continent: string;
+  roleEn: string;
+  roleZh: string;
+}) {
+  return callRpc<{ ok?: boolean; slug?: string; error?: string }>("approve_nomination_and_add", {
+    p_nomination_id: args.nominationId,
+    p_slug: args.slug,
+    p_name_zh: args.nameZh,
+    p_country_code: args.countryCode,
+    p_country_en: args.countryEn,
+    p_country_zh: args.countryZh,
+    p_continent: args.continent,
+    p_role_en: args.roleEn,
+    p_role_zh: args.roleZh,
+  });
+}
+
+/** Owner-only: remove a leader from the directory (migration 0012).
+ * Posts, votes, tags and rebuttals cascade with the leader row. */
+export function removeLeader(slug: string) {
+  return callRpc<{ ok?: boolean; error?: string }>("remove_leader", {
+    p_slug: slug,
+  });
+}
+
+/** Owner-only: admin activity log, newest 100 (migration 0012). */
+export type ActivityItem = {
+  id: string;
+  kind: string;
+  actor: string;
+  summary: string;
+  target_type: string | null;
+  target_slug: string | null;
+  created_at: string;
+};
+
+export function listActivity() {
+  return callRpc<ActivityItem[] | { error?: string }>("list_activity", {});
 }
 
 /** Redeem 100 points for 30 days of Pro. */
@@ -560,21 +647,75 @@ export async function moderateReason(args: {
  */
 export type ReviewPortraitResult =
   | { unavailable: true }
-  | { unavailable: false; pass: boolean; reasons: string[] };
+  | {
+      unavailable: false;
+      pass: boolean;
+      reasons: string[];
+      /** True when the function auto-approved the suggestion on pass
+       * (migration 0012 era): the portrait is live, no manual approve
+       * needed. Only set when a suggestion_id was passed. */
+      auto_approved?: boolean;
+      /** Why no auto-approval happened despite a pass (e.g. the AI
+       * was inconclusive) — the suggestion stays pending for the owner. */
+      auto_note?: string;
+      slug?: string;
+    };
 
 export async function reviewPortrait(
   fileUrl: string,
   leaderName: string,
+  suggestionId?: string,
 ): Promise<ReviewPortraitResult> {
   const client = requireBackend();
   const { data, error } = await client.functions.invoke("review-portrait", {
-    body: { file_url: fileUrl, leader_name: leaderName },
+    body: { file_url: fileUrl, leader_name: leaderName, suggestion_id: suggestionId || undefined },
   });
   if (error || !data || typeof data !== "object") return { unavailable: true };
-  const d = data as { pass?: unknown; reasons?: unknown };
+  const d = data as { pass?: unknown; reasons?: unknown; auto_approved?: unknown; auto_note?: unknown; slug?: unknown };
   if (typeof d.pass !== "boolean") return { unavailable: true };
   const reasons = Array.isArray(d.reasons)
     ? d.reasons.filter((r) => typeof r === "string")
     : [];
-  return { unavailable: false, pass: d.pass, reasons };
+  return {
+    unavailable: false,
+    pass: d.pass,
+    reasons,
+    auto_approved: d.auto_approved === true,
+    auto_note: typeof d.auto_note === "string" ? d.auto_note : undefined,
+    slug: typeof d.slug === "string" ? d.slug : undefined,
+  };
+}
+
+/**
+ * Ask the auto-review-nomination Edge Function to check a just-
+ * submitted nomination (Li, 2026-12-07): clear cases (real human,
+ * resolvable country, current office, Chinese name on Wikidata,
+ * no duplicate) are approved AND added to the directory
+ * automatically; anything ambiguous stays pending with an auto_note
+ * for the owner. The function re-verifies everything server-side —
+ * the client only passes the nomination id + QID. Fire-and-forget is
+ * fine: on failure the nomination simply stays pending for manual
+ * review in /admin.
+ */
+export type AutoReviewNominationResult =
+  | { unavailable: true }
+  | { unavailable: false; auto: boolean; slug?: string; reason?: string };
+
+export async function autoReviewNomination(
+  nominationId: string,
+  qid: string,
+): Promise<AutoReviewNominationResult> {
+  const client = requireBackend();
+  const { data, error } = await client.functions.invoke("auto-review-nomination", {
+    body: { nomination_id: nominationId, wikidata_id: qid },
+  });
+  if (error || !data || typeof data !== "object") return { unavailable: true };
+  const d = data as { ok?: unknown; auto?: unknown; slug?: unknown; reason?: unknown };
+  if (d.ok !== true) return { unavailable: true };
+  return {
+    unavailable: false,
+    auto: d.auto === true,
+    slug: typeof d.slug === "string" ? d.slug : undefined,
+    reason: typeof d.reason === "string" ? d.reason : undefined,
+  };
 }

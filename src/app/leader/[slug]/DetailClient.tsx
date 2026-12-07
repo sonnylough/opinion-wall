@@ -17,6 +17,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Leader, gradeFromVotes, shareFromVotes, scoreFromVotes, subdivisionOf, subdivName } from "@/data/leaders";
 import { useApp, leaderName, countryName, titleName, votesFromPosts, dimVotesFromPosts } from "@/lib/store";
+import { removeLeader } from "@/lib/supabase";
 import { LeaderPhoto, UserAvatar, GhostAvatar, FlagImg, DirectFlagImg } from "@/components/Avatar";
 import PostComposer, { RebuttalTarget } from "@/components/PostComposer";
 import PostEditForm from "@/components/PostEditForm";
@@ -590,6 +591,31 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           >
             Share to <span style={{ fontSize: 17, fontWeight: 800 }}>X</span>
           </a>
+          {/* Owner-only undo for a bad (auto-)approval (Li, 2026-12-07):
+              remove this leader from the directory. Posts and votes
+              cascade with the leader row (migration 0012). */}
+          {user?.isOwner && (
+            <div style={{ marginTop: 10 }}>
+              <button
+                onClick={async () => {
+                  if (!window.confirm(t("adminRemoveConfirm"))) return;
+                  const res = await removeLeader(leader.slug);
+                  if (!res.ok) {
+                    alert(res.error);
+                    return;
+                  }
+                  if (res.data?.error) {
+                    alert(res.data.error);
+                    return;
+                  }
+                  router.push("/");
+                }}
+                style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #fecaca", background: "#fff", color: "#b91c1c", cursor: "pointer", fontSize: 13 }}
+              >
+                {t("adminRemoveLeader")}
+              </button>
+            </div>
+          )}
           <p style={{ fontSize: 13, color: "#6b7280", margin: "12px 0 0", lineHeight: 1.6 }}>
             {t("portraitDisclaimer")}
           </p>
