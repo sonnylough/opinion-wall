@@ -26,12 +26,20 @@ export default function SignupPage() {
   const [notice, setNotice] = useState("");
   const [oauthNote, setOauthNote] = useState("");
   const captchaRef = useRef("");
+  // Turnstile tokens are single-use: a failed sign-up spends the token,
+  // so remount the widget on failure to get a fresh one for the retry.
+  const [turnstileKey, setTurnstileKey] = useState(0);
 
   const submit = async () => {
     setError("");
     setNotice("");
     const res = await register(name, email, password, captchaRef.current || undefined);
-    if (res.error) { setError(res.error); return; }
+    if (res.error) {
+      setError(res.error);
+      captchaRef.current = "";
+      setTurnstileKey((k) => k + 1);
+      return;
+    }
     if (res.needsEmailConfirmation) {
       setNotice("Account created — please check your email and click the confirmation link, then log in.");
       return;
@@ -62,7 +70,7 @@ export default function SignupPage() {
         />
         {error && <p style={{ color: "#dc2626", fontSize: 13 }}>{error}</p>}
         {notice && <p style={{ color: "#15803d", fontSize: 13 }}>{notice}</p>}
-        <Turnstile onToken={(tok) => { captchaRef.current = tok; }} />
+        <Turnstile key={turnstileKey} onToken={(tok) => { captchaRef.current = tok; }} />
         <button onClick={() => void submit()} style={{ width: "100%", padding: "12px", borderRadius: 8, border: "none", background: "#111827", color: "#fff", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>
           {t("signUpLoginBtn")}
         </button>

@@ -100,8 +100,10 @@ export function postReason(args: {
   adToken?: string | null;
   deviceHash: string;
   rebuttingId?: string | null;
+  collapseLabel?: string | null;
+  dimensions?: string[];
 }) {
-  return callRpc<{ id?: string; needs_source?: boolean; error?: string }>("post_reason", {
+  return callRpc<{ id?: string; collapsed?: boolean; collapse_label?: string | null; needs_source?: boolean; error?: string }>("post_reason", {
     p_leader_slug: args.leaderSlug,
     p_stance: args.stance,
     p_text: args.text,
@@ -110,6 +112,39 @@ export function postReason(args: {
     p_ad_token: args.adToken ?? null,
     p_device_hash: args.deviceHash,
     p_rebutting_id: args.rebuttingId ?? null,
+    p_collapse_label: args.collapseLabel ?? null,
+    p_dimensions: args.dimensions ?? null,
+  });
+}
+
+/** Edit your own post (text + source link only; stance cannot change). */
+export function editReason(args: {
+  reasonId: string;
+  text: string;
+  sourceUrl?: string | null;
+  sourceType?: string | null;
+  collapseLabel?: string | null;
+  deviceHash: string;
+  // AI's fresh dimension classification (null = keep the stored value —
+  // the AI was unavailable, so the dimensions are untouched).
+  dimensions?: string[] | null;
+}) {
+  return callRpc<{ id?: string; collapsed?: boolean; collapse_label?: string | null; edited_at?: string; error?: string }>("edit_reason", {
+    p_reason_id: args.reasonId,
+    p_text: args.text,
+    p_source_url: args.sourceUrl ?? null,
+    p_source_type: args.sourceType ?? null,
+    p_collapse_label: args.collapseLabel ?? null,
+    p_device_hash: args.deviceHash,
+    p_dimensions: args.dimensions ?? null,
+  });
+}
+
+/** Delete your own post. The vote disappears with it. */
+export function deleteReason(reasonId: string, deviceHash: string) {
+  return callRpc<{ ok?: boolean; error?: string }>("delete_reason", {
+    p_reason_id: reasonId,
+    p_device_hash: deviceHash,
   });
 }
 
@@ -143,6 +178,81 @@ export function reportReason(reasonId: string, reason: string, deviceHash: strin
     p_reason_id: reasonId,
     p_reason: reason,
     p_device_hash: deviceHash,
+  });
+}
+
+/**
+ * Record 1 violation for the CALLER (Trojan Horse rule, Li 2026-12-06):
+ * 2 consecutive stance mismatches on one device = 1 'mismatch' violation.
+ * The function inserts a row for the caller's own account (when logged in)
+ * or device (anonymous) and returns that account/device's total violation
+ * count. Automatic 3-strike ban (Li, 2026-12-06): at 3 total violations
+ * the device is inserted into banned_devices and a logged-in account is
+ * set revoked = true; `muted` is true when THIS call triggered the ban.
+ */
+export function recordViolation(kind: string, deviceHash: string) {
+  return callRpc<{ count?: number; muted?: boolean; error?: string }>("record_violation", {
+    p_kind: kind,
+    p_device_hash: deviceHash,
+  });
+}
+
+/**
+ * 3-strike ban status (Li, 2026-12-06). One RPC call answers both
+ * questions: whether this device is in banned_devices, and whether the
+ * signed-in account has revoked = true. The RPC is security definer
+ * because banned_devices has RLS enabled with no select policy, so a
+ * direct client read would always return nothing.
+ */
+export function checkBanStatus(deviceHash: string) {
+  return callRpc<{ device_banned?: boolean; account_revoked?: boolean }>("check_ban_status", {
+    p_device_hash: deviceHash,
+  });
+}
+
+/** True when this device is in banned_devices (3 strikes). */
+export async function isDeviceBanned(deviceHash: string): Promise<boolean> {
+  const res = await checkBanStatus(deviceHash);
+  return res.ok && res.data?.device_banned === true;
+}
+
+/** True when the signed-in account has been revoked (3 strikes). */
+export async function isAccountRevoked(): Promise<boolean> {
+  const res = await checkBanStatus("");
+  return res.ok && res.data?.account_revoked === true;
+}
+
+/** Owner-only: remove a device from banned_devices. */
+export function unbanDevice(deviceHash: string) {
+  return callRpc<{ ok?: boolean; error?: string }>("unban_device", {
+    p_device_hash: deviceHash,
+  });
+}
+
+/** Owner-only: clear revoked on an account. */
+export function unbanAccount(accountId: string) {
+  return callRpc<{ ok?: boolean; error?: string }>("unban_account", {
+    p_account_id: accountId,
+  });
+}
+
+/** How many 'wrong_stance' reports a reason has (Wrong Stance flag). */
+export function wrongStanceCount(reasonId: string) {
+  return callRpc<{ count?: number }>("wrong_stance_count", {
+    p_reason_id: reasonId,
+  });
+}
+
+/**
+ * Hide a reason after the Wrong Stance re-review (3 reports + AI confirms
+ * a mismatch). Server-side guard: refuses unless the reason has >= 3
+ * 'wrong_stance' reports. Also records 1 'wrong_stance' violation
+ * against the reason's AUTHOR (not the caller) — the caller is just the
+ * device that submitted the 3rd report.
+ */
+export function hideReason(reasonId: string) {
+  return callRpc<{ ok?: boolean; error?: string }>("hide_reason", {
+    p_reason_id: reasonId,
   });
 }
 
@@ -229,4 +339,116 @@ export async function translateReason(
     };
   }
   return { ok: true, data: data as { text?: string } };
+}
+
+/**
+ * AI moderation screen for a reason (layer 2, after the client keyword
+ * screen in lib/moderation). Calls the `moderate` Edge Function
+ * (see supabase/functions/moderate).
+ * Returns { unavailable: true } when the function is not deployed or
+ * has no API key (it answers 503) — the caller must then ALLOW the
+ * post and let community review handle it. A missing key never blocks.
+ */
+export type ModerateResult =
+  | { unavailable: true }
+  | {
+      unavailable: false;
+      decision: "allow" | "block" | "needs_source" | "mismatch";
+      level: "ok" | "A" | "B" | "joke";
+      message?: string;
+      // The stance the AI judges the text actually argues — used for the
+      // one-click stance switch on a mismatch refusal. Null when the text
+      // makes no evaluative claim (or the function is stale).
+      detected_stance?: "positive" | "negative" | "neutral" | null;
+      // Collapse label from the AI screen (present when the AI says the
+      // post should publish collapsed + labeled). The client prefers the
+      // AI's collapse value over its own keyword screen when present.
+      collapse?: "unsubstantiated" | "vulgar" | "personal_attack" | "graphic" | null;
+      // Hexagon auto-filing (Li, 2026-12-06): the 0–2 dimension codes
+      // the AI judges the text actually argues about. The client maps
+      // them to the display labels (Economy, Diplomacy, Leadership,
+      // Public Trust, Social Policy, Communication) and stores them
+      // with the post — unless the user picked dimensions manually,
+      // in which case the manual picks win.
+      dimensions?: string[];
+    };
+
+export async function moderateReason(args: {
+  text: string;
+  stance?: "positive" | "negative";
+  sourceUrl?: string | null;
+  sourceType?: string | null;
+}): Promise<ModerateResult> {
+  const client = requireBackend();
+  const { data, error } = await client.functions.invoke("moderate", {
+    body: {
+      action: "moderate",
+      text: args.text,
+      stance: args.stance ?? null,
+      source_url: args.sourceUrl ?? null,
+      source_type: args.sourceType ?? null,
+    },
+  });
+  if (error || !data || typeof data !== "object") return { unavailable: true };
+  const d = data as { decision?: unknown; level?: unknown; message?: unknown; collapse?: unknown; detected_stance?: unknown; dimensions?: unknown };
+  // NOTE (Li, 2026-12-06): "mismatch" MUST be in this allowlist — an
+  // earlier version omitted it, so a mismatch answer was swallowed as
+  // "unavailable" and the post went through unchecked.
+  if (d.decision !== "allow" && d.decision !== "block" && d.decision !== "needs_source" && d.decision !== "mismatch") {
+    return { unavailable: true };
+  }
+  const collapse = ["unsubstantiated", "vulgar", "personal_attack", "graphic"].includes(d.collapse as string)
+    ? (d.collapse as "unsubstantiated" | "vulgar" | "personal_attack" | "graphic")
+    : null;
+  const detected_stance = ["positive", "negative", "neutral"].includes(d.detected_stance as string)
+    ? (d.detected_stance as "positive" | "negative" | "neutral")
+    : null;
+  // dimensions is the AI's hexagon auto-filing — validated against the
+  // six codes and capped at 2 (same allowlist discipline as "mismatch"
+  // above: a field the client does not pass through never reaches the
+  // post). Empty when the AI filed none, or when the function is stale.
+  const dimensions = Array.isArray(d.dimensions)
+    ? (d.dimensions as unknown[]).filter((x): x is string => typeof x === "string" && ["economy", "diplomacy", "leadership", "trust", "social", "communication"].includes(x)).slice(0, 2)
+    : [];
+  return {
+    unavailable: false,
+    decision: d.decision,
+    level: d.level === "A" || d.level === "B" || d.level === "joke" ? d.level : "ok",
+    message: typeof d.message === "string" ? d.message : undefined,
+    detected_stance,
+    collapse,
+    dimensions,
+  };
+}
+
+/**
+ * AI pre-review for a portrait approval (Li, 2026-12-06). The OWNER's
+ * client calls this BEFORE approve_portrait and only proceeds when it
+ * passes. Calls the `review-portrait` Edge Function
+ * (see supabase/functions/review-portrait): it fetches the Commons
+ * image and asks gpt-4o (vision) to check likeness, uglification /
+ * caricature, watermark / text, and fake news-scene background.
+ * Returns { unavailable: true } when the function is not deployed or
+ * has no API key (it answers 503) — the owner then reviews the
+ * portrait manually; a missing key never blocks an approval.
+ */
+export type ReviewPortraitResult =
+  | { unavailable: true }
+  | { unavailable: false; pass: boolean; reasons: string[] };
+
+export async function reviewPortrait(
+  fileUrl: string,
+  leaderName: string,
+): Promise<ReviewPortraitResult> {
+  const client = requireBackend();
+  const { data, error } = await client.functions.invoke("review-portrait", {
+    body: { file_url: fileUrl, leader_name: leaderName },
+  });
+  if (error || !data || typeof data !== "object") return { unavailable: true };
+  const d = data as { pass?: unknown; reasons?: unknown };
+  if (typeof d.pass !== "boolean") return { unavailable: true };
+  const reasons = Array.isArray(d.reasons)
+    ? d.reasons.filter((r) => typeof r === "string")
+    : [];
+  return { unavailable: false, pass: d.pass, reasons };
 }

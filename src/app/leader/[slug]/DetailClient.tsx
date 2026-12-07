@@ -18,6 +18,7 @@ import { Leader, gradeFromVotes, shareFromVotes, scoreFromVotes, subdivisionOf, 
 import { useApp, leaderName, countryName, titleName, votesFromPosts } from "@/lib/store";
 import { LeaderPhoto, UserAvatar, GhostAvatar, FlagImg, DirectFlagImg } from "@/components/Avatar";
 import PostComposer, { RebuttalTarget } from "@/components/PostComposer";
+import PostEditForm from "@/components/PostEditForm";
 import RadarChart from "@/components/RadarChart";
 import Tags from "@/components/Tags";
 import RebuttalThread from "@/components/RebuttalThread";
@@ -26,7 +27,7 @@ import { SHOW_PAID_SURFACES } from "@/lib/payments";
 const WALL_PAGE = 10;
 
 export default function DetailClient({ leader }: { leader: Leader }) {
-  const { t, lang, posts, vote, loadLeaderData, user, suggestPortraitTo, translatePostText, translations, reportPost, backendConfigured } = useApp();
+  const { t, lang, posts, vote, loadLeaderData, leaderPhotos, user, suggestPortraitTo, translatePostText, translations, reportPost, backendConfigured, editPost, deletePost } = useApp();
   const [translated, setTranslated] = useState<Record<string, boolean>>({});
   const [translateMsg, setTranslateMsg] = useState("");
   const [reportMsg, setReportMsg] = useState("");
@@ -47,6 +48,17 @@ export default function DetailClient({ leader }: { leader: Leader }) {
   const [rebutting, setRebutting] = useState<RebuttalTarget | null>(null);
   const [rebuttalFilter, setRebuttalFilter] = useState<{ targetId: string; targetAuthor: string; side: "positive" | "negative" } | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  // Collapse + label (Li, 2026-12-06): which collapsed posts the reader
+  // has opened with the Show button (per-post, session-only).
+  const [expandedCollapsed, setExpandedCollapsed] = useState<Record<string, boolean>>({});
+  // Edit/delete your own posts (Li, 2026-12-06): the post being edited
+  // inline, the post awaiting delete confirmation, and in-flight state.
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
   const composerRef = useRef<HTMLDivElement | null>(null);
   const highlightTimer = useRef<number | null>(null);
@@ -87,6 +99,14 @@ export default function DetailClient({ leader }: { leader: Leader }) {
     return m;
   }, [mine]);
   const snippet = (text: string, n: number) => (text.length > n ? `${text.slice(0, n)}…` : text);
+  // Collapse label text (Li, 2026-12-06): the label shown on a collapsed
+  // post's warning bar. Defaults to "unsubstantiated" when the label is
+  // missing (e.g. a row written before the collapse columns existed).
+  const collapseLabelText = (label?: string | null) =>
+    label === "vulgar" ? t("collapseVulgar")
+      : label === "personal_attack" ? t("collapsePersonalAttack")
+      : label === "graphic" ? t("collapseGraphic")
+      : t("collapseUnsubstantiated");
   const scrollToPost = (id: string) => {
     const el = cardRefs.current[id];
     if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -103,8 +123,15 @@ export default function DetailClient({ leader }: { leader: Leader }) {
   };
 
   const wikiUrl = `https://en.wikipedia.org/wiki/${encodeURIComponent(leader.nameEn.replace(/ /g, "_"))}`;
-  const commonsUrl = leader.photoFile
-    ? `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(leader.photoFile)}`
+  // AI portrait (Li, 2026-12-06): when the DB row carries an approved
+  // AI-generated portrait, show it INSTEAD of the static seed photo, and
+  // credit the contributor under the portrait. Any other license keeps
+  // the static photo and the current behaviour.
+  const dbPhoto = leaderPhotos[leader.slug];
+  const isAiPhoto = !!dbPhoto && dbPhoto.photoLicense === "AI-generated" && !!dbPhoto.photoUrl;
+  const displayPhotoFile = isAiPhoto ? (dbPhoto!.photoUrl as string) : leader.photoFile;
+  const commonsUrl = displayPhotoFile
+    ? `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(displayPhotoFile)}`
     : null;
   const xHref = `https://twitter.com/intent/tweet?text=${encodeURIComponent(`${leader.nameEn} — PROS vs CONS on Opinion Wall`)}&url=${encodeURIComponent(`https://opinionwall.net/leader/${leader.slug}/`)}`;
 
@@ -128,6 +155,38 @@ export default function DetailClient({ leader }: { leader: Leader }) {
     setReportMsg(err ? err : "Reported — the owner will review it. Thank you.");
   };
 
+  // Wrong Stance flag (Trojan Horse, Li 2026-12-06): the reader flags a
+  // post whose text argues the opposite of its stance. It reuses the
+  // report pipeline (one report per device per reason); at 3 flags the
+  // store re-runs the AI stance check and hides the post if confirmed.
+  const doFlagWrongStance = async (postId: string) => {
+    setReportMsg("");
+    const err = await reportPost(postId, "wrong_stance");
+    setReportMsg(err ? err : "Flagged as wrong stance — the owner will review it. Thank you.");
+  };
+
+  // Edit/delete your own posts (Li, 2026-12-06): save runs the store
+  // editPost (collapse re-check + AI stance check against the FIXED
+  // stance + RPC); delete asks first, then runs the store deletePost
+  // and the card disappears.
+  const doSaveEdit = async (postId: string, stance: "positive" | "negative", text: string, sourceUrl: string, sourceType: string) => {
+    setEditBusy(true);
+    setEditError("");
+    const res = await editPost(postId, stance, text, sourceUrl, sourceType);
+    setEditBusy(false);
+    if (!res.ok) { setEditError(res.error || "Could not save the edit."); return; }
+    setEditingId(null);
+  };
+
+  const doDeletePost = async (postId: string) => {
+    setDeleteBusy(true);
+    setDeleteError("");
+    const res = await deletePost(postId);
+    setDeleteBusy(false);
+    if (!res.ok) { setDeleteError(res.error || "Could not delete the post."); return; }
+    setConfirmDeleteId(null);
+  };
+
   const submitPortrait = async () => {
     setPortraitMsg("");
     if (!photoFile.trim()) { setPortraitMsg("Enter a Wikimedia Commons file name, e.g. \"Portrait.jpg\"."); return; }
@@ -139,6 +198,80 @@ export default function DetailClient({ leader }: { leader: Leader }) {
   const postCard = (p: (typeof pros)[number]) => {
     const target = p.rebuttingId ? mine.find((q) => q.id === p.rebuttingId) : undefined;
     const nRebuttals = rebuttalCounts[p.id] || 0;
+    // Collapse + label (Li, 2026-12-06): a collapsed post shows only a
+    // warning bar with its label and a Show button (like X sensitive
+    // content) — no post text, source, or votes until the reader opens
+    // it with one click. The post still counts as a vote (votesFromPosts
+    // counts it regardless of the collapsed rendering).
+    if (p.collapsed && !expandedCollapsed[p.id]) {
+      // Unsourced-allegation bar (Li, 2026-12-06): a missing label
+      // defaults to "unsubstantiated" (same as collapseLabelText).
+      const isUnsourced = !p.collapseLabel || p.collapseLabel === "unsubstantiated";
+      return (
+        <article
+          key={p.id}
+          ref={(el) => { cardRefs.current[p.id] = el; }}
+          style={{ border: "1px solid #e5e7eb", borderRadius: 10, padding: 12, marginBottom: 10, background: "#f9fafb" }}
+        >
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <span style={{ fontSize: 16, lineHeight: 1 }}>⚠️</span>
+            {isUnsourced ? (
+              <>
+                <span style={{ fontSize: 13, fontWeight: 600, color: "#374151" }}>{t("collapseUnsourcedBar")}</span>
+                <button
+                  type="button"
+                  onClick={() => setExpandedCollapsed((m) => ({ ...m, [p.id]: true }))}
+                  style={{ marginLeft: "auto", padding: "6px 14px", borderRadius: 999, border: "1px solid #d1d5db", background: "#fff", color: "#111827", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+                >
+                  {t("collapseExpand")}
+                </button>
+              </>
+            ) : (
+              <>
+                <span style={{ fontSize: 13, fontWeight: 600, color: "#374151" }}>{t("collapseHidden")}</span>
+                <span style={{ fontSize: 12, color: "#6b7280" }}>· {collapseLabelText(p.collapseLabel)}</span>
+                <button
+                  type="button"
+                  onClick={() => setExpandedCollapsed((m) => ({ ...m, [p.id]: true }))}
+                  style={{ marginLeft: "auto", padding: "6px 14px", borderRadius: 999, border: "1px solid #d1d5db", background: "#fff", color: "#111827", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+                >
+                  {t("collapseShow")}
+                </button>
+              </>
+            )}
+          </div>
+          {/* Edit/delete your own posts (Li, 2026-12-06): the owner can
+              edit or delete a collapsed post without opening it first. */}
+          {p.isMine && (
+            <div style={{ display: "flex", gap: 8, marginTop: 10, alignItems: "center", flexWrap: "wrap" }}>
+              <button type="button" onClick={() => { setConfirmDeleteId(null); setEditError(""); setEditingId(p.id); }} style={miniBtn}>✏️ {t("editPost")}</button>
+              <button type="button" onClick={() => { setEditingId(null); setDeleteError(""); setConfirmDeleteId(p.id); }} style={{ ...miniBtn, color: "#dc2626", borderColor: "#fca5a5" }}>🗑️ {t("deletePost")}</button>
+            </div>
+          )}
+          {editingId === p.id && (
+            <PostEditForm
+              initialText={p.text}
+              initialSourceUrl={p.sourceUrl}
+              busy={editBusy}
+              error={editError}
+              onSave={(text, sourceUrl, sourceType) => void doSaveEdit(p.id, p.stance, text, sourceUrl, sourceType)}
+              onCancel={() => { setEditingId(null); setEditError(""); }}
+            />
+          )}
+          {confirmDeleteId === p.id && (
+            <div style={{ marginTop: 10, border: "1px solid #fecaca", background: "#fef2f2", borderRadius: 8, padding: "10px 12px", fontSize: 13 }}>
+              <div style={{ fontWeight: 700, color: "#991b1b" }}>{t("deleteConfirmTitle")}</div>
+              <p style={{ margin: "4px 0 10px", color: "#6b7280" }}>{t("deleteConfirmText")}</p>
+              {deleteError && <p style={{ fontSize: 13, color: "#dc2626", margin: "0 0 8px" }}>{deleteError}</p>}
+              <div style={{ display: "flex", gap: 8 }}>
+                <button type="button" disabled={deleteBusy} onClick={() => void doDeletePost(p.id)} style={{ padding: "6px 16px", borderRadius: 8, border: "none", background: deleteBusy ? "#9ca3af" : "#dc2626", color: "#fff", fontSize: 13, fontWeight: 700, cursor: deleteBusy ? "not-allowed" : "pointer" }}>{t("deletePost")}</button>
+                <button type="button" disabled={deleteBusy} onClick={() => { setConfirmDeleteId(null); setDeleteError(""); }} style={{ padding: "6px 16px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", color: "#374151", fontSize: 13, fontWeight: 600, cursor: deleteBusy ? "not-allowed" : "pointer" }}>{t("cancelEdit")}</button>
+              </div>
+            </div>
+          )}
+        </article>
+      );
+    }
     return (
     <article
       key={p.id}
@@ -151,7 +284,9 @@ export default function DetailClient({ leader }: { leader: Leader }) {
       }}
     >
       {/* Quote header (Quote-Rebuttal): this post rebuts another post.
-          Clicking it scrolls to the target and flashes it for 1.5s. */}
+          Clicking it scrolls to the target and flashes it for 1.5s.
+          If the target was deleted, the header shows "Original post
+          deleted" instead (rebutting_deleted, Li 2026-12-06). */}
       {target && (
         <button
           type="button"
@@ -162,16 +297,38 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           ↪ Rebutting @{target.author}: “{snippet(target.text, 60)}”
         </button>
       )}
+      {!target && p.rebuttingDeleted && (
+        <div style={{ display: "block", width: "100%", boxSizing: "border-box", background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 8, padding: "8px 10px", fontSize: 13, lineHeight: 1.5, color: "#9ca3af", marginBottom: 8 }}>
+          ↪ {t("rebuttalTargetDeleted")}
+        </div>
+      )}
       <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
         {p.anonymous ? <GhostAvatar size={24} /> : <UserAvatar name={p.author} size={24} />}
         <span style={{ fontWeight: 600, fontSize: 13 }}>{p.author}</span>
+        {p.editedAt ? <span style={{ fontSize: 11, color: "#9ca3af" }}>· {t("editedLabel")}</span> : null}
         <span style={{ fontSize: 12, color: "#9ca3af", marginLeft: "auto" }}>
           {new Date(p.createdAt).toLocaleDateString(lang === "zh-CN" || lang === "zh-TW" ? "zh-CN" : "en-US")}
         </span>
+        {/* Unsourced tag (Li, 2026-12-06): an expanded unsubstantiated
+            post keeps a small grey "Unsourced" tag at the top-right. */}
+        {p.collapsed && (!p.collapseLabel || p.collapseLabel === "unsubstantiated") && (
+          <span style={{ fontSize: 11, color: "#6b7280", background: "#f3f4f6", border: "1px solid #e5e7eb", borderRadius: 999, padding: "2px 8px", whiteSpace: "nowrap" }}>{t("unsourcedTag")}</span>
+        )}
       </div>
+      {editingId === p.id ? (
+        <PostEditForm
+          initialText={p.text}
+          initialSourceUrl={p.sourceUrl}
+          busy={editBusy}
+          error={editError}
+          onSave={(text, sourceUrl, sourceType) => void doSaveEdit(p.id, p.stance, text, sourceUrl, sourceType)}
+          onCancel={() => { setEditingId(null); setEditError(""); }}
+        />
+      ) : (
       <p style={{ margin: "0 0 8px", fontSize: 14, lineHeight: 1.55 }}>
         {translated[p.id] && translations[p.id] ? translations[p.id] : p.text}
       </p>
+      )}
       {translated[p.id] && translations[p.id] && (
         <p style={{ margin: "0 0 8px", fontSize: 12, color: "#6b7280" }}>Translated — original above in the post history.</p>
       )}
@@ -207,10 +364,39 @@ export default function DetailClient({ leader }: { leader: Leader }) {
         <button onClick={() => void doReport(p.id)} style={miniBtn} title="Report this reason for owner review">
           🚩 {t("report")}
         </button>
+        <button onClick={() => void doFlagWrongStance(p.id)} style={miniBtn} title="Flag this reason as arguing the opposite of its stance">
+          🚩 {t("flagWrongStance")}
+        </button>
         <button onClick={() => startRebuttal(p)} style={{ ...miniBtn, color: "#dc2626", borderColor: "#fca5a5" }} title="Rebut this view — your rebuttal posts in the opposite camp">
           ⚔️ Rebut
         </button>
+        {/* Edit/delete your own posts (Li, 2026-12-06): only the owner
+            sees these. Edit changes text + source only — the stance
+            (the vote) cannot change. */}
+        {p.isMine && (
+          <>
+            <button onClick={() => { setConfirmDeleteId(null); setEditError(""); setEditingId(editingId === p.id ? null : p.id); }} style={miniBtn}>
+              ✏️ {t("editPost")}
+            </button>
+            <button onClick={() => { setEditingId(null); setDeleteError(""); setConfirmDeleteId(confirmDeleteId === p.id ? null : p.id); }} style={{ ...miniBtn, color: "#dc2626", borderColor: "#fca5a5" }}>
+              🗑️ {t("deletePost")}
+            </button>
+          </>
+        )}
       </div>
+      {/* Delete confirmation (Li, 2026-12-06): the post disappears with
+          its vote; a rebuttal quoting it survives with no quote header. */}
+      {confirmDeleteId === p.id && (
+        <div style={{ marginTop: 10, border: "1px solid #fecaca", background: "#fef2f2", borderRadius: 8, padding: "10px 12px", fontSize: 13 }}>
+          <div style={{ fontWeight: 700, color: "#991b1b" }}>{t("deleteConfirmTitle")}</div>
+          <p style={{ margin: "4px 0 10px", color: "#6b7280" }}>{t("deleteConfirmText")}</p>
+          {deleteError && <p style={{ fontSize: 13, color: "#dc2626", margin: "0 0 8px" }}>{deleteError}</p>}
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="button" disabled={deleteBusy} onClick={() => void doDeletePost(p.id)} style={{ padding: "6px 16px", borderRadius: 8, border: "none", background: deleteBusy ? "#9ca3af" : "#dc2626", color: "#fff", fontSize: 13, fontWeight: 700, cursor: deleteBusy ? "not-allowed" : "pointer" }}>{t("deletePost")}</button>
+            <button type="button" disabled={deleteBusy} onClick={() => { setConfirmDeleteId(null); setDeleteError(""); }} style={{ padding: "6px 16px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", color: "#374151", fontSize: 13, fontWeight: 600, cursor: deleteBusy ? "not-allowed" : "pointer" }}>{t("cancelEdit")}</button>
+          </div>
+        </div>
+      )}
       {/* Rebuttal tracker: how many opposite-camp posts rebut this one.
           Clicking it narrows the opposite wall to just those rebuttals. */}
       {nRebuttals > 0 && (
@@ -362,7 +548,12 @@ export default function DetailClient({ leader }: { leader: Leader }) {
       <div style={{ display: "flex", gap: 24, alignItems: "flex-start", flexWrap: "wrap" }}>
         {/* LEFT column: photo, identity, radar, tags */}
         <div style={{ flex: "0 1 300px", minWidth: 260, maxWidth: "100%" }}>
-          <LeaderPhoto name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={leader.photoFile} grade={grade} posShare={share} totalVotes={total} imgWidth={960} />
+          <LeaderPhoto name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={displayPhotoFile} grade={grade} posShare={share} totalVotes={total} imgWidth={960} contributeTip={t("contributePortraitTip")} onContribute={() => { document.getElementById("portrait-suggest")?.scrollIntoView({ behavior: "smooth", block: "center" }); }} />
+          {isAiPhoto && dbPhoto!.photoContributor && (
+            <p style={{ fontSize: 13, color: "#6b7280", margin: "8px 0 0" }}>
+              {t("aiPortraitBy").replace("{name}", dbPhoto!.photoContributor)}
+            </p>
+          )}
           <h1 className="ow-serif" style={{ margin: "12px 0 0", fontSize: 28, color: "#10233f", lineHeight: 1.2 }}>
             {leaderName(leader, lang)}
           </h1>
@@ -404,14 +595,18 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           </p>
           <p style={{ fontSize: 13, margin: "6px 0 0" }}>
             <a href={wikiUrl} target="_blank" rel="noopener noreferrer">Wikipedia</a>
-            {commonsUrl && (
+            {commonsUrl && !isAiPhoto && (
               <> · <a href={commonsUrl} target="_blank" rel="noopener noreferrer">Public domain</a></>
             )}
           </p>
 
           {user && (
-            <div style={{ marginTop: 12, border: "1px dashed #d1d5db", borderRadius: 10, padding: 10 }}>
+            <div id="portrait-suggest" style={{ marginTop: 12, border: "1px dashed #d1d5db", borderRadius: 10, padding: 10 }}>
               <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>{t("suggestPortraitTitle")}</div>
+              <p style={{ fontSize: 12, color: "#6b7280", margin: "0 0 8px", lineHeight: 1.6 }}>{t("portraitSpecsNote")}</p>
+              <p style={{ fontSize: 12, margin: "0 0 8px" }}>
+                <Link href="/portrait-guide" style={{ color: "#2563eb", textDecoration: "none" }}>{t("guideLink")}</Link>
+              </p>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <input
                   value={photoFile}
@@ -424,6 +619,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
                   <option>CC0</option>
                   <option>CC BY</option>
                   <option>CC BY-SA</option>
+                  <option>AI-generated</option>
                 </select>
                 <button onClick={() => void submitPortrait()} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "#111827", color: "#fff", fontWeight: 600, cursor: "pointer", fontSize: 13 }}>
                   {t("submit")}

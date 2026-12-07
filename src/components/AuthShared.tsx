@@ -5,6 +5,7 @@
 
 import Link from "next/link";
 import { useApp } from "@/lib/store";
+import { supabase } from "@/lib/supabase";
 
 export function GoogleG({ size = 18 }: { size?: number }) {
   return (
@@ -32,16 +33,30 @@ export const authInput: React.CSSProperties = {
 };
 
 export function OAuthButtons({ onNote }: { onNote: (msg: string) => void }) {
+  async function oauth(provider: "google" | "twitter") {
+    if (!supabase) {
+      onNote("Sign-in is not available right now — the backend is not connected yet.");
+      return;
+    }
+    const { error } = await supabase.auth.signInWithOAuth({ provider });
+    if (error) {
+      onNote(
+        provider === "google"
+          ? "Google sign-in is not enabled yet — please continue with email for now."
+          : "X sign-in is not enabled yet — please continue with email for now."
+      );
+    }
+  }
   return (
     <div style={{ display: "grid", gap: 10 }}>
       <button
-        onClick={() => onNote("Google sign-in is coming soon — please continue with email for now.")}
+        onClick={() => oauth("google")}
         style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, padding: "11px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", cursor: "pointer", fontSize: 15, fontWeight: 600, color: "#111827" }}
       >
         <GoogleG /> Continue with Google
       </button>
       <button
-        onClick={() => onNote("X sign-in is coming soon — please continue with email for now.")}
+        onClick={() => oauth("twitter")}
         style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, padding: "11px", borderRadius: 8, border: "none", background: "#000", color: "#fff", cursor: "pointer", fontSize: 15, fontWeight: 600 }}
       >
         <XLogo /> Continue with X

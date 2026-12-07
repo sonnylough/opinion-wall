@@ -1,21 +1,29 @@
 // Opinion Wall — post composer.
-// Two versions, by login state (Li, 2026-12-05/06):
-// - LOGGED IN: green "Post positive reason, one vote" / red
-//   "Post negative reason, count one vote" — direct post, no ad, and the
-//   small text under the buttons is NOT shown. Limits: 1000 chars, or
-//   4000 for Pro / supporter members.
+// One black POST button for everyone (Li, 2026-12-06, rounds 11-12).
+// Gating (Li, 2026-12-06): the button stays GREY and disabled until
+// every required item is complete — a stance must be picked (no
+// default), the reason must be >= 10 chars, the rules box must be
+// checked; anonymous users must also watch the 15s ad. A live
+// checklist under the button names each missing item. A source link
+// is NOT a required item (Li, 2026-12-06 — collapse, not block): a
+// serious allegation without a source still publishes, collapsed and
+// labeled as an unsubstantiated allegation; a small gentle hint under
+// the source field says so and notes that a source publishes it
+// normally. Simple comments need no source.
+// - LOGGED IN: direct post, no ad. Limits: 1000 chars, or 4000 for
+//   Pro / supporter members.
 // - ANONYMOUS: an orange "Watch the ad — post anonymously" button
 //   opens the corner ad player AND starts a server ad-watch session;
-//   the two post buttons stay GRAY and disabled until the 15s end,
-//   when the server issues a one-time token (2 min TTL) and they turn
-//   green/red. The post RPC verifies that token server-side.
+//   the server issues a one-time token (2 min TTL) when the 15s end.
+//   The post RPC verifies that token server-side.
 //   Without a configured backend the ad still plays for preview, but
 //   submitting says plainly that the backend is not configured — no
 //   fake post is ever created.
 //   Under the buttons (anonymous only): "Login and you won't need to
 //   watch the 15-second ad to post" + a "Sign up now" link to /signup.
-// B-level accusations need a source link: the composer asks for one
-// gently and resubmits with it; no violation is recorded.
+// A serious allegation without a source publishes collapsed and
+// labeled as an unsubstantiated allegation (Li, 2026-12-06 — collapse,
+// not block); attaching a source publishes it normally.
 // Honest limits (no backend columns for them): the display name is
 // device-local (shown on this device's own posts only, see
 // lib/device.ts); the source type and related dimensions are captured
@@ -29,10 +37,11 @@ import { useEffect, useRef, useState } from "react";
 import { Leader } from "@/data/leaders";
 import { useApp } from "@/lib/store";
 import { getDisplayName } from "@/lib/device";
+import { collapseFor } from "@/lib/moderation";
 import AdPlayer, { AdKind, pickAd, preloadAds } from "./AdPlayer";
 import { RADAR_DIMS } from "./RadarChart";
 
-type SourceType = "" | "official-media" | "court";
+export type SourceType = "" | "official-media" | "court";
 
 // Auto-detect the source type from the pasted link (Li, 2026-12-06):
 // a media link should be recognised as a media resource automatically,
@@ -86,7 +95,7 @@ function unwrapRedirect(url: string): string {
   return current;
 }
 
-function detectSourceType(url: string): SourceType {
+export function detectSourceType(url: string): SourceType {
   const v = unwrapRedirect(url);
   if (!v) return "";
   let host = "";
@@ -133,7 +142,10 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
   const [sourceType, setSourceType] = useState<SourceType>("");
   const [dims, setDims] = useState<string[]>([]);
   const [needsSource, setNeedsSource] = useState(false);
-  const [stance, setStance] = useState<"positive" | "negative">("positive");
+  // No default stance (Li, 2026-12-06): the user must explicitly pick
+  // 👍 Positive or 👎 Negative (except during a rebuttal, where the
+  // stance is forced to the opposite camp by the effect below).
+  const [stance, setStance] = useState<"positive" | "negative" | null>(null);
   // A rebuttal always crosses camps: force the stance to the opposite of
   // the target post, and re-force it if the target changes.
   useEffect(() => {
@@ -145,6 +157,12 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
   const [unlocked, setUnlocked] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
+  // Trojan Horse (Li, 2026-12-06): when the AI refuses a post because
+  // the reason clearly argues the opposite of the picked stance, show
+  // this panel instead of a plain error — one click switches to the
+  // detected stance and resubmits, or the user can rewrite the reason.
+  const [mismatch, setMismatch] = useState<null | { detected: "positive" | "negative"; message: string }>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const watchIdRef = useRef<string | null>(null);
   const tokenRef = useRef<string | null>(null);
 
@@ -154,6 +172,22 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
   const limit = charLimit();
   const canPost = isMember || unlocked;
   const overLimit = text.length > limit;
+
+  // Post-button gating (Li, 2026-12-06): the button stays grey and
+  // disabled until EVERY required item is complete. A source link is
+  // NOT a required item (Li, 2026-12-06 — collapse, not block): a
+  // serious allegation without a source still publishes, collapsed
+  // and labeled as an unsubstantiated allegation. Attaching a source
+  // is the way to publish it normally — see the hint under the source
+  // field. A simple comment needs no source at all.
+  const screen = collapseFor(text, !!sourceUrl.trim());
+  const allegationNoSource = screen.level === "collapse" && screen.collapseLabel === "unsubstantiated";
+  const missing: ("stance" | "reason" | "rules" | "ad")[] = [];
+  if (stance === null && !rebutting) missing.push("stance");
+  if (text.trim().length < 10) missing.push("reason");
+  if (!agreed) missing.push("rules");
+  if (!isMember && !unlocked) missing.push("ad");
+  const readyToPost = missing.length === 0;
 
   const watchAd = async () => {
     setAdKind(pickAd());
@@ -181,10 +215,13 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
 
   // The single post button posts with the stance in state (picked by the
   // 👍/👎 radio, forced to the opposite camp during a rebuttal) — the
-  // button never chooses the stance itself.
-  const submit = async () => {
-    const finalStance = stance;
+  // button never chooses the stance itself. submitWithStance takes the
+  // stance as an argument so the mismatch panel's one-click switch can
+  // flip the stance AND resubmit in the same tick (setState is async,
+  // so calling submit() after setStance would still read the old one).
+  const submitWithStance = async (finalStance: "positive" | "negative") => {
     setError("");
+    setMismatch(null);
     if (text.trim().length < 10) { setError("Please write at least 10 characters."); return; }
     if (overLimit) { setError(`Posts are limited to ${limit} characters for your account.`); return; }
     if (!agreed) { setError("Please agree to the posting rules first."); return; }
@@ -204,6 +241,18 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
       setError(res.error || "This serious accusation needs a cited source. Add a source link below and resubmit — no violation is recorded.");
       return;
     }
+    // Trojan Horse (Li, 2026-12-06): the AI refused because the reason
+    // clearly argues the opposite of the picked stance. Show the
+    // switch panel (not a plain error). The detected stance is the
+    // opposite camp; if the AI did not return one, fall back to the
+    // opposite of what was picked.
+    if (res.mismatch) {
+      const detected = res.detectedStance === "positive" || res.detectedStance === "negative"
+        ? res.detectedStance
+        : (finalStance === "positive" ? "negative" : "positive");
+      setMismatch({ detected, message: res.error || "" });
+      return;
+    }
     if (!res.ok) { setError(res.error || "Could not post. Please try again."); return; }
     tokenRef.current = null;
     watchIdRef.current = null;
@@ -216,6 +265,13 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
     // one main post; the composer goes back to a plain independent post).
     if (rebutting) onClearRebutting?.();
     window.setTimeout(() => setDone(false), 4000);
+  };
+
+  const submit = async () => {
+    // Backstop: the button is disabled while the stance is unchosen, so
+    // this is normally unreachable — but never submit with a null stance.
+    if (stance === null) { setError("Please choose a stance first."); return; }
+    await submitWithStance(stance);
   };
 
   return (
@@ -264,18 +320,25 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
         </label>
       </div>
 
+      {/* Trojan Horse (Li, 2026-12-06): the reason label names the camp
+          once a stance is picked — "Your POSITIVE reason (Support)" /
+          "Your NEGATIVE reason (Oppose)" — and the textarea border takes
+          the camp colour (emerald for Positive, crimson for Negative),
+          so a mismatch is visible before the user even submits. The POST
+          button stays BLACK #111827 always (round 12 decision) — it does
+          NOT turn green/red. */}
       <label htmlFor="reason-text" style={{ fontSize: 13, fontWeight: 600 }}>
-        {stance === "positive" ? t("reasonLabelPositive") : t("reasonLabelNegative")}
+        {stance === null ? t("reasonLabelNeutral") : stance === "positive" ? t("reasonLabelPositiveCamp") : t("reasonLabelNegativeCamp")}
       </label>
-      <p style={{ fontSize: 12, color: "#6b7280", margin: "2px 0 6px" }}>{t("reasonVoteHint")}</p>
 
       <textarea
         id="reason-text"
+        ref={textareaRef}
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={t("reasonExample")}
         rows={4}
-        style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 8, border: "1px solid #d1d5db", fontSize: 15, resize: "vertical" }}
+        style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 8, border: stance === null ? "1px solid #d1d5db" : `2px solid ${stance === "positive" ? "#059669" : "#dc2626"}`, fontSize: 15, resize: "vertical" }}
       />
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12, color: "#6b7280", marginTop: 4 }}>
         <span>{t("writeAnyLanguage")}</span>
@@ -310,6 +373,9 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
             <option value="court">{t("sourceTypeCourt")}</option>
           </select>
         </div>
+        {/* Verified-source display note (Li, 2026-12-06): verified sources
+            display in full; unsourced serious allegations are collapsed. */}
+        <p style={{ fontSize: 12, color: "#6b7280", margin: "4px 0 0" }}>{t("sourceDisplayNote")}</p>
         <p style={{ fontSize: 12, color: "#6b7280", margin: "4px 0 0" }}>
           <Link href="/legal" style={{ color: "#2563eb" }}>{t("verifiedSources")}</Link>
           {" · "}
@@ -318,6 +384,22 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
         {needsSource && (
           <p style={{ fontSize: 12, color: "#dc2626", margin: "4px 0 0" }}>
             This serious accusation needs a cited source. Add a source link above and resubmit — no violation is recorded.
+          </p>
+        )}
+        {/* Small gentle hint (Li, 2026-12-06): when the reason makes a
+            serious allegation but no source is attached yet, say so in
+            small grey/amber text — a nudge, not a red error. The post
+            still publishes; without a source it publishes collapsed and
+            labeled as an unsubstantiated allegation. The red
+            needsSource line above stays for the server-side response. */}
+        {!needsSource && allegationNoSource && (
+          <p style={{ fontSize: 12, color: "#92400e", margin: "4px 0 0" }}>
+            {t("sourceHintGentle")}
+          </p>
+        )}
+        {!needsSource && allegationNoSource && (
+          <p style={{ fontSize: 12, color: "#92400e", margin: "2px 0 0" }}>
+            {t("sourceCollapseNote")}
           </p>
         )}
       </div>
@@ -355,6 +437,44 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
       {error && <p style={{ color: "#dc2626", fontSize: 13 }}>{error}</p>}
       {done && <p style={{ color: "#15803d", fontSize: 13 }}>{t("postedThanks")}</p>}
 
+      {/* Trojan Horse (Li, 2026-12-06): stance-mismatch panel. The AI
+          refused the post because the reason clearly argues the opposite
+          of the picked stance. One click switches to the detected stance
+          and resubmits (the ad token is NOT consumed by a refused post,
+          so an anonymous resubmit still works); the other button
+          dismisses the panel so the user can rewrite. The POST button
+          itself stays black — only this panel and the textarea border
+          carry the camp colour. */}
+      {mismatch && (
+        <div style={{ marginTop: 10, border: "1px solid #fde68a", background: "#fffbeb", borderRadius: 8, padding: "10px 12px", fontSize: 13, lineHeight: 1.6 }}>
+          <div style={{ fontWeight: 700 }}>⚠️ {t("mismatchTitle")}</div>
+          <p style={{ margin: "4px 0 10px", color: "#374151" }}>
+            {t("mismatchBody")
+              .replace("{detected}", mismatch.detected === "positive" ? t("positive") : t("negative"))
+              .replace("{picked}", stance === "positive" ? t("positive") : t("negative"))}
+          </p>
+          {mismatch.message && (
+            <p style={{ margin: "0 0 10px", color: "#6b7280", fontSize: 12 }}>{mismatch.message}</p>
+          )}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              onClick={() => { const d = mismatch.detected; setStance(d); setMismatch(null); void submitWithStance(d); }}
+              style={{ padding: "6px 16px", borderRadius: 8, border: "none", background: "#111827", color: "#fff", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+            >
+              {t("mismatchSwitch").replace("{stance}", mismatch.detected === "positive" ? t("positive") : t("negative"))}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setMismatch(null); textareaRef.current?.focus(); }}
+              style={{ padding: "6px 16px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", color: "#374151", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+            >
+              {t("mismatchEdit")}
+            </button>
+          </div>
+        </div>
+      )}
+
       {!isMember && !canPost && (
         <button
           onClick={() => void watchAd()}
@@ -379,25 +499,42 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
       {isMember ? (
         <button
           onClick={() => void submit()}
-          style={{ display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none", background: "#111827", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 14 }}
+          disabled={!readyToPost}
+          aria-disabled={!readyToPost}
+          style={{ display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none", background: readyToPost ? "#111827" : "#9ca3af", color: "#fff", fontSize: 15, fontWeight: 700, cursor: readyToPost ? "pointer" : "not-allowed", marginTop: 14 }}
         >
-          {stance === "positive" ? t("postPositive") : t("postNegative")}
+          {stance === null ? t("postNeutral") : stance === "positive" ? t("postPositive") : t("postNegative")}
         </button>
       ) : (
         <button
           onClick={() => void submit()}
-          disabled={!canPost}
-          aria-disabled={!canPost}
+          disabled={!readyToPost}
+          aria-disabled={!readyToPost}
           style={{
             display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none",
-            background: !canPost ? "#9ca3af" : "#111827",
+            background: !readyToPost ? "#9ca3af" : "#111827",
             color: "#fff", fontSize: 15, fontWeight: 700,
-            cursor: canPost ? "pointer" : "not-allowed", marginTop: 14,
+            cursor: readyToPost ? "pointer" : "not-allowed", marginTop: 14,
           }}
         >
-          <div>{stance === "positive" ? t("postPositiveLocked") : t("postNegativeLocked")}</div>
+          <div>{stance === null ? t("postNeutral") : stance === "positive" ? t("postPositiveLocked") : t("postNegativeLocked")}</div>
           {!canPost && <div style={{ fontSize: 12, fontWeight: 400, marginTop: 2 }}>{t("watchSubtext")}</div>}
         </button>
+      )}
+
+      {/* Missing-items checklist (Li, 2026-12-06): while anything is
+          missing, name each missing item clearly, one per line, so the
+          user knows exactly what to complete. Disappears when ready. */}
+      {missing.length > 0 && (
+        <div style={{ marginTop: 10, border: "1px solid #fde68a", background: "#fffbeb", borderRadius: 8, padding: "10px 12px", fontSize: 13, lineHeight: 1.7 }}>
+          <div style={{ fontWeight: 700, marginBottom: 2 }}>{t("missingTitle")}</div>
+          <ul style={{ margin: 0, paddingLeft: 18, color: "#374151" }}>
+            {missing.includes("stance") && <li>{t("missingStance")}</li>}
+            {missing.includes("reason") && <li>{t("missingReason")}</li>}
+            {missing.includes("rules") && <li>{t("missingRules")}</li>}
+            {missing.includes("ad") && <li>{t("missingAd")}</li>}
+          </ul>
+        </div>
       )}
 
       {/* Anonymous-only hint under the buttons */}

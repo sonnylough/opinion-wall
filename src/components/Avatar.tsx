@@ -107,81 +107,102 @@ export function DirectFlagImg({ src, alt }: { src: string; alt: string }) {
 }
 
 // Stage lighting (Muse version, Scheme 2, 2026-12-05 — the scheme Li
-// chose: pure CSS hard-light, NOT AI relighting (Scheme 1) or WebGL
-// (Scheme 3)). Two layers per lit state, exactly the DramaticPortrait
-// design: a hard-light gradient + a radial halo/vignette. Only when
-// totalVotes >= 3: share >= 65 → warm gold light from the top,
-// share <= 35 → cold cyan light from the bottom, 36–64 → flat.
-// 0.7s transition; homepage cards + detail avatars stay in sync.
-export function lightingMode(posShare?: number, totalVotes?: number): "top" | "bottom" | "neutral" {
-  const total = totalVotes ?? 0;
-  const share = posShare ?? 50;
-  if (total < 3) return "neutral";
-  if (share >= 65) return "top";
-  if (share <= 35) return "bottom";
-  return "neutral";
+// chose: pure CSS, NOT AI relighting (Scheme 1) or WebGL (Scheme 3)).
+// CONTINUOUS, no fixed thresholds (Li, 2026-12-06: do not make it
+// rigid, activating only at a fixed value). The positive share (0–100)
+// drives a smooth lean: lean = (share − 50) / 50, in [−1, +1].
+// gold = max(0, lean) — the higher the share, the stronger the faint
+// golden shimmer (subtle by design, "泛着金光, 不要太明显").
+// cyan = max(0, −lean) — the lower the share, the stronger the cold
+// cyan underlight (strong and dramatic, the reference image's effect).
+// A soft white default spotlight is always on, so every portrait is lit
+// and the homepage stays dramatic; the gold/cyan tints fade in smoothly
+// on top of it. 0 votes → share 50 → neutral white only. 0.7s
+// transition; homepage cards + detail avatars stay in sync.
+
+// Lean of the crowd verdict, −1 (all negative) to +1 (all positive).
+// 0 votes counts as neutral (50).
+function lightLean(posShare?: number, totalVotes?: number): number {
+  if ((totalVotes ?? 0) < 1) return 0;
+  return Math.min(1, Math.max(-1, ((posShare ?? 50) - 50) / 50));
 }
 
-function lightFilter(mode: "top" | "bottom" | "neutral"): string | undefined {
-  if (mode === "top") return "contrast(1.15) brightness(1.05) saturate(1.1)";
-  if (mode === "bottom") return "contrast(1.3) brightness(0.85) saturate(0.5)";
+function lightFilterFor(posShare?: number, totalVotes?: number): string | undefined {
+  const lean = lightLean(posShare, totalVotes);
+  if (lean > 0) {
+    const g = lean;
+    return `sepia(${(0.2 * g).toFixed(2)}) saturate(${(1 + 0.15 * g).toFixed(2)}) hue-rotate(${(-8 * g).toFixed(1)}deg) brightness(${(1 + 0.03 * g).toFixed(2)}) contrast(${(1 + 0.05 * g).toFixed(2)})`;
+  }
+  if (lean < 0) {
+    const c = -lean;
+    return `contrast(${(1 + 0.3 * c).toFixed(2)}) brightness(${(1 - 0.15 * c).toFixed(2)}) saturate(${(1 - 0.5 * c).toFixed(2)})`;
+  }
   return undefined;
 }
 
 function StageLight({ posShare, totalVotes }: { posShare?: number; totalVotes?: number }) {
-  const mode = lightingMode(posShare, totalVotes);
-  if (mode === "top") {
-    return (
-      <>
+  const lean = lightLean(posShare, totalVotes);
+  const gold = Math.max(0, lean);
+  const cyan = Math.max(0, -lean);
+  // Gold cone: faint by design; opacity grows with the positive lean.
+  const gc = (0.1 + 0.3 * gold).toFixed(2);
+  const gm = (0.03 + 0.07 * gold).toFixed(2);
+  // Cyan cone: strong and dramatic; opacity grows as the share drops.
+  const cc = (0.3 + 0.6 * cyan).toFixed(2);
+  const cm = (0.1 + 0.25 * cyan).toFixed(2);
+  return (
+    <>
+      {/* White default spotlight — always on. */}
+      <span
+        aria-hidden
+        style={{
+          position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
+          mixBlendMode: "screen", transition: "opacity 0.7s",
+          background: "radial-gradient(ellipse 65% 42% at 50% -5%, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.12) 45%, transparent 75%)",
+        }}
+      />
+      {/* Gold top cone — fades in as the share leans positive. */}
+      {gold > 0 && (
         <span
           aria-hidden
           style={{
             position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
-            mixBlendMode: "hard-light", transition: "opacity 0.7s",
-            background: "linear-gradient(to bottom, rgba(254, 240, 138, 0.9) 0%, rgba(251, 191, 36, 0.25) 55%, rgba(15, 23, 42, 0.45) 100%)",
+            mixBlendMode: "screen", transition: "opacity 0.7s",
+            background: `radial-gradient(ellipse 65% 42% at 50% -5%, rgba(255, 248, 220, ${gc}) 0%, rgba(253, 224, 71, ${gm}) 45%, transparent 75%)`,
           }}
         />
+      )}
+      {/* Cyan bottom cone — fades in as the share leans negative. */}
+      {cyan > 0 && (
         <span
           aria-hidden
           style={{
             position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
-            transition: "opacity 0.7s",
-            background: "radial-gradient(ellipse 80% 55% at 50% 0%, rgba(255, 255, 255, 0.65) 0%, transparent 70%)",
+            mixBlendMode: "screen", transition: "opacity 0.7s",
+            background: `radial-gradient(ellipse 65% 42% at 50% 105%, rgba(165, 243, 252, ${cc}) 0%, rgba(34, 211, 238, ${cm}) 45%, transparent 75%)`,
           }}
         />
-      </>
-    );
-  }
-  if (mode === "bottom") {
-    return (
-      <>
-        <span
-          aria-hidden
-          style={{
-            position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
-            mixBlendMode: "hard-light", transition: "opacity 0.7s",
-            background: "linear-gradient(to top, rgba(34, 211, 238, 0.85) 0%, rgba(15, 23, 42, 0.45) 55%, rgba(2, 6, 23, 0.95) 100%)",
-          }}
-        />
-        <span
-          aria-hidden
-          style={{
-            position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
-            transition: "opacity 0.7s",
-            background: "radial-gradient(circle at 50% 80%, transparent 30%, rgba(0, 0, 0, 0.78) 100%)",
-          }}
-        />
-      </>
-    );
-  }
-  return null;
+      )}
+      {/* Vignette — darkens the edges so the light stands out. */}
+      <span
+        aria-hidden
+        style={{
+          position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
+          transition: "opacity 0.7s",
+          background: "radial-gradient(circle at 50% 50%, transparent 55%, rgba(15, 23, 42, 0.25) 100%)",
+        }}
+      />
+    </>
+  );
 }
 
 export function LeaderPhoto({
   name, nameZh, lang, photoFile, grade, posShare, totalVotes, imgWidth = 250,
+  contributeTip, onContribute,
 }: {
   name: string; nameZh: string; lang: string; photoFile?: string;
   grade?: string; posShare?: number; totalVotes?: number; imgWidth?: number;
+  contributeTip?: string; onContribute?: () => void;
 }) {
   // Vertical portrait card photo (Muse v74 homepage / detail left
   // column): 3:4 portrait, full card width, Wikimedia thumb,
@@ -202,7 +223,7 @@ export function LeaderPhoto({
           alt={label}
           loading="lazy"
           onError={() => setFailed(true)}
-          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilter(lightingMode(posShare, totalVotes)), transition: "filter 0.7s" }}
+          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(posShare, totalVotes), transition: "filter 0.7s" }}
         />
       ) : (
         <span
@@ -230,6 +251,44 @@ export function LeaderPhoto({
           {grade}
         </span>
       )}
+      {/* +📷 contribute badge (Li, 2026-12-06): only on the initials
+          fallback (no photo). Hovering/tapping shows the contribute tip.
+          A <button> when onContribute is given (detail page — scrolls to
+          the suggestion box); a plain <span> when not (homepage — the
+          card is already a Link, so clicking navigates to the detail
+          page; a nested <button> inside an <a> would be invalid). */}
+      {(!src || failed) && contributeTip && (
+        onContribute ? (
+          <button
+            type="button"
+            title={contributeTip}
+            aria-label={contributeTip}
+            onClick={onContribute}
+            style={{
+              position: "absolute", right: 6, bottom: 6, zIndex: 2,
+              minWidth: 30, height: 30, borderRadius: 999, border: "2px solid #fff",
+              background: "#111827", color: "#fff", fontSize: 13, fontWeight: 700,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              cursor: "pointer", padding: "0 6px", lineHeight: 1,
+            }}
+          >
+            + 📷
+          </button>
+        ) : (
+          <span
+            title={contributeTip}
+            style={{
+              position: "absolute", right: 6, bottom: 6, zIndex: 2,
+              minWidth: 30, height: 30, borderRadius: 999, border: "2px solid #fff",
+              background: "#111827", color: "#fff", fontSize: 13, fontWeight: 700,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              cursor: "pointer", padding: "0 6px", lineHeight: 1,
+            }}
+          >
+            + 📷
+          </span>
+        )
+      )}
     </span>
   );
 }
@@ -256,7 +315,7 @@ export function LeaderAvatar({
           height={size}
           loading="lazy"
           onError={() => setFailed(true)}
-          style={{ width: size, height: size, objectFit: "cover", borderRadius: 8, display: "block", filter: lightFilter(lightingMode(posShare, totalVotes)), transition: "filter 0.7s" }}
+          style={{ width: size, height: size, objectFit: "cover", borderRadius: 8, display: "block", filter: lightFilterFor(posShare, totalVotes), transition: "filter 0.7s" }}
         />
       ) : (
         <span

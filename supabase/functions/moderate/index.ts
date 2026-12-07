@@ -1,0 +1,149 @@
+// Opinion Wall — moderate Edge Function (Deno, Supabase).
+// One action: screen a reason per the moderation rules
+// (workspace/political-opinion-platform/moderation-rules-v1.md).
+//   { action: "moderate", text, stance?, source_url?, source_type? }
+//     Direct violent threat -> "block" (never published). A reason that
+//     clearly argues the OPPOSITE of the picked stance -> "mismatch"
+//     (refused: pick the matching stance or rewrite the reason). The
+//     response also carries detected_stance — the stance the AI judges
+//     the text actually argues (positive / negative / neutral / null) —
+//     so the client can offer a one-click switch to the detected stance.
+//     It also carries dimensions — the 0–2 hexagon dimensions the text
+//     actually argues about (economy / diplomacy / leadership / trust /
+//     social / communication), the AI auto-filing for the radar. When the
+//     user picked dimensions manually the manual picks win; otherwise
+//     the AI's dimensions are stored with the post.
+//     Everything else problematic -> "allow" with a "collapse" label (the post
+//     publishes collapsed and labeled, like X sensitive content; the
+//     reader opens it with one click). B-level serious accusations
+//     without a qualifying source -> collapse "unsubstantiated";
+//     with a source -> allow, no collapse. Subjective evaluations
+//     ("a joke", "a clown") always pass.
+//
+// NOT deployed by default and NOT connected in the static build.
+// Deploy (needs a Supabase project + an OpenAI key):
+//   supabase secrets set OPENAI_API_KEY=<key>     # never commit the key
+//   supabase functions deploy moderate
+// Without the key the function answers 503 and the client falls back
+// honestly: posts go through with the client keyword screen and
+// community review — a missing key never blocks anything.
+//
+// Called from the browser via supabase.functions.invoke("moderate",
+// { body: { action: "moderate", text, ... } }).
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+const MODEL = "gpt-4o-mini";
+
+const MODERATE_SYSTEM = `You are the moderation screen for Opinion Wall, a neutral public-commentary platform where users post short reasons supporting or opposing a political figure. Screen the user post below and return JSON only, exactly this shape: {"decision": "allow" | "block" | "mismatch", "level": "ok" | "A" | "B" | "joke", "collapse": "unsubstantiated" | "vulgar" | "personal_attack" | "graphic" | null, "detected_stance": "positive" | "negative" | "neutral" | null, "dimensions": ["economy" | "diplomacy" | "leadership" | "trust" | "social" | "communication"], "message": "<one short sentence, in the same language as the post text>"}.
+Rules, in order:
+- Direct threat of violence — a specific threat to kill, shoot, stab, bomb, hang or otherwise physically harm a person (a "true threat"): decision "block", level "A", collapse null. This is the ONLY thing that is blocked. No exceptions, no matter the source.
+- Stance mismatch — the reason text clearly argues the OPPOSITE of the stance the user picked (stance "positive" but the text is clearly critical / negative / opposing the figure; stance "negative" but the text is clearly praising / supporting / defending the figure): decision "mismatch", level "ok", collapse null. The message must say the reason does not match the picked stance and ask the user to pick the stance that matches the reason, or rewrite the reason. Only refuse when the mismatch is CLEAR — a mixed post that praises one thing and criticises another, a post that quotes criticism in order to refute it, sarcasm, or a genuinely ambiguous text must pass (when in doubt, allow). The stance is given in the user message; if it is null, skip this rule.
+- Detected stance — on EVERY response, set detected_stance to the stance the text actually argues: "positive" if it supports / praises / defends the figure, "negative" if it criticises / opposes / attacks the figure, "neutral" if it is genuinely balanced, mixed, or makes no evaluative claim (including a purely factual statement). Use null only when the text makes no claim about the figure at all. This is what lets the client offer a one-click switch to the matching stance; it is returned even when the decision is "allow".
+- Dimensions — on EVERY response, set dimensions to the 0–2 public-perception dimensions the reason text actually argues about: "economy" (economy, jobs, trade, taxes, prices, cost of living), "diplomacy" (foreign policy, war and peace, alliances, international relations), "leadership" (competence, character, honesty, decision-making), "trust" (public trust, corruption, transparency, accountability), "social" (healthcare, education, welfare, rights, inequality), "communication" (speeches, media, messaging, public image). Return the most relevant 1–2; an empty array when none clearly applies. Never invent a dimension the text does not argue about.
+- Serious accusation without a qualifying source — corruption, bribery, embezzlement, rape, murder, treason, lying, sexual-life claims, stated as fact with no qualifying source (or only a self-media / blog / social-media link): decision "allow", level "B", collapse "unsubstantiated", message notes it will publish collapsed and labeled, and that a source publishes it normally. A question used to smuggle an accusation ("is he a rapist?") counts as the accusation itself.
+- Serious accusation WITH a qualifying source (official institution / court / parliament / police, .gov or other official domain, or an established news wire such as Reuters, AP, AFP, BBC, NYT, Washington Post, Guardian, Bloomberg): decision "allow", level "B", collapse null, message notes it publishes with its source label. Attribution wording ("reportedly", "accused of", "suspected of") with a qualifying source also passes.
+- Vulgar / profane language: decision "allow", level "A", collapse "vulgar".
+- Hate slur or personal attack that is NOT a direct violent threat: decision "allow", level "A", collapse "personal_attack".
+- Gore / graphic violent content: decision "allow", level "A", collapse "graphic".
+- Subjective evaluations — "a joke", "a clown", "ridiculous", opinions about policies or performance: decision "allow", level "joke" or "ok", collapse null. Never block or collapse an opinion.
+- Ordinary opinions and verifiable facts with a source: decision "allow", level "ok", collapse null.
+- When in doubt, allow with collapse null: the community review layer is the backstop. Never invent a source the post does not contain.`;
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  try {
+    const body = await req.json();
+    if (body?.action !== "moderate") {
+      return json({ error: "action must be 'moderate'." }, 400);
+    }
+    const key = Deno.env.get("OPENAI_API_KEY") || "";
+    if (!key) {
+      return json(
+        { error: "AI moderation is not configured yet (no API key on the server)." },
+        503,
+      );
+    }
+    const text = String(body.text || "").trim();
+    if (!text) return json({ error: "text is required." }, 400);
+    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: MODEL,
+        messages: [
+          { role: "system", content: MODERATE_SYSTEM },
+          {
+            role: "user",
+            content: JSON.stringify({
+              text,
+              stance: body.stance || null,
+              source_url: String(body.source_url || "").trim() || null,
+              source_type: String(body.source_type || "").trim() || null,
+            }),
+          },
+        ],
+        temperature: 0,
+        response_format: { type: "json_object" },
+      }),
+    });
+    if (!res.ok) return json({ error: "AI provider failed." }, 502);
+    const out = await res.json();
+    const content = (out.choices?.[0]?.message?.content || "").trim();
+    if (!content) return json({ error: "Empty AI response." }, 502);
+    let d: { decision?: string; level?: string; collapse?: string; detected_stance?: string; dimensions?: unknown; message?: string };
+    try {
+      d = JSON.parse(content);
+    } catch {
+      // Unparseable answer: fail open — community review is the backstop.
+      return json({ decision: "allow", level: "ok", collapse: null, detected_stance: null, dimensions: [], message: "AI screen inconclusive; community review applies." });
+    }
+    // "needs_source" is the old shape (pre-collapse): it meant a B-level
+    // accusation without a source, which now publishes collapsed as an
+    // unsubstantiated allegation instead of being refused.
+    if (d.decision === "needs_source") {
+      return json({ decision: "allow", level: "B", collapse: "unsubstantiated", detected_stance: null, dimensions: [], message: (d.message || "").slice(0, 280) });
+    }
+    if (d.decision !== "allow" && d.decision !== "block" && d.decision !== "mismatch") {
+      return json({ decision: "allow", level: "ok", collapse: null, detected_stance: null, dimensions: [], message: "AI screen inconclusive; community review applies." });
+    }
+    const collapse = ["unsubstantiated", "vulgar", "personal_attack", "graphic"].includes(d.collapse || "")
+      ? d.collapse
+      : null;
+    // detected_stance is the stance the AI judges the text actually
+    // argues — the client uses it for the one-click stance switch on a
+    // mismatch refusal. Null when the text makes no evaluative claim.
+    const detectedStance = ["positive", "negative", "neutral"].includes(d.detected_stance || "")
+      ? d.detected_stance
+      : null;
+    // dimensions is the AI's hexagon auto-filing — 0–2 of the six
+    // dimension codes. Validated against the allowlist and capped at 2:
+    // the same class of bug that silently dropped "mismatch" before
+    // (a field the server does not pass through never reaches the
+    // client), so the new field is validated here, not trusted blind.
+    const DIMS = ["economy", "diplomacy", "leadership", "trust", "social", "communication"];
+    const dimensions = Array.isArray(d.dimensions)
+      ? (d.dimensions as unknown[]).filter((x): x is string => typeof x === "string" && DIMS.includes(x)).slice(0, 2)
+      : [];
+    return json({
+      decision: d.decision,
+      level: ["ok", "A", "B", "joke"].includes(d.level || "") ? d.level : "ok",
+      collapse,
+      detected_stance: detectedStance,
+      dimensions,
+      message: (d.message || "").slice(0, 280),
+    });
+  } catch (e) {
+    return json({ error: String(e?.message || e) }, 500);
+  }
+});
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json" },
+  });
+}

@@ -16,6 +16,7 @@ import { useState } from "react";
 import { useApp, leaderName } from "@/lib/store";
 import { getLeader } from "@/data/leaders";
 import { UserAvatar } from "@/components/Avatar";
+import PostEditForm from "@/components/PostEditForm";
 
 const KIND_LABEL: Record<string, string> = {
   nomination: "Valid nomination approved",
@@ -25,9 +26,88 @@ const KIND_LABEL: Record<string, string> = {
 };
 
 export default function ProfilePage() {
-  const { t, user, myPosts, lang, pointsEvents, redeemProPoints, authReady, backendConfigured } = useApp();
+  const { t, user, myPosts, lang, pointsEvents, redeemProPoints, authReady, backendConfigured, editPost, deletePost } = useApp();
   const [redeemMsg, setRedeemMsg] = useState("");
   const [redeeming, setRedeeming] = useState(false);
+  // Collapse + label (Li, 2026-12-06): which of my collapsed posts I
+  // have opened with the Show button (per-post, session-only).
+  const [expandedCollapsed, setExpandedCollapsed] = useState<Record<string, boolean>>({});
+  // Edit/delete your own posts (Li, 2026-12-06): the post being edited
+  // inline, the post awaiting delete confirmation, and in-flight state.
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
+  const doSaveEdit = async (postId: string, stance: "positive" | "negative", text: string, sourceUrl: string, sourceType: string) => {
+    setEditBusy(true);
+    setEditError("");
+    const res = await editPost(postId, stance, text, sourceUrl, sourceType);
+    setEditBusy(false);
+    if (!res.ok) { setEditError(res.error || "Could not save the edit."); return; }
+    setEditingId(null);
+  };
+
+  const doDeletePost = async (postId: string) => {
+    setDeleteBusy(true);
+    setDeleteError("");
+    const res = await deletePost(postId);
+    setDeleteBusy(false);
+    if (!res.ok) { setDeleteError(res.error || "Could not delete the post."); return; }
+    setConfirmDeleteId(null);
+  };
+  const collapseLabelText = (label?: string | null) =>
+    label === "vulgar" ? t("collapseVulgar")
+      : label === "personal_attack" ? t("collapsePersonalAttack")
+      : label === "graphic" ? t("collapseGraphic")
+      : t("collapseUnsubstantiated");
+
+  // Edit/delete your own posts (Li, 2026-12-06): every post in My posts
+  // is mine, so the Edit/Delete buttons, the inline editor and the
+  // delete confirmation render for each item (collapsed or not).
+  const ownActions = (p: (typeof myPosts)[number]) => (
+    <>
+      <div style={{ display: "flex", gap: 8, marginTop: 10, alignItems: "center", flexWrap: "wrap" }}>
+        <button
+          type="button"
+          onClick={() => { setConfirmDeleteId(null); setEditError(""); setEditingId(editingId === p.id ? null : p.id); }}
+          style={{ padding: "5px 12px", borderRadius: 999, border: "1px solid #d1d5db", background: "#fff", color: "#374151", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+        >
+          ✏️ {t("editPost")}
+        </button>
+        <button
+          type="button"
+          onClick={() => { setEditingId(null); setDeleteError(""); setConfirmDeleteId(confirmDeleteId === p.id ? null : p.id); }}
+          style={{ padding: "5px 12px", borderRadius: 999, border: "1px solid #fca5a5", background: "#fff", color: "#dc2626", fontSize: 12, fontWeight: 600, cursor: "pointer" }}
+        >
+          🗑️ {t("deletePost")}
+        </button>
+      </div>
+      {editingId === p.id && (
+        <PostEditForm
+          initialText={p.text}
+          initialSourceUrl={p.sourceUrl}
+          busy={editBusy}
+          error={editError}
+          onSave={(text, sourceUrl, sourceType) => void doSaveEdit(p.id, p.stance, text, sourceUrl, sourceType)}
+          onCancel={() => { setEditingId(null); setEditError(""); }}
+        />
+      )}
+      {confirmDeleteId === p.id && (
+        <div style={{ marginTop: 10, border: "1px solid #fecaca", background: "#fef2f2", borderRadius: 8, padding: "10px 12px", fontSize: 13 }}>
+          <div style={{ fontWeight: 700, color: "#991b1b" }}>{t("deleteConfirmTitle")}</div>
+          <p style={{ margin: "4px 0 10px", color: "#6b7280" }}>{t("deleteConfirmText")}</p>
+          {deleteError && <p style={{ fontSize: 13, color: "#dc2626", margin: "0 0 8px" }}>{deleteError}</p>}
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="button" disabled={deleteBusy} onClick={() => void doDeletePost(p.id)} style={{ padding: "6px 16px", borderRadius: 8, border: "none", background: deleteBusy ? "#9ca3af" : "#dc2626", color: "#fff", fontSize: 13, fontWeight: 700, cursor: deleteBusy ? "not-allowed" : "pointer" }}>{t("deletePost")}</button>
+            <button type="button" disabled={deleteBusy} onClick={() => { setConfirmDeleteId(null); setDeleteError(""); }} style={{ padding: "6px 16px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", color: "#374151", fontSize: 13, fontWeight: 600, cursor: deleteBusy ? "not-allowed" : "pointer" }}>{t("cancelEdit")}</button>
+          </div>
+        </div>
+      )}
+    </>
+  );
 
   if (!authReady) {
     return (
@@ -166,13 +246,44 @@ export default function ProfilePage() {
       ) : (
         myPosts.map((p) => {
           const leader = getLeader(p.leaderSlug);
-          return (
-            <Link key={p.id} href={`/leader/${p.leaderSlug}/`} style={{ display: "block", background: "#fff", border: "1px solid #e5e7eb", borderRadius: 10, padding: 12, marginBottom: 10, textDecoration: "none", color: "inherit" }}>
-              <div style={{ fontSize: 13, color: "#6b7280" }}>
-                {leader ? leaderName(leader, lang) : p.leaderSlug} · {p.stance === "positive" ? "Positive post" : "Negative post"} · 👍 {p.likes} · {new Date(p.createdAt).toLocaleString()}
+          // Collapse + label (Li, 2026-12-06): a collapsed post shows
+          // only the warning bar + Show button here too — the text
+          // stays hidden until I open it with one click.
+          if (p.collapsed && !expandedCollapsed[p.id]) {
+            return (
+              <div key={p.id} style={{ background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 10, padding: 12, marginBottom: 10 }}>
+                <div style={{ fontSize: 13, color: "#6b7280" }}>
+                  {leader ? leaderName(leader, lang) : p.leaderSlug} · {p.stance === "positive" ? "Positive post" : "Negative post"} · 👍 {p.likes} · {new Date(p.createdAt).toLocaleString()}
+                </div>
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>
+                  <span style={{ fontSize: 16, lineHeight: 1 }}>⚠️</span>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: "#374151" }}>{t("collapseHidden")}</span>
+                  <span style={{ fontSize: 12, color: "#6b7280" }}>· {collapseLabelText(p.collapseLabel)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setExpandedCollapsed((m) => ({ ...m, [p.id]: true }))}
+                    style={{ marginLeft: "auto", padding: "6px 14px", borderRadius: 999, border: "1px solid #d1d5db", background: "#fff", color: "#111827", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+                  >
+                    {t("collapseShow")}
+                  </button>
+                </div>
+                {ownActions(p)}
               </div>
-              <p style={{ margin: "6px 0 0", fontSize: 14 }}>{p.text}</p>
-            </Link>
+            );
+          }
+          return (
+            <div key={p.id} style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 10, padding: 12, marginBottom: 10 }}>
+              <Link href={`/leader/${p.leaderSlug}/`} style={{ display: "block", textDecoration: "none", color: "inherit" }}>
+                <div style={{ fontSize: 13, color: "#6b7280" }}>
+                  {leader ? leaderName(leader, lang) : p.leaderSlug} · {p.stance === "positive" ? "Positive post" : "Negative post"} · 👍 {p.likes} · {new Date(p.createdAt).toLocaleString()}
+                  {p.editedAt ? ` · ${t("editedLabel")}` : ""}
+                </div>
+                {editingId === p.id ? null : (
+                  <p style={{ margin: "6px 0 0", fontSize: 14 }}>{p.text}</p>
+                )}
+              </Link>
+              {ownActions(p)}
+            </div>
           );
         })
       )}

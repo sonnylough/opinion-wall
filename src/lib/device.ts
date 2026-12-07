@@ -12,12 +12,17 @@
 //               the reasons table has no display-name column to store it
 //               in — a future migration can make it public.
 //   ow_lang   : the UI language code (e.g. "en", "zh-CN").
+//   ow_mismatch_streak : consecutive stance-mismatch refusals on this
+//               device (Trojan Horse rule, Li 2026-12-06): 2 in a row =
+//               1 'mismatch' violation is recorded (see lib/store.tsx);
+//               reset to 0 on any successful post. Plain number string.
 // No accounts, posts, votes or tokens are ever stored locally.
 
 export type DeviceRecord = { id: string; helpSeen?: boolean; displayName?: string };
 
 const DEVICE_KEY = "ow_device";
 const LANG_KEY = "ow_lang";
+const MISMATCH_STREAK_KEY = "ow_mismatch_streak";
 
 function randomId(): string {
   try {
@@ -78,4 +83,28 @@ export function loadLang(defaultLang = "en"): string {
 
 export function saveLang(lang: string): void {
   try { localStorage.setItem(LANG_KEY, lang); } catch { /* noop */ }
+}
+
+/** Consecutive stance-mismatch refusals on this device (Trojan Horse). */
+export function getMismatchStreak(): number {
+  try {
+    const n = parseInt(localStorage.getItem(MISMATCH_STREAK_KEY) || "0", 10);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  } catch { return 0; }
+}
+
+export function setMismatchStreak(n: number): void {
+  try { localStorage.setItem(MISMATCH_STREAK_KEY, String(Math.max(0, Math.floor(n)))); } catch { /* noop */ }
+}
+
+/** Increment the streak; returns the new value. */
+export function bumpMismatchStreak(): number {
+  const n = getMismatchStreak() + 1;
+  setMismatchStreak(n);
+  return n;
+}
+
+/** Reset the streak — called on any successful post. */
+export function resetMismatchStreak(): void {
+  setMismatchStreak(0);
 }

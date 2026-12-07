@@ -21,13 +21,17 @@ import {
   supabase, isBackendConfigured, BACKEND_NOT_CONFIGURED,
   startAdWatch as rpcStartAdWatch, issueAdToken as rpcIssueAdToken,
   checkRegistrationLimit, logRegistration, postReason, toggleEndorsement,
+  editReason as rpcEditReason, deleteReason as rpcDeleteReason,
   addRebuttal as rpcAddRebuttal, reportReason as rpcReportReason,
+  recordViolation as rpcRecordViolation, wrongStanceCount as rpcWrongStanceCount,
+  hideReason as rpcHideReason, isDeviceBanned, isAccountRevoked,
   addTag as rpcAddTag, voteTag as rpcVoteTag, submitNomination as rpcSubmitNomination,
   suggestPortrait as rpcSuggestPortrait, redeemPro as rpcRedeemPro,
-  translateReason,
+  translateReason, moderateReason,
 } from "./supabase";
-import { getDeviceHash, deviceTail, loadLang, saveLang, getDisplayName, setDisplayName } from "./device";
-import { screenText, isDisposableEmail } from "./moderation";
+import { getDeviceHash, deviceTail, loadLang, saveLang, getDisplayName, setDisplayName, bumpMismatchStreak, resetMismatchStreak } from "./device";
+import { collapseFor, isDisposableEmail } from "./moderation";
+import type { CollapseLabel } from "./moderation";
 
 export type Post = {
   id: string;
@@ -42,6 +46,27 @@ export type Post = {
   createdAt: number;
   sourceUrl?: string;
   sourceRequested?: boolean;
+  // Collapse + label (Li, 2026-12-06): a problematic post is published
+  // collapsed and labeled (like X sensitive content), not deleted. Only
+  // a direct violent threat is refused. collapseLabel is one of
+  // 'unsubstantiated' | 'vulgar' | 'personal_attack' | 'graphic'.
+  collapsed?: boolean;
+  collapseLabel?: CollapseLabel | null;
+  // Trojan Horse (Li, 2026-12-06): hidden by the Wrong Stance re-review
+  // (3 'wrong_stance' reports + AI confirms a mismatch). Hidden posts
+  // are excluded from the wall lists (filtered in loadLeaderData /
+  // loadMyPosts); the row is kept for owner review.
+  hidden?: boolean;
+  // Edit/delete your own posts (Li, 2026-12-06): editedAt is set on every
+  // successful edit (shown as a small "Edited" marker); isMine is true
+  // only for the post's owner (account_id = current user, or — for an
+  // anonymous post — device_hash = this device).
+  editedAt?: number;
+  isMine?: boolean;
+  // Quote-Rebuttal: true when this post rebutted another post whose
+  // target has since been deleted — the card renders "Original post
+  // deleted" instead of the quote header.
+  rebuttingDeleted?: boolean;
   // Quote-Rebuttal (Li, 2026-12-06): the reason this post directly rebuts.
   // Present only on cross-camp rebuttals; the post itself lives in the
   // OPPOSITE wall from its target and counts as 1 vote on its own side.
@@ -117,7 +142,17 @@ export type Account = {
   supporterTier: string | null;
 };
 
-export type SubmitResult = { ok: boolean; error?: string; needsSource?: boolean };
+export type SubmitResult = {
+  ok: boolean;
+  error?: string;
+  needsSource?: boolean;
+  // Trojan Horse (Li, 2026-12-06): set when the AI refuses the post
+  // because the reason clearly argues the opposite of the picked stance.
+  // detectedStance is the stance the AI judges the text actually argues,
+  // so the composer can offer a one-click switch to it.
+  mismatch?: boolean;
+  detectedStance?: "positive" | "negative" | "neutral" | null;
+};
 
 type Ctx = {
   lang: LangCode;
@@ -128,7 +163,7 @@ type Ctx = {
   authReady: boolean;
   user: Account | null;
   register: (name: string, email: string, password: string, captchaToken?: string) => Promise<{ error: string | null; needsEmailConfirmation?: boolean }>;
-  login: (email: string, password: string) => Promise<string | null>;
+  login: (email: string, password: string, captchaToken?: string) => Promise<string | null>;
   logout: () => void;
   posts: Post[];
   myPosts: Post[];
@@ -137,10 +172,14 @@ type Ctx = {
   pointsEvents: PointsEvent[];
   loadLeaderData: (slug: string) => Promise<void>;
   leaderDbReady: Record<string, boolean>;
+  /** DB portrait per leader slug (photo_url / photo_license / photo_contributor from the leaders row). Only AI-generated portraits are displayed from it. */
+  leaderPhotos: Record<string, { photoUrl: string | null; photoLicense: string | null; photoContributor: string | null }>;
   /** Live vote units per leader slug (homepage board). Empty = no votes. */
   boardCounts: Record<string, BoardCount>;
   loadBoardCounts: () => Promise<void>;
   submitPost: (leader: Leader, stance: "positive" | "negative", text: string, sourceUrl?: string, adToken?: string | null, opts?: { displayName?: string; sourceType?: string; dims?: string[]; rebuttingId?: string }) => Promise<SubmitResult>;
+  editPost: (reasonId: string, stance: "positive" | "negative", text: string, sourceUrl?: string, sourceType?: string) => Promise<SubmitResult>;
+  deletePost: (reasonId: string) => Promise<SubmitResult>;
   vote: (postId: string, dir: 1 | -1) => Promise<string | null>;
   addRebuttalTo: (reasonId: string, kind: "support" | "rebuttal", text: string) => Promise<string | null>;
   reportPost: (reasonId: string, reason: string) => Promise<string | null>;
@@ -164,6 +203,20 @@ const POST_LIMIT_ANON = 280;
 const POST_LIMIT_MEMBER = 1000;
 const POST_LIMIT_PRO = 4000;
 
+// AI hexagon auto-filing (Li, 2026-12-06): the moderate function
+// returns dimension CODES (economy, diplomacy, leadership, trust,
+// social, communication); posts store the DISPLAY labels (the same
+// values the composer checkboxes use, from RADAR_DIMS). The client
+// maps codes to labels here before passing them to post_reason.
+const AI_DIMENSION_LABELS: Record<string, string> = {
+  economy: "Economy",
+  diplomacy: "Diplomacy",
+  leadership: "Leadership",
+  trust: "Public Trust",
+  social: "Social Policy",
+  communication: "Communication",
+};
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<LangCode>("en");
   const [user, setUser] = useState<Account | null>(null);
@@ -175,6 +228,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [pointsEvents, setPointsEvents] = useState<PointsEvent[]>([]);
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const [leaderDbReady, setLeaderDbReady] = useState<Record<string, boolean>>({});
+  const [leaderPhotos, setLeaderPhotos] = useState<Record<string, { photoUrl: string | null; photoLicense: string | null; photoContributor: string | null }>>({});
   const [boardCounts, setBoardCounts] = useState<Record<string, BoardCount>>({});
   const boardCountsInflight = useRef<Promise<void> | null>(null);
   const leaderIds = useRef<Record<string, string>>({});
@@ -327,12 +381,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return { error: null, needsEmailConfirmation: true };
   }, [loadProfile]);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string, captchaToken?: string) => {
     const em = email.trim().toLowerCase();
     if (!supabase) return BACKEND_NOT_CONFIGURED;
-    const { data, error } = await supabase.auth.signInWithPassword({ email: em, password });
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: em,
+      password,
+      options: { ...(captchaToken ? { captchaToken } : {}) },
+    });
     if (error) return error.message;
     if (data.user) {
+      // 3-strike ban (Li, 2026-12-06): a banned device or a revoked
+      // account is signed straight back out — a banned user never stays
+      // logged in, even if the password was right.
+      const deviceBanned = await isDeviceBanned(getDeviceHash());
+      const accountRevoked = await isAccountRevoked();
+      if (deviceBanned || accountRevoked) {
+        if (supabase) await supabase.auth.signOut();
+        return accountRevoked
+          ? "This account has been suspended for repeated violations (3 strikes). If you believe this is a mistake, contact the site owner."
+          : "This device has been banned for repeated violations (3 strikes). If you believe this is a mistake, contact the site owner.";
+      }
       await loadProfile(
         data.user.id,
         data.user.email || em,
@@ -409,13 +478,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     loadedLeaders.current.add(slug);
     const deviceHash = getDeviceHash();
     const { data: leaderRow } = await supabase
-      .from("leaders").select("id").eq("slug", slug).maybeSingle();
+      .from("leaders").select("id, photo_url, photo_license, photo_contributor").eq("slug", slug).maybeSingle();
     if (!leaderRow) {
       // Seed not run yet for this leader: wall stays empty, honestly.
       setLeaderDbReady((m) => ({ ...m, [slug]: false }));
       return;
     }
     leaderIds.current[slug] = leaderRow.id;
+    setLeaderPhotos((m) => ({
+      ...m,
+      [slug]: {
+        photoUrl: (leaderRow.photo_url as string | null) ?? null,
+        photoLicense: (leaderRow.photo_license as string | null) ?? null,
+        photoContributor: (leaderRow.photo_contributor as string | null) ?? null,
+      },
+    }));
     setLeaderDbReady((m) => ({ ...m, [slug]: true }));
     const leaderId = leaderRow.id as string;
 
@@ -425,7 +502,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .eq("leader_id", leaderId)
       .eq("status", "published")
       .order("created_at", { ascending: false });
-    const list = reasons || [];
+    // Trojan Horse (Li, 2026-12-06): hidden posts (Wrong Stance
+    // re-review) are excluded here, client-side — filtering in the
+    // query would break on a DB that has not run migration 0006 yet.
+    const list = (reasons || []).filter((r) => !(r as { hidden?: boolean }).hidden);
     const reasonIds = list.map((r) => r.id as string);
 
     let endorseMap: Record<string, { likes: number; dislikes: number; myVote: 0 | 1 | -1 }> = {};
@@ -527,7 +607,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         createdAt: new Date(r.created_at as string).getTime(),
         sourceUrl: (r.source_url as string) || undefined,
         sourceRequested: !!(r as { source_requested?: boolean }).source_requested,
+        dims: Array.isArray((r as { dimensions?: unknown }).dimensions) && ((r as { dimensions: string[] }).dimensions.length > 0)
+          ? (r as { dimensions: string[] }).dimensions.filter((d): d is string => typeof d === "string")
+          : undefined,
         rebuttingId: (r.rebutting_id as string) || undefined,
+        collapsed: !!(r as { collapsed?: boolean }).collapsed,
+        collapseLabel: ((r as { collapse_label?: string | null }).collapse_label ?? null) as CollapseLabel | null,
+        hidden: !!(r as { hidden?: boolean }).hidden,
+        editedAt: (r as { edited_at?: string | null }).edited_at ? new Date((r as { edited_at: string }).edited_at).getTime() : undefined,
+        isMine: (user && (r as { account_id?: string | null }).account_id === user.id) ||
+          (!user && !(r as { account_id?: string | null }).account_id && (r as { device_hash?: string | null }).device_hash === deviceHash),
+        rebuttingDeleted: !!(r as { rebutting_deleted?: boolean }).rebutting_deleted,
       };
     });
     setPosts((prev) => [...prev.filter((p) => p.leaderSlug !== slug), ...mapped]);
@@ -543,7 +633,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .eq("account_id", user.id)
       .order("created_at", { ascending: false })
       .limit(100);
-    const rows = data || [];
+    // Hidden posts (Wrong Stance re-review) are excluded, same as the walls.
+    const rows = (data || []).filter((r) => !(r as { hidden?: boolean }).hidden);
     const ids = rows.map((r) => r.id as string);
     const counts: Record<string, { likes: number; dislikes: number }> = {};
     if (ids.length) {
@@ -569,6 +660,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         myVote: 0 as const,
         createdAt: new Date(r.created_at as string).getTime(),
         sourceUrl: (r.source_url as string) || undefined,
+        dims: Array.isArray((r as { dimensions?: unknown }).dimensions) && ((r as { dimensions: string[] }).dimensions.length > 0)
+          ? (r as { dimensions: string[] }).dimensions.filter((d): d is string => typeof d === "string")
+          : undefined,
+        collapsed: !!(r as { collapsed?: boolean }).collapsed,
+        collapseLabel: ((r as { collapse_label?: string | null }).collapse_label ?? null) as CollapseLabel | null,
+        editedAt: (r as { edited_at?: string | null }).edited_at ? new Date((r as { edited_at: string }).edited_at).getTime() : undefined,
+        isMine: true,
+        rebuttingDeleted: !!(r as { rebutting_deleted?: boolean }).rebutting_deleted,
       };
     }));
   }, [user]);
@@ -587,15 +686,67 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (trimmed.length > limit) {
       return { ok: false, error: `Posts are limited to ${limit} characters for your account.` };
     }
-    const screen = screenText(trimmed);
-    if (screen.level === "A") return { ok: false, error: screen.message };
-    if (screen.level === "B" && !sourceUrl?.trim()) {
-      return { ok: false, needsSource: true, error: screen.message };
-    }
+    // Collapse screen (layer 1, client keyword screen): only a direct
+    // violent threat is refused. Anything else problematic publishes
+    // collapsed + labeled (collapseLabel), never deleted.
+    const hasSource = !!sourceUrl?.trim();
+    const screen = collapseFor(trimmed, hasSource);
+    if (screen.level === "block") return { ok: false, error: screen.message };
+    let collapseLabel: CollapseLabel | null = screen.collapseLabel ?? null;
     if (!supabase) return { ok: false, error: BACKEND_NOT_CONFIGURED };
     if (!user && !adToken) {
       return { ok: false, error: "Please watch the 15-second ad first." };
     }
+    // AI moderation (layer 2): the `moderate` Edge Function screens per
+    // the moderation rules (direct threat → block; other problematic
+    // content → collapse label; subjective remarks pass). If it is not
+    // deployed or has no API key it answers 503 and this returns
+    // unavailable — the post goes through with the client screen's
+    // verdict and community review handles it. A missing key never
+    // blocks a post. When the AI returns a collapse label, it wins
+    // over the client keyword screen.
+    const ai = await moderateReason({
+      text: trimmed, stance, sourceUrl: sourceUrl?.trim() || null, sourceType: opts?.sourceType,
+    });
+    if (!ai.unavailable) {
+      if (ai.decision === "block") {
+        return { ok: false, error: ai.message || "This post was blocked by moderation." };
+      }
+      // Stance mismatch (Trojan Horse, Li 2026-12-06): the reason
+      // clearly argues the opposite of the stance the user picked.
+      // Refused — the composer offers a one-click switch to the
+      // detected stance. The streak counts CONSECUTIVE mismatches on
+      // this device: 2 in a row records 1 'mismatch' violation (the
+      // strike system itself — automatic muting at 3 — is not built
+      // yet; the owner reviews the violations table). A successful
+      // post resets the streak to 0.
+      if (ai.decision === "mismatch") {
+        const streak = bumpMismatchStreak();
+        if (streak >= 2) {
+          const rec = await rpcRecordViolation("mismatch", getDeviceHash());
+          if (rec.ok) resetMismatchStreak();
+        }
+        return {
+          ok: false,
+          error: ai.message || "Your reason doesn't match the stance you picked. Please pick the stance that matches your reason, or rewrite the reason.",
+          mismatch: true,
+          detectedStance: ai.detected_stance ?? null,
+        };
+      }
+      // A stale deployed function may still answer "needs_source" — that
+      // meant "B-level without a source", which now publishes collapsed
+      // as an unsubstantiated allegation instead of being refused.
+      if (ai.decision === "needs_source") collapseLabel = "unsubstantiated";
+      else if (ai.collapse) collapseLabel = ai.collapse;
+    }
+    // Hexagon auto-filing (Li, 2026-12-06): the user's manual dimension
+    // picks win; when the user picked none, the AI's classification is
+    // used. When the AI is unavailable the dimensions stay empty and
+    // nothing breaks.
+    const aiDims = (!ai.unavailable && ai.dimensions?.length)
+      ? ai.dimensions.map((d) => AI_DIMENSION_LABELS[d]).filter((d): d is string => Boolean(d))
+      : [];
+    const finalDims = opts?.dims?.length ? opts.dims : aiDims;
     const res = await postReason({
       leaderSlug: leader.slug,
       stance,
@@ -605,14 +756,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       adToken: user ? null : adToken,
       deviceHash: getDeviceHash(),
       rebuttingId: opts?.rebuttingId ?? null,
+      collapseLabel,
+      dimensions: finalDims,
     });
     if (!res.ok) return { ok: false, error: res.error };
-    if (res.data?.error) return { ok: false, error: res.data.error };
-    if (res.data?.needs_source) {
-      return { ok: false, needsSource: true, error: "Please add a source link for this serious accusation, then resubmit. No violation is recorded." };
+    if (res.data?.error) {
+      // 3-strike ban (Li, 2026-12-06): post_reason refuses a banned
+      // device / revoked account with a machine code — surface it as a
+      // readable refusal in the composer's existing error display.
+      const e = res.data.error as string;
+      if (e === "device_banned") {
+        return { ok: false, error: "This device has been banned for repeated violations (3 strikes). If you believe this is a mistake, contact the site owner." };
+      }
+      if (e === "account_revoked") {
+        return { ok: false, error: "This account has been suspended for repeated violations (3 strikes). If you believe this is a mistake, contact the site owner." };
+      }
+      return { ok: false, error: e };
     }
     const id = res.data?.id as string | undefined;
     if (id) {
+      // A successful post breaks the mismatch streak (Trojan Horse).
+      resetMismatchStreak();
       // Anonymous display name is device-local (see lib/device.ts): save
       // it so this device's own posts keep showing it after a reload.
       if (!user && opts?.displayName?.trim()) setDisplayName(opts.displayName.trim());
@@ -623,14 +787,112 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         createdAt: Date.now(),
         sourceUrl: sourceUrl?.trim() || undefined,
         sourceType: opts?.sourceType || undefined,
-        dims: opts?.dims?.length ? opts.dims : undefined,
+        dims: finalDims.length ? finalDims : undefined,
         rebuttingId: opts?.rebuttingId || undefined,
+        collapsed: collapseLabel !== null,
+        collapseLabel,
       };
       setPosts((prev) => [post, ...prev]);
       if (user) void loadMyPosts();
     }
     return { ok: true };
   }, [charLimit, lang, supabase, user, loadMyPosts]);
+
+  // --- edit / delete your own posts (Li, 2026-12-06) ----------------------
+  // Edit changes only the reason text + the source link. The stance is
+  // the vote and cannot change (delete and repost to change it). An edit
+  // re-runs the collapse check (collapseFor, same as posting): a serious
+  // allegation without a source becomes collapsed + labeled; adding a
+  // source uncollapses it. A direct violent threat is refused here,
+  // before the RPC is called. The RPC also checks ownership server-side.
+  // Trojan Horse (Li, 2026-12-06): the edit ALSO runs the AI stance
+  // check with the post's FIXED stance — if the edited text clearly
+  // contradicts it, the edit is refused (same "mismatch" bar as posting).
+  const editPost = useCallback(async (
+    reasonId: string, stance: "positive" | "negative", text: string, sourceUrl?: string, sourceType?: string,
+  ): Promise<SubmitResult> => {
+    const trimmed = text.trim();
+    const limit = charLimit();
+    if (trimmed.length < 10) return { ok: false, error: "Please write at least 10 characters." };
+    if (trimmed.length > limit) {
+      return { ok: false, error: `Posts are limited to ${limit} characters for your account.` };
+    }
+    const screen = collapseFor(trimmed, !!sourceUrl?.trim());
+    if (screen.level === "block") return { ok: false, error: screen.message };
+    let collapseLabel: CollapseLabel | null = screen.collapseLabel ?? null;
+    if (!supabase) return { ok: false, error: BACKEND_NOT_CONFIGURED };
+    // AI moderation (layer 2, same as posting): direct threat -> block;
+    // stance mismatch against the FIXED stance -> refuse the edit; a
+    // collapse label from the AI wins over the client keyword screen.
+    // Unavailable (not deployed / no key) -> the client screen governs.
+    const ai = await moderateReason({
+      text: trimmed, stance, sourceUrl: sourceUrl?.trim() || null, sourceType: sourceType || null,
+    });
+    if (!ai.unavailable) {
+      if (ai.decision === "block") {
+        return { ok: false, error: ai.message || "This edit was blocked by moderation." };
+      }
+      if (ai.decision === "mismatch") {
+        return {
+          ok: false,
+          error: ai.message || "Your edited reason doesn't match this post's stance. Please rewrite it to match, or delete the post and repost with the other stance.",
+          mismatch: true,
+          detectedStance: ai.detected_stance ?? null,
+        };
+      }
+      if (ai.decision === "needs_source") collapseLabel = "unsubstantiated";
+      else if (ai.collapse) collapseLabel = ai.collapse;
+    }
+    // Hexagon auto-filing (Li, 2026-12-06): the edit form has no
+    // dimension picker, so the AI's fresh classification always applies
+    // here. When the AI is unavailable (dimsForEdit undefined) the
+    // stored dimensions are untouched.
+    const aiDims = (!ai.unavailable && ai.dimensions?.length)
+      ? ai.dimensions.map((d) => AI_DIMENSION_LABELS[d]).filter((d): d is string => Boolean(d))
+      : [];
+    const dimsForEdit = !ai.unavailable ? aiDims : undefined;
+    const res = await rpcEditReason({
+      reasonId,
+      text: trimmed,
+      sourceUrl: sourceUrl?.trim() || null,
+      sourceType: sourceType || null,
+      collapseLabel,
+      deviceHash: getDeviceHash(),
+      dimensions: dimsForEdit ?? null,
+    });
+    if (!res.ok) return { ok: false, error: res.error };
+    if (res.data?.error) return { ok: false, error: res.data.error };
+    const editedAt = res.data?.edited_at ? new Date(res.data.edited_at as string).getTime() : Date.now();
+    const collapsed = res.data?.collapsed ?? (collapseLabel !== null);
+    const finalCollapseLabel = ((res.data?.collapse_label ?? collapseLabel ?? null) as CollapseLabel | null);
+    const patch = (p: Post): Post => p.id === reasonId
+      ? { ...p, text: trimmed, sourceUrl: sourceUrl?.trim() || undefined, sourceType: sourceType || undefined, collapsed, collapseLabel: finalCollapseLabel, editedAt, ...(dimsForEdit !== undefined ? { dims: dimsForEdit.length ? dimsForEdit : undefined } : {}) }
+      : p;
+    setPosts((prev) => prev.map(patch));
+    setMyPosts((prev) => prev.map(patch));
+    return { ok: true };
+  }, [charLimit, supabase]);
+
+  // Delete removes the row. The vote disappears with it (votes are
+  // derived from posts), endorsements/reports/rebuttal follow-ups go
+  // away via FK cascade, and a rebuttal post quoting this one survives
+  // with its quote header showing "Original post deleted"
+  // (rebutting_deleted set by the RPC). After deleting, the user can
+  // post again on that leader. Points already awarded are NOT clawed back.
+  const deletePost = useCallback(async (reasonId: string): Promise<SubmitResult> => {
+    if (!supabase) return { ok: false, error: BACKEND_NOT_CONFIGURED };
+    const res = await rpcDeleteReason(reasonId, getDeviceHash());
+    if (!res.ok) return { ok: false, error: res.error };
+    if (res.data?.error) return { ok: false, error: res.data.error };
+    setPosts((prev) => prev
+      .filter((p) => p.id !== reasonId)
+      .map((p) => p.rebuttingId === reasonId ? { ...p, rebuttingId: undefined, rebuttingDeleted: true } : p));
+    setMyPosts((prev) => prev
+      .filter((p) => p.id !== reasonId)
+      .map((p) => p.rebuttingId === reasonId ? { ...p, rebuttingId: undefined, rebuttingDeleted: true } : p));
+    setRebuttals((prev) => prev.filter((r) => r.reasonId !== reasonId));
+    return { ok: true };
+  }, [supabase]);
 
   // --- votes / follow-ups / reports / tags ---------------------------------
   const vote = useCallback(async (postId: string, dir: 1 | -1): Promise<string | null> => {
@@ -654,8 +916,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const trimmed = text.trim();
     if (trimmed.length < 3) return "Please write a follow-up of at least 3 characters.";
     if (trimmed.length > 500) return "Follow-ups are limited to 500 characters.";
-    const screen = screenText(trimmed);
-    if (screen.level === "A") return screen.message || "Blocked.";
+    // Follow-ups are not collapsed (no collapse column on rebuttals);
+    // only a direct violent threat is refused here.
+    const screen = collapseFor(trimmed, false);
+    if (screen.level === "block") return screen.message || "Blocked.";
     if (!supabase) return BACKEND_NOT_CONFIGURED;
     const res = await rpcAddRebuttal(reasonId, kind, trimmed, getDeviceHash());
     if (!res.ok) return res.error;
@@ -674,8 +938,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!supabase) return BACKEND_NOT_CONFIGURED;
     const res = await rpcReportReason(reasonId, reason, getDeviceHash());
     if (!res.ok) return res.error;
+    // Wrong Stance flag (Trojan Horse, Li 2026-12-06): at 3 reports on
+    // the same reason, re-run the AI stance check. If the AI confirms a
+    // mismatch, hide the reason (hide_reason also records 1 violation
+    // against the AUTHOR) and drop it from the lists. If the AI does NOT
+    // confirm, nothing happens — the reports stay logged for owner
+    // review. This runs on the device that submitted the 3rd report,
+    // when the AI is available; a server-side scheduled re-review is a
+    // follow-up. One report per device per reason (report_reason dedupes).
+    if (reason === "wrong_stance") {
+      const countRes = await rpcWrongStanceCount(reasonId);
+      const count = countRes.ok ? (countRes.data?.count ?? 0) : 0;
+      if (count >= 3) {
+        const post = posts.find((p) => p.id === reasonId);
+        if (post) {
+          const ai = await moderateReason({ text: post.text, stance: post.stance });
+          if (!ai.unavailable && ai.decision === "mismatch") {
+            const hideRes = await rpcHideReason(reasonId);
+            if (hideRes.ok && !hideRes.data?.error) {
+              setPosts((prev) => prev.filter((p) => p.id !== reasonId));
+              setMyPosts((prev) => prev.filter((p) => p.id !== reasonId));
+            }
+          }
+        }
+      }
+    }
     return null;
-  }, []);
+  }, [posts]);
 
   const addTagTo = useCallback(async (leaderSlug: string, label: string): Promise<string | null> => {
     const trimmed = label.trim();
@@ -768,9 +1057,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     authReady, user,
     register, login, logout,
     posts, myPosts, rebuttals, tags, pointsEvents,
-    loadLeaderData, leaderDbReady,
+    loadLeaderData, leaderDbReady, leaderPhotos,
     boardCounts, loadBoardCounts,
     submitPost, vote, addRebuttalTo, reportPost,
+    editPost, deletePost,
     addTagTo, voteTagById,
     submitNominationTo, suggestPortraitTo,
     redeemProPoints, translatePostText, translations,

@@ -43,8 +43,8 @@ const rows = [
     /^\s*\["([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", (\d+), (\d+)(?:, "((?:[^"\\]|\\.)*)")?\]/gm,
   ),
 ];
-if (rows.length !== 395) {
-  console.error(`Expected 395 leader rows in src/data/leaders.ts, got ${rows.length}. Aborting.`);
+if (rows.length !== 322) {
+  console.error(`Expected 322 leader rows in src/data/leaders.ts, got ${rows.length}. Aborting.`);
   process.exit(1);
 }
 
@@ -80,3 +80,27 @@ if (error) {
   process.exit(1);
 }
 console.log(`OK: upserted ${unique.length} leaders by slug (${count ?? "?"} rows reported).`);
+
+// DELETE leaders no longer in the roster (upsert never removes rows).
+// E.g. 2026-12-06: the 73 "Former ..." office holders were dropped from
+// leaders.ts (Li: only current office holders are listed). Their posts,
+// votes, tags and rebuttals go with them — the FKs in schema.sql are
+// ON DELETE CASCADE, so deleting the leader row cascades. Run this seed
+// again after any future roster removal and the stale rows are pruned.
+const rosterSlugs = new Set(unique.map((p) => p.slug));
+const { data: existing, error: listError } = await supabase.from("leaders").select("slug");
+if (listError) {
+  console.error("Seed cleanup failed (could not list leaders):", listError.message);
+  process.exit(1);
+}
+const stale = (existing ?? []).map((r) => r.slug).filter((s) => !rosterSlugs.has(s));
+if (stale.length) {
+  const { error: delError } = await supabase.from("leaders").delete().in("slug", stale);
+  if (delError) {
+    console.error("Seed cleanup failed (could not delete stale leaders):", delError.message);
+    process.exit(1);
+  }
+  console.log(`OK: deleted ${stale.length} stale leader(s) no longer in the roster: ${stale.join(", ")}.`);
+} else {
+  console.log("OK: no stale leaders to delete.");
+}

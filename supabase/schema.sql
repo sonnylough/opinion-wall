@@ -29,7 +29,8 @@ create table if not exists leaders (
   role_en text not null,
   role_zh text,
   photo_url text,
-  photo_license text,                       -- Public domain | CC0 | CC BY | CC BY-SA
+  photo_license text,                       -- Public domain | CC0 | CC BY | CC BY-SA | AI-generated
+  photo_contributor text,                   -- display name of the portrait contributor (AI portraits: shown on the leader page)
   org boolean not null default false,
   created_at timestamptz not null default now()
 );
@@ -42,6 +43,7 @@ create table if not exists accounts (
   points int not null default 0,
   nominations int not null default 0,
   certified boolean not null default false,
+  revoked boolean not null default false,   -- 3-strike ban (migration 0008): true = account suspended
   xp int not null default 0,
   created_at timestamptz not null default now()
 );
@@ -72,12 +74,31 @@ create table if not exists reasons (
   -- own side, and uses the author's one-post-per-leader quota. A rebuttal
   -- must target a reason on the same leader with the opposite stance.
   rebutting_id uuid references reasons(id) on delete set null,
+  -- Collapse + label (Li, 2026-12-06): problematic posts are published
+  -- collapsed and labeled (like X sensitive content), not deleted. Only
+  -- a direct violent threat is refused, client-side, before this insert.
+  collapsed boolean not null default false,
+  collapse_label text check (collapse_label is null or collapse_label in ('unsubstantiated','vulgar','personal_attack','graphic')),
+  -- Trojan Horse (Li, 2026-12-06): hidden by the Wrong Stance re-review
+  -- (3 'wrong_stance' reports + AI confirms a mismatch). The row is kept
+  -- for owner review; wall lists exclude it client-side.
+  hidden boolean not null default false,
+  -- AI dimension auto-filing (Li, 2026-12-06): 0–2 of the six display
+  -- labels (Economy, Diplomacy, Leadership, Public Trust, Social Policy,
+  -- Communication). The user's manual pick wins; otherwise the AI
+  -- moderate function files it. Empty when the AI is unavailable.
+  dimensions text[] not null default '{}',
   unique (leader_id, account_id),
   unique (leader_id, device_hash)
 );
 
 -- Migration for existing databases (run once; safe to re-run):
 alter table reasons add column if not exists rebutting_id uuid references reasons(id) on delete set null;
+alter table reasons add column if not exists collapsed boolean not null default false;
+alter table reasons add column if not exists collapse_label text check (collapse_label is null or collapse_label in ('unsubstantiated','vulgar','personal_attack','graphic'));
+alter table reasons add column if not exists edited_at timestamptz;
+alter table reasons add column if not exists rebutting_deleted boolean not null default false;
+alter table reasons add column if not exists dimensions text[] not null default '{}';
 
 create table if not exists rebuttals (
   id uuid primary key default gen_random_uuid(),
@@ -211,6 +232,7 @@ alter table accounts add column if not exists pro_until timestamptz;
 alter table accounts add column if not exists supporter_tier text
   check (supporter_tier is null or supporter_tier in ('supporter','pro'));
 alter table accounts add column if not exists is_owner boolean not null default false;
+alter table accounts add column if not exists revoked boolean not null default false;
 -- is_owner: the site owner sets their own row to true once (SQL below).
 -- Only the owner can approve nominations / portraits (see RPCs).
 --   update accounts set is_owner = true where email = 'owner@example.com';
@@ -246,7 +268,7 @@ create table if not exists portrait_suggestions (
   leader_id uuid references leaders(id) on delete cascade,
   suggested_by uuid references accounts(id) on delete set null,
   photo_file text not null,
-  license text not null check (license in ('Public domain','CC0','CC BY','CC BY-SA')),
+  license text not null check (license in ('Public domain','CC0','CC BY','CC BY-SA','AI-generated')),
   status text not null default 'pending' check (status in ('pending','approved','rejected')),
   created_at timestamptz not null default now()
 );
@@ -381,23 +403,36 @@ $$;
 -- Logged-in: 1000 chars (4000 for Pro/supporter), no ad token, one post
 --   per leader per account. Anonymous: 280 chars, valid unused ad token,
 --   one post per leader per device. Token is consumed (used_at = now()).
--- B-level evidence flow: without a source the call returns
---   {needs_source: true} and inserts nothing; with a source it publishes.
+-- Collapse + label (Li, 2026-12-06): p_collapse_label carries the client
+--   screen's verdict ('unsubstantiated' | 'vulgar' | 'personal_attack' |
+--   'graphic' | null). A B-level post without a source publishes
+--   COLLAPSED instead of being refused; only a direct violent threat is
+--   refused, and that refusal happens client-side before this RPC.
 -- NOTE (2026-12-06 Quote-Rebuttal): an 8th parameter p_rebutting_id was
 -- added. PostgreSQL CREATE OR REPLACE cannot change a function's
 -- parameter list, so drop the old 7-param signature first — otherwise
 -- the old version survives as an overload and rebuttals break.
+-- NOTE (2026-12-06 collapse): a 9th parameter p_collapse_label was
+-- added the same way — the old 8-param signature must be dropped first.
+-- NOTE (2026-12-06 auto-mute + dimensions): a 10th parameter
+-- p_dimensions was added — drop the old 9-param signature first.
+-- The function also refuses a banned device ('device_banned') or a
+-- revoked account ('account_revoked') before inserting.
 -- ============================================================================
-drop function if exists public.post_reason(text, text, text, text, text, text, text);
+drop function if exists public.post_reason(text, text, text, text, text, text, text, uuid, text);
 create or replace function public.post_reason(
   p_leader_slug text, p_stance text, p_text text, p_original_lang text,
   p_source_url text, p_ad_token text, p_device_hash text,
-  p_rebutting_id uuid default null
+  p_rebutting_id uuid default null,
+  p_collapse_label text default null,
+  p_dimensions text[] default '{}'
 ) returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_leader uuid; v_uid uuid; v_limit int := 280; v_tier text; v_pro timestamptz;
-  v_id uuid; v_needs_source boolean := false;
+  v_id uuid;
   v_target_stance text;
+  v_collapsed boolean := false;
+  v_dimensions text[] := '{}';
 begin
   if p_stance not in ('positive','negative') then
     return jsonb_build_object('error', 'Invalid stance.');
@@ -405,6 +440,14 @@ begin
   if char_length(trim(p_text)) < 10 then
     return jsonb_build_object('error', 'Please write at least 10 characters.');
   end if;
+  -- The collapse label comes from the client screen (lib/moderation) or
+  -- the AI moderate function; it only affects display (collapsed + label),
+  -- never publishability. Only a direct violent threat is refused, and
+  -- that refusal happens client-side before this RPC is called.
+  if p_collapse_label is not null and p_collapse_label not in ('unsubstantiated','vulgar','personal_attack','graphic') then
+    return jsonb_build_object('error', 'Invalid collapse label.');
+  end if;
+  v_collapsed := p_collapse_label is not null;
   select id into v_leader from leaders where slug = p_leader_slug;
   if v_leader is null then
     return jsonb_build_object('error', 'Leader is not in the database yet — the seed has not been run.');
@@ -422,6 +465,23 @@ begin
     end if;
   end if;
   v_uid := auth.uid();
+  -- Auto-mute (Li, 2026-12-06): 3 strikes bans the device and revokes
+  -- the account. A banned device or a revoked account cannot post.
+  -- Checked here, before the ad token is consumed, so a banned user
+  -- does not burn a token on a refused post.
+  if exists (select 1 from banned_devices where device_hash = p_device_hash) then
+    return jsonb_build_object('error', 'device_banned');
+  end if;
+  if v_uid is not null and exists (select 1 from accounts where id = v_uid and revoked = true) then
+    return jsonb_build_object('error', 'account_revoked');
+  end if;
+  -- Dimensions: the client sends the user's manual picks, or the AI's
+  -- auto-filing when the user picked none. Keep only the six known
+  -- labels, at most 2, in the given order.
+  select coalesce(array_agg(d), '{}') into v_dimensions
+  from unnest(coalesce(p_dimensions, '{}')) as d
+  where d in ('Economy','Diplomacy','Leadership','Public Trust','Social Policy','Communication');
+  v_dimensions := v_dimensions[1:2];
   if v_uid is not null then
     select supporter_tier, pro_until into v_tier, v_pro from accounts where id = v_uid;
     if v_tier in ('supporter','pro') or (v_pro is not null and v_pro > now()) then v_limit := 4000;
@@ -452,15 +512,129 @@ begin
     update ad_tokens set used_at = now()
     where token = p_ad_token and device_hash = p_device_hash;
   end if;
-  -- B-level evidence flag is set by the client screen (see lib/moderation):
-  -- a source URL present means the accusation ships with its source.
-  insert into reasons (leader_id, account_id, device_hash, stance, text, original_lang, source_url, status, rebutting_id)
+  insert into reasons (leader_id, account_id, device_hash, stance, text, original_lang, source_url, status, rebutting_id, collapsed, collapse_label, dimensions)
   values (v_leader, v_uid, case when v_uid is null then p_device_hash else null end,
-          p_stance, trim(p_text), p_original_lang, nullif(trim(coalesce(p_source_url,'')),''), 'published', p_rebutting_id)
+          p_stance, trim(p_text), p_original_lang, nullif(trim(coalesce(p_source_url,'')),''), 'published', p_rebutting_id, v_collapsed, p_collapse_label, v_dimensions)
   returning id into v_id;
-  return jsonb_build_object('id', v_id, 'needs_source', v_needs_source);
+  return jsonb_build_object('id', v_id, 'collapsed', v_collapsed, 'collapse_label', p_collapse_label);
 end;
 $$;
+
+-- ============================================================================
+-- RPC: edit_reason — owner-only edit of text + source link (Li, 2026-12-06).
+-- The STANCE cannot change (it is the vote). An edit re-runs the collapse
+-- check on the client (collapseFor); this RPC trusts the client's collapse
+-- label and only validates that it is in the allowed set — a direct
+-- violent threat is refused client-side before this RPC is called (same
+-- pattern as post_reason). edited_at is set on every successful edit.
+-- NOTE: p_source_type is accepted for symmetry with the composer but not
+-- stored — the reasons table has no source_type column; the client
+-- re-detects the type from the URL on every render.
+-- NOTE (2026-12-06 dimensions): a 7th parameter p_dimensions was added
+-- (default null = keep the stored value). Drop the old 6-param
+-- signature first, otherwise the old version survives as an overload.
+-- ============================================================================
+drop function if exists public.edit_reason(uuid, text, text, text, text, text);
+create or replace function public.edit_reason(
+  p_reason_id uuid, p_text text, p_source_url text, p_source_type text,
+  p_collapse_label text, p_device_hash text,
+  p_dimensions text[] default null
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid;
+  v_row reasons%rowtype;
+  v_collapsed boolean := false;
+  v_dimensions text[];
+begin
+  if char_length(trim(p_text)) < 10 then
+    return jsonb_build_object('error', 'Please write at least 10 characters.');
+  end if;
+  -- The collapse label comes from the client screen (lib/moderation) and
+  -- only affects display (collapsed + label), never publishability. A
+  -- direct violent threat is refused client-side before this RPC is
+  -- called (see post_reason for the same pattern).
+  if p_collapse_label is not null and p_collapse_label not in ('unsubstantiated','vulgar','personal_attack','graphic') then
+    return jsonb_build_object('error', 'Invalid collapse label.');
+  end if;
+  v_collapsed := p_collapse_label is not null;
+  select * into v_row from reasons where id = p_reason_id;
+  if v_row.id is null then
+    return jsonb_build_object('error', 'Reason not found.');
+  end if;
+  -- Ownership: a logged-in user owns posts with account_id = their id;
+  -- an anonymous post is owned by the device that posted it.
+  v_uid := auth.uid();
+  if v_uid is not null then
+    if v_row.account_id is distinct from v_uid then
+      return jsonb_build_object('error', 'You can only edit your own posts.');
+    end if;
+  else
+    if v_row.account_id is not null or v_row.device_hash is distinct from p_device_hash then
+      return jsonb_build_object('error', 'You can only edit your own posts.');
+    end if;
+  end if;
+  -- Dimensions: null means "keep the stored value" (AI unavailable);
+  -- otherwise store the AI's fresh classification (possibly empty),
+  -- keeping only the six known labels, at most 2.
+  if p_dimensions is not null then
+    select coalesce(array_agg(d), '{}') into v_dimensions
+    from unnest(p_dimensions) as d
+    where d in ('Economy','Diplomacy','Leadership','Public Trust','Social Policy','Communication');
+    v_dimensions := v_dimensions[1:2];
+  end if;
+  update reasons set
+    text = trim(p_text),
+    source_url = nullif(trim(coalesce(p_source_url, '')), ''),
+    collapsed = v_collapsed,
+    collapse_label = p_collapse_label,
+    dimensions = coalesce(v_dimensions, dimensions),
+    edited_at = now()
+  where id = p_reason_id;
+  return jsonb_build_object('id', p_reason_id, 'collapsed', v_collapsed, 'collapse_label', p_collapse_label, 'edited_at', now());
+end;
+$$;
+
+-- ============================================================================
+-- RPC: delete_reason — owner-only delete (Li, 2026-12-06). Votes are
+-- derived from posts, so the score recalculates automatically. Endorsements,
+-- reports and rebuttal follow-ups cascade via FK; a rebuttal post quoting
+-- this one survives with rebutting_id set to NULL (ON DELETE SET NULL) and
+-- rebutting_deleted set to true, so its quote header renders "Original
+-- post deleted" instead of the quote. Points already awarded are NOT
+-- clawed back.
+-- ============================================================================
+create or replace function public.delete_reason(p_reason_id uuid, p_device_hash text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid;
+  v_row reasons%rowtype;
+begin
+  select * into v_row from reasons where id = p_reason_id;
+  if v_row.id is null then
+    return jsonb_build_object('error', 'Reason not found.');
+  end if;
+  -- Ownership: same rule as edit_reason.
+  v_uid := auth.uid();
+  if v_uid is not null then
+    if v_row.account_id is distinct from v_uid then
+      return jsonb_build_object('error', 'You can only delete your own posts.');
+    end if;
+  else
+    if v_row.account_id is not null or v_row.device_hash is distinct from p_device_hash then
+      return jsonb_build_object('error', 'You can only delete your own posts.');
+    end if;
+  end if;
+  -- Mark rebuttals quoting this post: their target is gone, so the
+  -- post card renders "Original post deleted" instead of the quote
+  -- header (the FK then sets their rebutting_id to NULL).
+  update reasons set rebutting_deleted = true where rebutting_id = p_reason_id;
+  delete from reasons where id = p_reason_id;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+grant execute on function public.edit_reason(uuid, text, text, text, text, text, text[]) to anon, authenticated;
+grant execute on function public.delete_reason(uuid, text) to anon, authenticated;
 
 -- ============================================================================
 -- RPC: toggle_endorsement — like/dislike, tap again to cancel.
@@ -542,6 +716,133 @@ begin
   insert into reports (reason_id, device_hash, reason)
   values (p_reason_id, p_device_hash, nullif(trim(coalesce(p_reason,'')), ''))
   on conflict (reason_id, device_hash) do nothing;
+end;
+$$;
+
+-- ============================================================================
+-- RPCs: Trojan Horse / stance-mismatch enforcement (Li, 2026-12-06).
+-- record_violation: 2 consecutive stance mismatches on one device = 1
+-- 'mismatch' violation for the CALLER's own account/device; returns that
+-- account/device's total violation count AND whether this call triggered
+-- the ban. Automatic 3-strike ban (migration 0008): at 3 total
+-- violations the device is inserted into banned_devices and a logged-in
+-- account is set revoked = true. The count covers BOTH the account's
+-- rows and this device's rows, so logging out cannot dodge it.
+-- wrong_stance_count: how many 'wrong_stance' reports a reason has.
+-- hide_reason: hides a reason after the re-review AND records 1
+-- 'wrong_stance' violation against the reason's AUTHOR (not the caller).
+-- Server-side guard: refuses unless the reason has >= 3 reports.
+-- check_ban_status / unban_device / unban_account: login-time ban
+-- check, and the owner-only unbans.
+-- ============================================================================
+create or replace function public.record_violation(p_kind text, p_device_hash text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_uid uuid; v_count int; v_muted boolean := false; v_already_banned boolean := false;
+begin
+  v_uid := auth.uid();
+  insert into violations (account_id, device_hash, kind)
+  values (v_uid, case when v_uid is null then p_device_hash else null end, p_kind);
+  -- Count BOTH the account's rows and this device's rows, so a user
+  -- cannot dodge the count by logging out: anonymous violations on
+  -- this device were recorded under the device hash, logged-in ones
+  -- under the account id.
+  select count(*) into v_count from violations
+  where (v_uid is not null and (account_id = v_uid or device_hash = p_device_hash))
+     or (v_uid is null and device_hash = p_device_hash);
+  if v_count >= 3 then
+    select exists (select 1 from banned_devices where device_hash = p_device_hash)
+      into v_already_banned;
+    insert into banned_devices (device_hash, reason)
+    values (p_device_hash, '3 violations')
+    on conflict (device_hash) do nothing;
+    if v_uid is not null then
+      update accounts set revoked = true where id = v_uid;
+    end if;
+    -- muted is true only when THIS call triggered the ban (not when
+    -- the device was already banned by an earlier call).
+    v_muted := not v_already_banned;
+  end if;
+  return jsonb_build_object('count', v_count, 'muted', v_muted);
+end;
+$$;
+
+-- ============================================================================
+-- RPC: check_ban_status — lets the client check, at login, whether this
+-- device is banned or the signed-in account is revoked. Security
+-- definer because banned_devices has RLS enabled with no select policy
+-- (direct reads return nothing); accounts self-read would work, but
+-- one call for both keeps the login check to a single round trip.
+-- ============================================================================
+create or replace function public.check_ban_status(p_device_hash text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_uid uuid; v_banned boolean; v_revoked boolean;
+begin
+  v_uid := auth.uid();
+  select exists (select 1 from banned_devices where device_hash = p_device_hash) into v_banned;
+  select coalesce((select revoked from accounts where id = v_uid), false) into v_revoked;
+  return jsonb_build_object('device_banned', v_banned, 'account_revoked', v_revoked);
+end;
+$$;
+
+-- ============================================================================
+-- RPCs: unban_device / unban_account — owner-only. Undo a 3-strike ban.
+-- Unbanning the device does NOT un-revoke the account and vice versa;
+-- the owner unbans each side separately.
+-- ============================================================================
+create or replace function public.unban_device(p_device_hash text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_uid uuid;
+begin
+  v_uid := auth.uid();
+  if v_uid is null or not is_owner(v_uid) then
+    return jsonb_build_object('error', 'Only the site owner can unban devices.');
+  end if;
+  delete from banned_devices where device_hash = p_device_hash;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+create or replace function public.unban_account(p_account_id uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_uid uuid;
+begin
+  v_uid := auth.uid();
+  if v_uid is null or not is_owner(v_uid) then
+    return jsonb_build_object('error', 'Only the site owner can unban accounts.');
+  end if;
+  update accounts set revoked = false where id = p_account_id;
+  if not found then return jsonb_build_object('error', 'Account not found.'); end if;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+create or replace function public.wrong_stance_count(p_reason_id uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_count int;
+begin
+  select count(*) into v_count from reports
+  where reason_id = p_reason_id and reason = 'wrong_stance';
+  return jsonb_build_object('count', v_count);
+end;
+$$;
+
+create or replace function public.hide_reason(p_reason_id uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_count int; v_account uuid; v_device text;
+begin
+  select count(*) into v_count from reports
+  where reason_id = p_reason_id and reason = 'wrong_stance';
+  if v_count < 3 then
+    return jsonb_build_object('error', 'Not enough wrong-stance reports to hide this reason.');
+  end if;
+  update reasons set hidden = true where id = p_reason_id
+  returning account_id, device_hash into v_account, v_device;
+  if not found then
+    return jsonb_build_object('error', 'Reason not found.');
+  end if;
+  insert into violations (account_id, device_hash, kind)
+  values (v_account, v_device, 'wrong_stance');
+  return jsonb_build_object('ok', true);
 end;
 $$;
 
@@ -664,7 +965,21 @@ $$;
 -- ============================================================================
 -- RPC: suggest_portrait — logged-in user suggests a Wikimedia file
 -- (PD / CC0 / CC BY / CC BY-SA only; never a local upload).
+-- 'AI-generated' is allowed too (Li, 2026-12-06): an AI portrait avoids
+-- copyright problems for figures with no Wikipedia page / no free portrait,
+-- but the owner must verify it resembles the real person and is not
+-- deliberately uglified before approving.
 -- Owner-only approve_portrait applies it and pays the suggester +10.
+-- On approval the contributor's display name is stored on
+-- leaders.photo_contributor (shown on the leader page for AI portraits).
+-- AI style (Li, 2026-12-06 18:50 — REVERSES the photorealistic rule):
+-- a faithful likeness in a clearly illustrated / artistic portrait
+-- style, never a photorealistic fake photo, never a cartoon or
+-- caricature, no fake news scenes, text-to-image only. Before
+-- approving, the owner's client calls the review-portrait Edge Function
+-- (supabase/functions/review-portrait) and only proceeds when it
+-- passes. revoke_portrait (below) removes an approved portrait and
+-- claws back the +10 (never below 0).
 -- ============================================================================
 create or replace function public.suggest_portrait(
   p_leader_slug text, p_photo_file text, p_license text, p_device_hash text
@@ -673,8 +988,8 @@ declare v_leader uuid; v_uid uuid; v_id uuid;
 begin
   v_uid := auth.uid();
   if v_uid is null then return jsonb_build_object('error', 'Please log in to suggest a portrait.'); end if;
-  if p_license not in ('Public domain','CC0','CC BY','CC BY-SA') then
-    return jsonb_build_object('error', 'Portraits must be public domain, CC0, CC BY or CC BY-SA.');
+  if p_license not in ('Public domain','CC0','CC BY','CC BY-SA','AI-generated') then
+    return jsonb_build_object('error', 'Portraits must be public domain, CC0, CC BY, CC BY-SA or AI-generated.');
   end if;
   select id into v_leader from leaders where slug = p_leader_slug;
   if v_leader is null then return jsonb_build_object('error', 'Leader not found.'); end if;
@@ -687,7 +1002,7 @@ $$;
 
 create or replace function public.approve_portrait(p_suggestion_id uuid, p_approve boolean)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare v_uid uuid; v_row portrait_suggestions;
+declare v_uid uuid; v_row portrait_suggestions; v_name text;
 begin
   v_uid := auth.uid();
   if v_uid is null or not is_owner(v_uid) then
@@ -699,9 +1014,42 @@ begin
   set status = case when p_approve then 'approved' else 'rejected' end
   where id = p_suggestion_id;
   if p_approve then
-    update leaders set photo_url = v_row.photo_file, photo_license = v_row.license
+    select display_name into v_name from accounts where id = v_row.suggested_by;
+    update leaders set photo_url = v_row.photo_file, photo_license = v_row.license, photo_contributor = v_name
     where id = v_row.leader_id;
-    perform award_points(v_row.suggested_by, 'portrait', 10, null, 'Portrait approved (PD/CC0/CC BY)');
+    perform award_points(v_row.suggested_by, 'portrait', 10, null, 'Portrait approved (PD/CC0/CC BY/AI-generated)');
+  end if;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+-- RPC: revoke_portrait — owner-only. Removes an approved portrait from
+-- a leader and claws back the +10 portrait points from the contributor
+-- (never below 0). The suggestion row stays 'approved' (the status
+-- check only allows pending/approved/rejected). Errors when the leader
+-- has no photo, which also prevents a double-deduction.
+create or replace function public.revoke_portrait(p_leader_slug text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_uid uuid; v_leader uuid; v_photo text; v_suggester uuid; v_points int; v_deduct int;
+begin
+  v_uid := auth.uid();
+  if v_uid is null or not is_owner(v_uid) then
+    return jsonb_build_object('error', 'Only the site owner can revoke portraits.');
+  end if;
+  select id, photo_url into v_leader, v_photo from leaders where slug = p_leader_slug;
+  if v_leader is null then return jsonb_build_object('error', 'Leader not found.'); end if;
+  if v_photo is null then return jsonb_build_object('error', 'This leader has no portrait to revoke.'); end if;
+  select suggested_by into v_suggester from portrait_suggestions
+  where leader_id = v_leader and photo_file = v_photo and status = 'approved'
+  order by created_at desc limit 1;
+  update leaders set photo_url = null, photo_license = null, photo_contributor = null
+  where id = v_leader;
+  if v_suggester is not null then
+    select points into v_points from accounts where id = v_suggester;
+    v_deduct := least(10, coalesce(v_points, 0));
+    if v_deduct > 0 then
+      perform award_points(v_suggester, 'portrait_revoke', -v_deduct, null, 'Portrait revoked: ' || p_leader_slug);
+    end if;
   end if;
   return jsonb_build_object('ok', true);
 end;
@@ -740,16 +1088,23 @@ grant execute on function public.check_registration_limit(text) to anon, authent
 grant execute on function public.log_registration(text, citext) to anon, authenticated;
 grant execute on function public.start_ad_watch(text, text) to anon, authenticated;
 grant execute on function public.issue_ad_token(uuid, text) to anon, authenticated;
-grant execute on function public.post_reason(text, text, text, text, text, text, text, uuid) to anon, authenticated;
+grant execute on function public.post_reason(text, text, text, text, text, text, text, uuid, text, text[]) to anon, authenticated;
 grant execute on function public.toggle_endorsement(uuid, int, text) to anon, authenticated;
 grant execute on function public.add_rebuttal(uuid, text, text, text) to anon, authenticated;
 grant execute on function public.report_reason(uuid, text, text) to anon, authenticated;
+grant execute on function public.record_violation(text, text) to anon, authenticated;
+grant execute on function public.check_ban_status(text) to anon, authenticated;
+grant execute on function public.unban_device(text) to authenticated;
+grant execute on function public.unban_account(uuid) to authenticated;
+grant execute on function public.wrong_stance_count(uuid) to anon, authenticated;
+grant execute on function public.hide_reason(uuid) to anon, authenticated;
 grant execute on function public.add_tag(text, text, text, text) to anon, authenticated;
 grant execute on function public.vote_tag(uuid, text) to anon, authenticated;
 grant execute on function public.submit_nomination(text, text, text, text) to authenticated;
 grant execute on function public.review_nomination(uuid, boolean, text) to authenticated;
 grant execute on function public.suggest_portrait(text, text, text, text) to authenticated;
 grant execute on function public.approve_portrait(uuid, boolean) to authenticated;
+grant execute on function public.revoke_portrait(text) to authenticated;
 grant execute on function public.redeem_pro() to authenticated;
 
 -- Table grants (fix 2026-12-06: without these, PostgREST returns

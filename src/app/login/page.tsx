@@ -5,12 +5,18 @@
 // bail out on searchParams. Inlining the form here fixes it.
 // Real Supabase Auth (email + password). No OAuth is configured:
 // Google / X buttons say so honestly instead of pretending to work.
+// Turnstile widget appears when NEXT_PUBLIC_TURNSTILE_SITE_KEY is set
+// (verified server-side by Supabase Auth) — it MUST be on this page
+// too: Supabase's CAPTCHA protection is global, so once it is enabled
+// in the dashboard, sign-in without a captcha token is refused just
+// like sign-up. Without the key the page keeps working, unprotected.
 
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useApp } from "@/lib/store";
+import Turnstile from "@/components/Turnstile";
 import { authInput, OAuthButtons, OrDivider, Crumb } from "@/components/AuthShared";
 
 export default function LoginPage() {
@@ -19,10 +25,18 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [oauthNote, setOauthNote] = useState("");
+  const captchaRef = useRef("");
+  // Turnstile tokens are single-use: a failed sign-in spends the token,
+  // so remount the widget on failure to get a fresh one for the retry.
+  const [turnstileKey, setTurnstileKey] = useState(0);
 
   const submit = async () => {
-    const err = await login(email, password);
-    if (err) setError(err);
+    const err = await login(email, password, captchaRef.current || undefined);
+    if (err) {
+      setError(err);
+      captchaRef.current = "";
+      setTurnstileKey((k) => k + 1);
+    }
     // Static export: plain navigation instead of useRouter (which would
     // force dynamic rendering and break the Cloudflare Pages build).
     else window.location.assign("/profile/");
@@ -49,6 +63,7 @@ export default function LoginPage() {
           onKeyDown={(e) => { if (e.key === "Enter") void submit(); }}
         />
         {error && <p style={{ color: "#dc2626", fontSize: 13 }}>{error}</p>}
+        <Turnstile key={turnstileKey} onToken={(tok) => { captchaRef.current = tok; }} />
         <button onClick={() => void submit()} style={{ width: "100%", padding: "12px", borderRadius: 8, border: "none", background: "#111827", color: "#fff", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>
           {t("login")}
         </button>
