@@ -541,7 +541,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
       <div style={{ display: "flex", gap: 24, alignItems: "flex-start", flexWrap: "wrap" }}>
         {/* LEFT column: photo, identity, radar, tags */}
         <div style={{ flex: "0 1 300px", minWidth: 260, maxWidth: "100%" }}>
-          <LeaderPhoto name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={displayPhotoFile} grade={grade} posShare={share} totalVotes={total} imgWidth={960} contributeTip={t("contributePortraitTip")} onContribute={() => router.push(`/upload-portrait?leader=${leader.slug}`)} />
+          <LeaderPhoto slug={leader.slug} name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={displayPhotoFile} grade={grade} posShare={share} totalVotes={total} imgWidth={960} contributeTip={t("contributePortraitTip")} onContribute={() => router.push(`/upload-portrait?leader=${leader.slug}`)} />
           {isAiPhoto && dbPhoto!.photoContributor && (
             <p style={{ fontSize: 13, color: "#6b7280", margin: "8px 0 0" }}>
               {t("aiPortraitBy").replace("{name}", dbPhoto!.photoContributor)}

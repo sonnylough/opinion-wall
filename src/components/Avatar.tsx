@@ -153,7 +153,22 @@ function lightFilterFor(posShare?: number, totalVotes?: number): string | undefi
   return undefined;
 }
 
-function StageLight({ posShare, totalVotes }: { posShare?: number; totalVotes?: number }) {
+// Underlight photos (Li, 2026-12-07): a dedicated bottom-lit photo per
+// leader, cross-faded UNDER the normal portrait as the share leans
+// negative — "越负面底层的底光照片就越明显", continuous, no thresholds.
+// Same face, same angle, same crop as the normal portrait; only the
+// light differs. The normal layer is the local 1200×1600 JPEG (not the
+// Commons thumb) so the two layers align pixel-for-pixel. When a leader
+// has no underlight photo, the CSS cyan underlight in StageLight is
+// used instead — nothing changes for anyone else.
+const UNDERLIGHT: Record<string, { normal: string; under: string }> = {
+  "elizabeth-warren": {
+    normal: "/underlight/elizabeth-warren.jpg",
+    under: "/underlight/elizabeth-warren-under.jpg",
+  },
+};
+
+function StageLight({ posShare, totalVotes, hideCyan }: { posShare?: number; totalVotes?: number; hideCyan?: boolean }) {
   const lean = lightLean(posShare, totalVotes);
   const gold = Math.max(0, lean);
   const cyan = Math.max(0, -lean);
@@ -196,8 +211,10 @@ function StageLight({ posShare, totalVotes }: { posShare?: number; totalVotes?: 
         />
       )}
       {/* Cyan bottom cone — fades in as the share leans negative, and
-          grows to cover the face as the negative lean deepens. */}
-      {cyan > 0 && (
+          grows to cover the face as the negative lean deepens.
+          Skipped when a real underlight photo exists: the photo
+          replaces the CSS cone (Li, 2026-12-07). */}
+      {cyan > 0 && !hideCyan && (
         <span
           aria-hidden
           style={{
@@ -208,8 +225,9 @@ function StageLight({ posShare, totalVotes }: { posShare?: number; totalVotes?: 
         />
       )}
       {/* Top-dark shade — darkens the top of the portrait as the cyan
-          underlight climbs the face (full negative only). */}
-      {cyan > 0 && (
+          underlight climbs the face (full negative only). Also skipped
+          when a real underlight photo exists. */}
+      {cyan > 0 && !hideCyan && (
         <span
           aria-hidden
           style={{
@@ -234,11 +252,11 @@ function StageLight({ posShare, totalVotes }: { posShare?: number; totalVotes?: 
 
 export function LeaderPhoto({
   name, nameZh, lang, photoFile, grade, posShare, totalVotes, imgWidth = 250,
-  contributeTip, onContribute,
+  contributeTip, onContribute, slug,
 }: {
   name: string; nameZh: string; lang: string; photoFile?: string;
   grade?: string; posShare?: number; totalVotes?: number; imgWidth?: number;
-  contributeTip?: string; onContribute?: () => void;
+  contributeTip?: string; onContribute?: () => void; slug?: string;
 }) {
   // Vertical portrait card photo (Muse v74 homepage / detail left
   // column): 3:4 portrait, full card width, Wikimedia thumb,
@@ -247,6 +265,13 @@ export function LeaderPhoto({
   // (the Muse version's detail portrait); cards use the 250px thumb.
   const [failed, setFailed] = useState(false);
   const label = lang === "zh-TW" ? toTraditional(nameZh) : lang === "zh-CN" ? nameZh : name;
+  // Underlight pair (Li, 2026-12-07): the bottom-lit photo sits under
+  // the normal portrait; its opacity IS the negative lean (cyan), so
+  // the more negative the share, the more the underlight photo shows
+  // through. At a positive share the normal portrait is fully opaque
+  // and the underlight photo is invisible.
+  const pair = slug ? UNDERLIGHT[slug] : undefined;
+  const cyan = pair ? Math.max(0, -lightLean(posShare, totalVotes)) : 0;
   const src = photoFile
     ? photoFile.startsWith("http")
       ? photoFile // Supabase Storage URL for a locally uploaded portrait (Li, 2026-12-06)
@@ -255,7 +280,28 @@ export function LeaderPhoto({
   const gradeColor: Record<string, string> = { S: "#d4af37", A: "#c0c0c0", B: "#cd7f32", C: "#9ca3af", "?": "#9ca3af" };
   return (
     <span style={{ position: "relative", display: "block", width: "100%", aspectRatio: "3 / 4", borderRadius: 8, overflow: "hidden", background: "#e5e7eb" }}>
-      {src && !failed ? (
+      {pair && !failed ? (
+        <>
+          {/* Underlight photo (bottom layer). Unfiltered — it already
+              carries the cold bottom-lit look. */}
+          <img
+            src={pair.under}
+            alt=""
+            aria-hidden
+            loading="lazy"
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: cyan, transition: "opacity 0.7s" }}
+          />
+          {/* Normal portrait (top layer). Fades out exactly as much as
+              the underlight photo fades in. */}
+          <img
+            src={pair.normal}
+            alt={label}
+            loading="lazy"
+            onError={() => setFailed(true)}
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(posShare, totalVotes), opacity: 1 - cyan, transition: "filter 0.7s, opacity 0.7s" }}
+          />
+        </>
+      ) : src && !failed ? (
         <img
           src={src}
           alt={label}
@@ -275,7 +321,7 @@ export function LeaderPhoto({
           {initialOf(label, lang)}
         </span>
       )}
-      <StageLight posShare={posShare} totalVotes={totalVotes} />
+      <StageLight posShare={posShare} totalVotes={totalVotes} hideCyan={!!pair} />
       {grade && (
         <span
           style={{
