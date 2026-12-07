@@ -156,6 +156,11 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
   const [adKind, setAdKind] = useState<AdKind>("civio");
   const [unlocked, setUnlocked] = useState(false);
   const [done, setDone] = useState(false);
+  // Posting state (Li, 2026-12-07): submitting runs the AI moderation
+  // screen + DB insert, which takes seconds — while it runs the POST
+  // button shows "Posting…" and is disabled, so the user gets feedback
+  // and cannot double-submit. Without this the first click looked dead.
+  const [posting, setPosting] = useState(false);
   const [error, setError] = useState("");
   // Trojan Horse (Li, 2026-12-06): when the AI refuses a post because
   // the reason clearly argues the opposite of the picked stance, show
@@ -230,41 +235,46 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
       setError("Backend is not configured yet, so this post cannot be submitted. The site owner needs to connect Supabase first — no post was created.");
       return;
     }
-    const res = await submitPost(
-      leader, finalStance, text,
-      sourceUrl.trim() || undefined,
-      tokenRef.current,
-      { displayName: isMember ? undefined : displayName.trim(), sourceType: sourceTypeLabel(sourceType), dims, rebuttingId: rebutting?.id },
-    );
-    if (res.needsSource) {
-      setNeedsSource(true);
-      setError(res.error || "This serious accusation needs a cited source. Add a source link below and resubmit — no violation is recorded.");
-      return;
+    setPosting(true);
+    try {
+      const res = await submitPost(
+        leader, finalStance, text,
+        sourceUrl.trim() || undefined,
+        tokenRef.current,
+        { displayName: isMember ? undefined : displayName.trim(), sourceType: sourceTypeLabel(sourceType), dims, rebuttingId: rebutting?.id },
+      );
+      if (res.needsSource) {
+        setNeedsSource(true);
+        setError(res.error || "This serious accusation needs a cited source. Add a source link below and resubmit — no violation is recorded.");
+        return;
+      }
+      // Trojan Horse (Li, 2026-12-06): the AI refused because the reason
+      // clearly argues the opposite of the picked stance. Show the
+      // switch panel (not a plain error). The detected stance is the
+      // opposite camp; if the AI did not return one, fall back to the
+      // opposite of what was picked.
+      if (res.mismatch) {
+        const detected = res.detectedStance === "positive" || res.detectedStance === "negative"
+          ? res.detectedStance
+          : (finalStance === "positive" ? "negative" : "positive");
+        setMismatch({ detected, message: res.error || "" });
+        return;
+      }
+      if (!res.ok) { setError(res.error || "Could not post. Please try again."); return; }
+      tokenRef.current = null;
+      watchIdRef.current = null;
+      setText("");
+      setSourceUrl("");
+      setNeedsSource(false);
+      setUnlocked(false);
+      setDone(true);
+      // A successful rebuttal clears the rebutting context (one rebuttal =
+      // one main post; the composer goes back to a plain independent post).
+      if (rebutting) onClearRebutting?.();
+      window.setTimeout(() => setDone(false), 4000);
+    } finally {
+      setPosting(false);
     }
-    // Trojan Horse (Li, 2026-12-06): the AI refused because the reason
-    // clearly argues the opposite of the picked stance. Show the
-    // switch panel (not a plain error). The detected stance is the
-    // opposite camp; if the AI did not return one, fall back to the
-    // opposite of what was picked.
-    if (res.mismatch) {
-      const detected = res.detectedStance === "positive" || res.detectedStance === "negative"
-        ? res.detectedStance
-        : (finalStance === "positive" ? "negative" : "positive");
-      setMismatch({ detected, message: res.error || "" });
-      return;
-    }
-    if (!res.ok) { setError(res.error || "Could not post. Please try again."); return; }
-    tokenRef.current = null;
-    watchIdRef.current = null;
-    setText("");
-    setSourceUrl("");
-    setNeedsSource(false);
-    setUnlocked(false);
-    setDone(true);
-    // A successful rebuttal clears the rebutting context (one rebuttal =
-    // one main post; the composer goes back to a plain independent post).
-    if (rebutting) onClearRebutting?.();
-    window.setTimeout(() => setDone(false), 4000);
   };
 
   const submit = async () => {
@@ -460,9 +470,10 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
             <button
               type="button"
               onClick={() => { const d = mismatch.detected; setStance(d); setMismatch(null); void submitWithStance(d); }}
-              style={{ padding: "6px 16px", borderRadius: 8, border: "none", background: "#111827", color: "#fff", fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+              disabled={posting}
+              style={{ padding: "6px 16px", borderRadius: 8, border: "none", background: posting ? "#6b7280" : "#111827", color: "#fff", fontSize: 13, fontWeight: 700, cursor: posting ? "wait" : "pointer" }}
             >
-              {t("mismatchSwitch").replace("{stance}", mismatch.detected === "positive" ? t("positive") : t("negative"))}
+              {posting ? t("posting") : t("mismatchSwitch").replace("{stance}", mismatch.detected === "positive" ? t("positive") : t("negative"))}
             </button>
             <button
               type="button"
@@ -499,25 +510,25 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
       {isMember ? (
         <button
           onClick={() => void submit()}
-          disabled={!readyToPost}
-          aria-disabled={!readyToPost}
-          style={{ display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none", background: readyToPost ? "#111827" : "#9ca3af", color: "#fff", fontSize: 15, fontWeight: 700, cursor: readyToPost ? "pointer" : "not-allowed", marginTop: 14 }}
+          disabled={!readyToPost || posting}
+          aria-disabled={!readyToPost || posting}
+          style={{ display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none", background: posting ? "#6b7280" : readyToPost ? "#111827" : "#9ca3af", color: "#fff", fontSize: 15, fontWeight: 700, cursor: posting ? "wait" : readyToPost ? "pointer" : "not-allowed", marginTop: 14 }}
         >
-          {stance === null ? t("postNeutral") : stance === "positive" ? t("postPositive") : t("postNegative")}
+          {posting ? t("posting") : stance === null ? t("postNeutral") : stance === "positive" ? t("postPositive") : t("postNegative")}
         </button>
       ) : (
         <button
           onClick={() => void submit()}
-          disabled={!readyToPost}
-          aria-disabled={!readyToPost}
+          disabled={!readyToPost || posting}
+          aria-disabled={!readyToPost || posting}
           style={{
             display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none",
-            background: !readyToPost ? "#9ca3af" : "#111827",
+            background: posting ? "#6b7280" : !readyToPost ? "#9ca3af" : "#111827",
             color: "#fff", fontSize: 15, fontWeight: 700,
-            cursor: readyToPost ? "pointer" : "not-allowed", marginTop: 14,
+            cursor: posting ? "wait" : readyToPost ? "pointer" : "not-allowed", marginTop: 14,
           }}
         >
-          <div>{stance === null ? t("postNeutral") : stance === "positive" ? t("postPositiveLocked") : t("postNegativeLocked")}</div>
+          <div>{posting ? t("posting") : stance === null ? t("postNeutral") : stance === "positive" ? t("postPositiveLocked") : t("postNegativeLocked")}</div>
           {!canPost && <div style={{ fontSize: 12, fontWeight: 400, marginTop: 2 }}>{t("watchSubtext")}</div>}
         </button>
       )}
