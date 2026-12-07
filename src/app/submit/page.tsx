@@ -40,6 +40,19 @@ async function verifyFigure(value: string): Promise<{ data?: WikiCheck; error?: 
       );
       if (summary.type === "disambiguation") return { error: "That Wikipedia page is a disambiguation page — please paste the link of the specific person." };
       qid = summary.pageprops?.wikibase_item || "";
+      // Fallback (Li, 2026-12-07 — Wang Xinwei): the REST summary returns
+      // pageprops: null for some real articles even though they have a
+      // Wikidata item, which made verification fail with "Could not find
+      // a Wikidata entry". Ask the Action API for the wikibase_item
+      // directly before giving up.
+      if (!qid) {
+        const q = await fetchJson(
+          `https://en.wikipedia.org/w/api.php?action=query&format=json&titles=${encodeURIComponent(title)}&prop=pageprops&ppprop=wikibase_item&origin=*`,
+        );
+        const pages = (q?.query?.pages || {}) as Record<string, { pageprops?: { wikibase_item?: string } }>;
+        const first = Object.values(pages)[0];
+        qid = first?.pageprops?.wikibase_item || "";
+      }
       name = summary.title || title;
       wikiUrl = summary.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${encodeURIComponent(title)}`;
     } else if (qid) {
