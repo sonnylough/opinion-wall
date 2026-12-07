@@ -53,6 +53,12 @@ function UploadPortraitInner() {
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  // Stale-error fix (Li, 2026-12-07): a "Please log in" error from a
+  // submit that ran while logged out stayed on screen after login,
+  // because the error is only cleared by the next submit. Clear it
+  // whenever the login state changes, so the page never shows a
+  // login error while the header shows the user logged in.
+  useEffect(() => { setError(""); }, [user]);
   const [done, setDone] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
