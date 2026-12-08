@@ -35,6 +35,34 @@ const cors = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+// Full language names for the AI prompt (Li, 2026-12-08): the prompt
+// used to pass the bare ISO code ("Translate into hi"), and the AI did
+// not reliably interpret it — it returned the original text unchanged
+// (poisoning the cache for hi/ta) or a wrong-language rendering (Korean
+// for a Hindi/Hebrew name transliteration). The full name is
+// unambiguous. Unknown codes fall back to the code itself.
+const LANG_NAMES: Record<string, string> = {
+  "en": "English",
+  "zh-CN": "Simplified Chinese",
+  "zh-TW": "Traditional Chinese",
+  "es": "Spanish",
+  "fr": "French",
+  "ar": "Arabic",
+  "ru": "Russian",
+  "uk": "Ukrainian",
+  "fa": "Persian",
+  "pt": "Portuguese",
+  "it": "Italian",
+  "de": "German",
+  "he": "Hebrew",
+  "ja": "Japanese",
+  "ko": "Korean",
+  "hi": "Hindi",
+  "ta": "Tamil",
+  "vi": "Vietnamese",
+};
+const langName = (code: string) => LANG_NAMES[code] || code;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -88,10 +116,10 @@ Deno.serve(async (req) => {
 
     const systemPrompt =
       target_type === "role"
-        ? `Translate the following official job title into ${lang}. Keep proper names (person and place names) as-is, translate faithfully and briefly, return only the translation.`
+        ? `Translate the following official job title into ${langName(lang)}. Keep proper names (person and place names) as-is, translate faithfully and briefly, return only the translation.`
         : target_type === "name"
-        ? `Transliterate the following person's name into ${lang}. Use the standard transliteration used by Wikipedia and major news outlets in that language. For Japanese, use the standard Japanese on'yomi reading of the kanji as used by NHK and Japanese newspapers — for example, 习近平 is シュウ・キンペイ, never a pinyin-based reading such as シー・ジンピン. For Korean, use the standard Hangul rendering — for example, 习近平 is 시진핑. Return ONLY the transliterated name, no explanation, no extra words.`
-        : `Translate the following user post into ${lang}. Translate faithfully, keep names as-is, do not add commentary, do not soften or strengthen opinions. Return only the translation.`;
+        ? `Transliterate the following person's name into ${langName(lang)}. Use the standard transliteration used by Wikipedia and major news outlets in that language. For Japanese, use the standard Japanese on'yomi reading of the kanji as used by NHK and Japanese newspapers — for example, 习近平 is シュウ・キンペイ, never a pinyin-based reading such as シー・ジンピン. For Korean, use the standard Hangul rendering — for example, 习近平 is 시진핑. Return ONLY the transliterated name, no explanation, no extra words.`
+        : `Translate the following user post into ${langName(lang)}. Translate faithfully, keep names as-is, do not add commentary, do not soften or strengthen opinions. Return only the translation.`;
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -111,6 +139,14 @@ Deno.serve(async (req) => {
     const out = await res.json();
     const outText = (out.choices?.[0]?.message?.content || "").trim();
     if (!outText) return json({ error: "Empty translation." }, 502);
+    // Anti-poisoning guard (Li, 2026-12-08): if the AI returned the
+    // source text unchanged for a different target language, do NOT
+    // cache it — a poisoned cache row is what made Hindi/Tamil posts
+    // untranslatable. Return an error so the client keeps the original
+    // and the caller can retry; nothing is stored.
+    if (outText === sourceText && sourceLang !== lang) {
+      return json({ error: "Translation came back unchanged." }, 502);
+    }
     await supabase.from("translations").upsert({
       target_type, target_id, lang, text: outText,
     });

@@ -367,7 +367,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
       </p>
       )}
       {translated[`${p.id}:${lang}`] && translations[`${p.id}:${lang}`] && (
-        <p style={{ margin: "0 0 8px", fontSize: 12, color: "#6b7280" }}>Translated — original above in the post history.</p>
+        <p style={{ margin: "0 0 8px", fontSize: 12, color: "#6b7280" }}>{t("translatedNote")}</p>
       )}
       {p.sourceUrl && (
         <p style={{ margin: "0 0 8px", fontSize: 12 }}>
