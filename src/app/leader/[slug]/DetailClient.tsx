@@ -37,12 +37,12 @@ export default function DetailClient({ leader }: { leader: Leader }) {
   const [translateMsg, setTranslateMsg] = useState("");
   // Bio (title line) translation (Li, 2026-12-07): the title is
   // English for every non-Chinese UI language, so other languages get
-  // a 🌐 button that translates it into the current language (cached
-  // per leader per language, like post translation). Text map keyed
-  // `${slug}:${lang}`; the toggle flips back to the original.
+  // Title-line translation (Li, 2026-12-07/08): the title auto-translates
+  // into the current UI language on display (cached per leader per
+  // language, like post translation). No button — Li removed it
+  // 2026-12-08 once auto-translation landed. Text map keyed
+  // `${slug}:${lang}`.
   const [titleTransText, setTitleTransText] = useState<Record<string, string>>({});
-  const [titleShowOrig, setTitleShowOrig] = useState(false);
-  const [titleTranslating, setTitleTranslating] = useState(false);
   const [titleTransError, setTitleTransError] = useState("");
   const titleTransKey = `${leader.slug}:${lang}`;
   const titleNeedsTranslate = lang !== "en" && lang !== "zh-CN" && lang !== "zh-TW";
@@ -180,30 +180,24 @@ export default function DetailClient({ leader }: { leader: Leader }) {
   // it). On failure the original stays and the error is shown once.
   const doTranslateTitle = async () => {
     setTitleTransError("");
-    if (titleTransText[titleTransKey]) { setTitleShowOrig((v) => !v); return; }
-    setTitleTranslating(true);
+    if (titleTransText[titleTransKey]) return;
     const source = titleName(leader, lang);
     const sourceLang = leader.roleEn ? "en" : "zh-CN";
     const res = await translateRole(leader.slug, source, sourceLang, lang);
-    setTitleTranslating(false);
     if (!res.ok) { setTitleTransError(res.error); return; }
     if (res.data?.error || !res.data?.text) {
       setTitleTransError(res.data?.error || "Translation failed.");
       return;
     }
     setTitleTransText((m) => ({ ...m, [titleTransKey]: res.data!.text! }));
-    setTitleShowOrig(false);
   };
 
   // Auto-translate the title on display (Li, 2026-12-08: the position
-  // must show in Japanese/Korean/other languages too, not only after
-  // tapping 🌐). Same machinery as the button; the button now only
-  // toggles back to the original. Showing the original resets when the
-  // language changes, so a new language always starts translated.
+  // must show in Japanese/Korean/other languages too). No button —
+  // the title translates itself when the page opens.
   useEffect(() => {
     if (!titleNeedsTranslate) return;
     if (titleTransText[titleTransKey]) return;
-    setTitleShowOrig(false);
     void doTranslateTitle();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leader.slug, lang]);
@@ -630,7 +624,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
               (found 2026-12-07). The flags never shrink (flexShrink 0)
               and the row never wraps the flags away from the title. */}
           <p style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap", margin: "6px 0", color: "#374151", fontSize: 14 }}>
-            <span>{titleShowOrig || !titleTransText[titleTransKey] ? titleName(leader, lang) : titleTransText[titleTransKey]}</span>
+            <span>{titleTransText[titleTransKey] || titleName(leader, lang)}</span>
             {/* Flags are filter buttons (Li, 2026-12-06): national flag ->
                 that country's politicians; state/city flag -> that
                 state/city's politicians. */}
@@ -649,16 +643,10 @@ export default function DetailClient({ leader }: { leader: Leader }) {
                 <DirectFlagImg src={subdiv.src} alt={subdiv.name} />
               </Link>
             ) : null}
-            {/* Bio translation (Li, 2026-12-07): the title is English
-                for every non-Chinese UI language — a 🌐 button
-                translates it into the current language (same
-                machinery as post translation). Chinese/English UI
-                already show the title in their own language. */}
-            {titleNeedsTranslate && (
-              <button onClick={() => void doTranslateTitle()} disabled={titleTranslating} style={{ ...miniBtn, flexShrink: 0 }}>
-                🌐 {titleTransText[titleTransKey] && !titleShowOrig ? t("showOriginal") : titleTranslating ? `${t("translate")}…` : t("translate")}
-              </button>
-            )}
+            {/* Title auto-translates on display (Li, 2026-12-08); no
+                button — it was removed once auto-translation landed.
+                Chinese/English UI already show the title in their own
+                language. */}
           </p>
           {titleTransError && (
             <p style={{ fontSize: 12, color: "#b91c1c", margin: "0 0 6px" }}>{titleTransError}</p>
