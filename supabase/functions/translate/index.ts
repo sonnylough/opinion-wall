@@ -63,6 +63,19 @@ const LANG_NAMES: Record<string, string> = {
 };
 const langName = (code: string) => LANG_NAMES[code] || code;
 
+// True when the text is mostly Chinese characters. Used to catch the AI
+// echoing/paraphrasing a Chinese source instead of translating it (Li,
+// 2026-12-08): an exact-match guard is not enough, because the AI
+// sometimes returns a slightly reworded Chinese version. A real
+// translation into a non-Chinese language may keep a Chinese proper
+// name, but it is never mostly Chinese.
+const isMostlyChinese = (text: string): boolean => {
+  const cjk = (text.match(/[\u4e00-\u9fff]/g) || []).length;
+  const total = text.replace(/\s/g, "").length;
+  return total > 0 && cjk / total > 0.3;
+};
+const isChineseTarget = (code: string) => code === "zh-CN" || code === "zh-TW";
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -81,7 +94,10 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
-    // Cache first.
+    // Cache first. A cached "translation" that is mostly Chinese for a
+    // non-Chinese target is a poisoned row from before the fix — ignore
+    // it and re-translate below (the upsert overwrites it). This makes
+    // the function self-healing; no manual cache clear is needed.
     const { data: cached } = await supabase
       .from("translations")
       .select("text")
@@ -89,7 +105,13 @@ Deno.serve(async (req) => {
       .eq("target_id", target_id)
       .eq("lang", lang)
       .maybeSingle();
-    if (cached?.text) return json({ text: cached.text });
+    if (cached?.text) {
+      if (!isChineseTarget(lang) && isMostlyChinese(cached.text)) {
+        // Poisoned cache row — fall through to re-translate.
+      } else {
+        return json({ text: cached.text });
+      }
+    }
 
     // Source text: reasons come from the DB; roles and names arrive with
     // the request (the title as displayed — leaders may be static-only
@@ -140,12 +162,16 @@ Deno.serve(async (req) => {
     const outText = (out.choices?.[0]?.message?.content || "").trim();
     if (!outText) return json({ error: "Empty translation." }, 502);
     // Anti-poisoning guard (Li, 2026-12-08): if the AI returned the
-    // source text unchanged for a different target language, do NOT
-    // cache it — a poisoned cache row is what made Hindi/Tamil posts
-    // untranslatable. Return an error so the client keeps the original
-    // and the caller can retry; nothing is stored.
+    // source text unchanged, or text that is still mostly Chinese for a
+    // non-Chinese target, do NOT cache it — a poisoned cache row is what
+    // made Hindi/Tamil/Arabic posts untranslatable. Return an error so
+    // the client keeps the original and the caller can retry; nothing
+    // is stored.
     if (outText === sourceText && sourceLang !== lang) {
       return json({ error: "Translation came back unchanged." }, 502);
+    }
+    if (!isChineseTarget(lang) && isMostlyChinese(outText)) {
+      return json({ error: "Translation came back in the source language." }, 502);
     }
     await supabase.from("translations").upsert({
       target_type, target_id, lang, text: outText,
