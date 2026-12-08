@@ -9,8 +9,11 @@ export const metadata: Metadata = {
   description:
     "Opinion Wall is a global, user-driven platform for ranking and debating political leaders. PROS vs CONS, voted by real people — no donations, no political ads, no paid ranking.",
   icons: {
-    icon: "/favicon.ico",
-    apple: "/apple-touch-icon.png",
+    // ?v=2 cache-bust (Li, 2026-12-07): browsers cached the old "no
+    // favicon" state and kept showing the default globe; a new URL
+    // forces a fresh fetch. Bump the number whenever the icon changes.
+    icon: "/favicon.ico?v=2",
+    apple: "/apple-touch-icon.png?v=2",
   },
 };
 
