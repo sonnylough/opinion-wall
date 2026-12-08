@@ -15,12 +15,15 @@ import { LANGUAGES, RTL_LANGS } from "@/lib/i18n";
 import { UserAvatar } from "./Avatar";
 import { SHOW_PAID_SURFACES } from "@/lib/payments";
 
-// Language panel order = the Muse version's order (6 per row, 3 rows):
-// en, zh-CN, zh-TW, es, fr, pt, de, it, ru, uk, ar, fa, he, ja, ko, hi, ta, vi.
+// Language panel order = the Muse version's order (6 per row):
+// first the original 18, then the 18 added 2026-12-08 (36 total).
 const LANG_ORDER = [
   "en", "zh-CN", "zh-TW", "es", "fr", "pt",
   "de", "it", "ru", "uk", "ar", "fa",
   "he", "ja", "ko", "hi", "ta", "vi",
+  "th", "id", "tr", "fil", "pl", "nl",
+  "el", "ro", "cs", "hu", "sv", "no",
+  "da", "fi", "bn", "ur", "ms", "mn",
 ] as const;
 
 export default function Header() {

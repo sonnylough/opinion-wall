@@ -14,7 +14,7 @@
 import React, {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
 } from "react";
-import { LangCode, getDict, Dict } from "./i18n";
+import { LangCode, getDict, Dict, RTL_LANGS } from "./i18n";
 import { Leader, displayTitleEn, displayTitleZh, LEADERS, leaderFromDbRow } from "@/data/leaders";
 import { LEADER_ROSTER_FIELDS } from "@/lib/roster-fields";
 import { toTraditional } from "@/lib/zh-tw";
@@ -301,7 +301,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     saveLang(l);
     try {
       document.documentElement.lang = l;
-      document.documentElement.dir = ["ar", "fa", "he"].includes(l) ? "rtl" : "ltr";
+      document.documentElement.dir = RTL_LANGS.includes(l) ? "rtl" : "ltr";
     } catch { /* noop */ }
   }, []);
 
