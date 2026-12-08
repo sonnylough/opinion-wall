@@ -63,7 +63,7 @@ export default function Header() {
 
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           {/* Language — flat 6-per-row GRID panel, exactly like the Muse
-              version (2026-12-05 decision): all 18 languages, no tabs, no
+              version (2026-12-05 decision): all 36 languages, no tabs, no
               continent titles, no dropdown list. Order is the Muse order:
               en, zh-CN, zh-TW, es, fr, pt, de, it, ru, uk, ar, fa, he, ja,
               ko, hi, ta, vi. Selected = BLACK pill, white text, ✓ below

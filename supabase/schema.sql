@@ -856,7 +856,7 @@ $$;
 -- RPC: add_tag / vote_tag — tags in the author's own language.
 -- The creator's vote counts as the first vote. 3 votes light a tag up;
 -- the top 3 tags by votes under a figure earn the gold badge (client).
--- Translation into the 18 UI languages needs a translation service key:
+-- Translation into the 36 UI languages needs a translation service key:
 -- until one is configured, labels are stored in the original language
 -- only and shown as written — never machine-invented.
 -- ============================================================================

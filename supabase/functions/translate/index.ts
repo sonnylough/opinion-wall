@@ -1,5 +1,5 @@
 // Opinion Wall — translate Edge Function (Deno, Supabase).
-// On-demand translation into one of the 18 UI languages, cached in
+// On-demand translation into one of the 36 UI languages, cached in
 // the public.translations table so the same text is only translated
 // once. The original text is always kept and always shown first; the
 // translation is an extra, clearly-marked layer.
@@ -60,6 +60,24 @@ const LANG_NAMES: Record<string, string> = {
   "hi": "Hindi",
   "ta": "Tamil",
   "vi": "Vietnamese",
+  "th": "Thai",
+  "id": "Indonesian",
+  "tr": "Turkish",
+  "fil": "Filipino",
+  "pl": "Polish",
+  "nl": "Dutch",
+  "el": "Greek",
+  "ro": "Romanian",
+  "cs": "Czech",
+  "hu": "Hungarian",
+  "sv": "Swedish",
+  "no": "Norwegian",
+  "da": "Danish",
+  "fi": "Finnish",
+  "bn": "Bengali",
+  "ur": "Urdu",
+  "ms": "Malay",
+  "mn": "Mongolian",
 };
 const langName = (code: string) => LANG_NAMES[code] || code;
 

@@ -2,7 +2,7 @@
 // 8 sections, all prose paragraphs — the previous deploy build wrongly
 // condensed this into numbered lists. The English text is copied exactly
 // from the Muse version and lives in src/lib/i18n.ts as the legalS* keys
-// (legalS1Title … legalS8P2), translated in all 18 interface languages.
+// (legalS1Title … legalS8P2), translated in all 36 interface languages.
 // The safety note at the top is translated (helpIpNote) — the page is a
 // client component so it can follow the selected interface language.
 "use client";
@@ -11,7 +11,7 @@ import { useApp } from "@/lib/store";
 import type { StringKey } from "@/lib/i18n";
 
 // Section titles + paragraphs live in src/lib/i18n.ts as legalS* keys
-// (legalS1Title … legalS8P2), translated in all 18 languages.
+// (legalS1Title … legalS8P2), translated in all 36 languages.
 const SECTIONS: { titleKey: StringKey; bodyKeys: StringKey[] }[] = [
   { titleKey: "legalS1Title", bodyKeys: ["legalS1P1", "legalS1P2", "legalS1P3", "legalS1P4", "legalS1P5", "legalS1P6", "legalS1P7", "legalS1P8"] },
   { titleKey: "legalS2Title", bodyKeys: ["legalS2P1", "legalS2P2", "legalS2P3", "legalS2P4", "legalS2P5"] },

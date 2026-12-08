@@ -2,7 +2,7 @@
 // Users write a tag in their own language; the backend stores
 // original_label + original_lang + labels JSONB. A tag lights up at
 // 3 votes; the top 3 tags by votes earn a gold badge.
-// Translation into all 18 UI languages needs a translation service
+// Translation into all 36 UI languages needs a translation service
 // key — until one is configured, tags are stored and shown in the
 // original language only, and the UI says so. Nothing is invented.
 
