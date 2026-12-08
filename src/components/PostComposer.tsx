@@ -59,6 +59,15 @@ const OFFICIAL_MEDIA_HOSTS = [
   "usatoday.com", "thehill.com", "politico.com", "axios.com",
   "xinhuanet.com", "people.com.cn", "cctv.com", "cgtn.com",
   "nhk.or.jp", "scmp.com", "straitstimes.com",
+  // Major authoritative Chinese commercial news portals (Li, 2026-12-08):
+  // Sohu, Sina, Tencent News, NetEase, Phoenix, The Paper, Caixin,
+  // China News Service, Global Times. These count as qualifying sources.
+  // Self-media posts ON these platforms (individual accounts, blogs,
+  // WeChat public accounts, Sohu Hao / Baijiahao / Toutiao accounts)
+  // do NOT count — see the moderate function prompt.
+  "sohu.com", "sina.com.cn", "news.qq.com", "163.com",
+  "ifeng.com", "thepaper.cn", "caixin.com",
+  "chinanews.com", "huanqiu.com",
 ];
 const OFFICIAL_ORG_HOSTS = [
   "un.org", "who.int", "worldbank.org", "imf.org", "europa.eu",
