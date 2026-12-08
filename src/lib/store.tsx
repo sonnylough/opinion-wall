@@ -142,6 +142,12 @@ export type TagItem = {
   id: string;
   leaderSlug: string;
   label: string;
+  // The tag as written (original language). `label` above is the
+  // display label: the per-language translation from tags.labels when
+  // one exists, otherwise the original. The translate button (Li,
+  // 2026-12-08) translates from `originalLabel` so it never
+  // re-translates an already-translated display label.
+  originalLabel: string;
   lang: string;
   votes: number;
   votedByMe: boolean;
@@ -733,6 +739,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               id: tg.id as string,
               leaderSlug: slug,
               label,
+              originalLabel: tg.original_label as string,
               lang: tg.original_lang as string,
               votes: c.votes,
               votedByMe: c.mine,

@@ -16,6 +16,11 @@
 //   leaders and the English name (source_lang "en") for everyone else.
 //   Cached the same way, so each leader is transliterated once per
 //   language.
+// target_type "tag": a short style tag, translated on demand when the
+//   reader taps the translate button on the tag (Li, 2026-12-08).
+//   Body: { target_type: "tag", target_id (tag uuid), lang, text,
+//   source_lang }. Cached the same way, so each tag is translated
+//   once per language.
 //
 // NOT deployed by default and NOT connected in the static build.
 // Deploy (needs a Supabase project + an OpenAI key):
@@ -111,8 +116,8 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const { target_type, target_id, lang, text, source_lang } = await req.json();
-    if ((target_type !== "reason" && target_type !== "role" && target_type !== "name") || !target_id || !lang) {
-      return json({ error: "target_type must be 'reason', 'role' or 'name', with target_id and lang." }, 400);
+    if ((target_type !== "reason" && target_type !== "role" && target_type !== "name" && target_type !== "tag") || !target_id || !lang) {
+      return json({ error: "target_type must be 'reason', 'role', 'name' or 'tag', with target_id and lang." }, 400);
     }
     const key = Deno.env.get("OPENAI_API_KEY") || "";
     if (!key) {
@@ -174,6 +179,8 @@ Deno.serve(async (req) => {
         ? `Translate the following official job title into ${langName(lang)}. Keep proper names (person and place names) as-is, translate faithfully and briefly, return only the translation.`
         : target_type === "name"
         ? `Transliterate the following person's name into ${langName(lang)}. Use the standard transliteration used by Wikipedia and major news outlets in that language. For Japanese, use the standard Japanese on'yomi reading of the kanji as used by NHK and Japanese newspapers — for example, 习近平 is シュウ・キンペイ, never a pinyin-based reading such as シー・ジンピン. For Korean, use the standard Hangul rendering — for example, 习近平 is 시진핑. Return ONLY the transliterated name, no explanation, no extra words.`
+        : target_type === "tag"
+        ? `Translate the following short style tag into ${langName(lang)}. Keep it short and natural, like a label, return only the translation.`
         : `Translate the following user post into ${langName(lang)}. Translate faithfully, keep names as-is, do not add commentary, do not soften or strengthen opinions. Return only the translation.`;
     // One OpenAI call. Uses gpt-4o (Li, 2026-12-08): gpt-4o-mini
     // consistently echoed a Chinese source instead of translating it

@@ -2,19 +2,28 @@
 // Users write a tag in their own language; the backend stores
 // original_label + original_lang + labels JSONB. A tag lights up at
 // 3 votes; the top 3 tags by votes earn a gold badge.
-// Translation into all 36 UI languages needs a translation service
-// key — until one is configured, tags are stored and shown in the
-// original language only, and the UI says so. Nothing is invented.
+// Tags are shown as written. A translate button (Li, 2026-12-08) on
+// each tag translates it on demand into the reader's current UI
+// language via the translate Edge Function (target_type "tag",
+// cached in the translations table, so each tag is translated once
+// per language). Nothing is invented: when the service is not
+// configured the button reports so honestly and the original stays.
 
 "use client";
 
 import { useState } from "react";
 import { useApp } from "@/lib/store";
+import { translateTag } from "@/lib/supabase";
 
 export default function Tags({ leaderSlug }: { leaderSlug: string }) {
-  const { t, tags, addTagTo, voteTagById, backendConfigured } = useApp();
+  const { t, lang, tags, addTagTo, voteTagById, backendConfigured } = useApp();
   const [value, setValue] = useState("");
   const [msg, setMsg] = useState("");
+  // tagId -> translated text (into the UI language active when translated)
+  const [translated, setTranslated] = useState<Record<string, string>>({});
+  // tagId -> whether the translated text is currently shown instead of the original
+  const [showingTranslated, setShowingTranslated] = useState<Record<string, boolean>>({});
+  const [translating, setTranslating] = useState<Record<string, boolean>>({});
   const mine = tags.filter((tg) => tg.leaderSlug === leaderSlug);
 
   const submit = async () => {
@@ -23,6 +32,32 @@ export default function Tags({ leaderSlug }: { leaderSlug: string }) {
     if (err) { setMsg(err); return; }
     setValue("");
     setMsg("Tag added — it lights up at 3 votes.");
+  };
+
+  const onTranslate = async (tagId: string, originalLabel: string, sourceLang: string) => {
+    // Toggle back to the original.
+    if (showingTranslated[tagId]) {
+      setShowingTranslated((prev) => ({ ...prev, [tagId]: false }));
+      return;
+    }
+    // Already translated once — just show it.
+    if (translated[tagId]) {
+      setShowingTranslated((prev) => ({ ...prev, [tagId]: true }));
+      return;
+    }
+    setTranslating((prev) => ({ ...prev, [tagId]: true }));
+    const res = await translateTag(tagId, originalLabel, sourceLang, lang);
+    setTranslating((prev) => ({ ...prev, [tagId]: false }));
+    if (!res.ok) {
+      setMsg(res.error || "Translation failed — the original tag is shown.");
+      return;
+    }
+    if (!res.data?.text) {
+      setMsg("Translation failed — the original tag is shown.");
+      return;
+    }
+    setTranslated((prev) => ({ ...prev, [tagId]: res.data!.text! }));
+    setShowingTranslated((prev) => ({ ...prev, [tagId]: true }));
   };
 
   return (
@@ -40,6 +75,14 @@ export default function Tags({ leaderSlug }: { leaderSlug: string }) {
           {mine.map((tg) => {
             const lit = tg.gold;
             const chip = lit ? t("tagLit") : t("tagNotLit").replace("{n}", String(tg.votes));
+            // Show the translate button only when the tag is displayed
+            // in its original language and that language is not the
+            // reader's UI language. When tags.labels already holds a
+            // translation for this language the label is already
+            // translated, so no button is needed.
+            const needsTranslate = tg.lang !== lang && tg.label === tg.originalLabel;
+            const showTr = !!showingTranslated[tg.id] && !!translated[tg.id];
+            const displayLabel = showTr ? translated[tg.id] : tg.label;
             return (
               <div key={tg.id} style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <span
@@ -50,7 +93,7 @@ export default function Tags({ leaderSlug }: { leaderSlug: string }) {
                     fontWeight: lit ? 700 : 400,
                   }}
                 >
-                  {lit ? "★ " : ""}🏷 {tg.label}
+                  {lit ? "★ " : ""}🏷 {displayLabel}
                 </span>
                 <span style={{ fontSize: 12, color: lit ? "#a16207" : "#6b7280" }}>{chip}</span>
                 <button
@@ -62,6 +105,18 @@ export default function Tags({ leaderSlug }: { leaderSlug: string }) {
                 >
                   {tg.votedByMe ? t("tagVoted") : t("tagVote")}
                 </button>
+                {needsTranslate && (
+                  <button
+                    onClick={() => void onTranslate(tg.id, tg.originalLabel, tg.lang)}
+                    disabled={!!translating[tg.id]}
+                    style={{
+                      padding: "4px 12px", borderRadius: 999, cursor: translating[tg.id] ? "wait" : "pointer", fontSize: 12, fontWeight: 600,
+                      border: "1px solid #d1d5db", background: "#fff", color: "#374151",
+                    }}
+                  >
+                    {translating[tg.id] ? "…" : showTr ? t("showOriginal") : `🌐 ${t("translate")}`}
+                  </button>
+                )}
               </div>
             );
           })}
