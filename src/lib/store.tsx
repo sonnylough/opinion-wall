@@ -871,8 +871,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // A stale deployed function may still answer "needs_source" — that
       // meant "B-level without a source", which now publishes collapsed
       // as an unsubstantiated allegation instead of being refused.
-      if (ai.decision === "needs_source") collapseLabel = "unsubstantiated";
-      else if (ai.collapse) collapseLabel = ai.collapse;
+      // B7 fix (Li, 2026-12-07): "unsubstantiated" means "no source", so
+      // it cannot apply when a source link is attached — the source is
+      // the way out of this collapse (the client screen already says
+      // so). The AI overrode a sourced Reuters edit with
+      // "unsubstantiated" and the post stayed collapsed after reload.
+      // The AI can still collapse for vulgar / personal_attack / graphic.
+      if (ai.decision === "needs_source" || ai.collapse === "unsubstantiated") {
+        if (!hasSource) collapseLabel = "unsubstantiated";
+      } else if (ai.collapse) {
+        collapseLabel = ai.collapse;
+      }
     }
     // Hexagon auto-filing (Li, 2026-12-06): the user's manual dimension
     // picks win; when the user picked none, the AI's classification is
@@ -977,8 +986,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           detectedStance: ai.detected_stance ?? null,
         };
       }
-      if (ai.decision === "needs_source") collapseLabel = "unsubstantiated";
-      else if (ai.collapse) collapseLabel = ai.collapse;
+      // B7 fix (Li, 2026-12-07): same as posting — "unsubstantiated"
+      // means "no source", so it cannot apply when the edit attaches a
+      // source link. The AI overrode a sourced Reuters edit with
+      // "unsubstantiated" and the post stayed collapsed after reload.
+      // The AI can still collapse for vulgar / personal_attack / graphic.
+      if (ai.decision === "needs_source" || ai.collapse === "unsubstantiated") {
+        if (!sourceUrl?.trim()) collapseLabel = "unsubstantiated";
+      } else if (ai.collapse) {
+        collapseLabel = ai.collapse;
+      }
     }
     // Hexagon auto-filing (Li, 2026-12-06): the edit form has no
     // dimension picker, so the AI's fresh classification always applies
