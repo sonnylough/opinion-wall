@@ -90,6 +90,7 @@ import {
 } from "@/lib/supabase";
 import { resolveFigureDetails, resolveInputToQid, slugify, type FigureDetails } from "@/lib/wikidata";
 import { getDeviceHash } from "@/lib/device";
+import LevelBadge from "@/components/LevelBadge";
 
 type Tab = "portraits" | "nominations" | "reports" | "bans" | "activity" | "reviews" | "underlight" | "users";
 type StatusFilter = "all" | "pending" | "approved" | "rejected";
@@ -1366,7 +1367,10 @@ function UsersTab() {
               {" · "}
               <span style={{ color: "#6b7280" }}>{u.email}</span>
               {" · "}
-              {levelOf(u.points)} ({u.points})
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 4, verticalAlign: "middle" }}>
+                <LevelBadge points={u.points} size={22} />
+                {levelOf(u.points)} ({u.points})
+              </span>
               {u.is_owner && " · 👑 Owner"}
               {u.certified && " · ★"}
               {isPro(u) && " · Pro"}
@@ -1382,7 +1386,10 @@ function UsersTab() {
             {selected.display_name} · {selected.email}
           </div>
           <div style={{ fontSize: 13, color: "#6b7280", marginTop: 4, lineHeight: 1.8 }}>
-            {t("usersLevel")}: {levelOf(selected.points)} ({selected.points} {t("usersPoints")})
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <LevelBadge points={selected.points} size={44} />
+              {t("usersLevel")}: {levelOf(selected.points)} ({selected.points} {t("usersPoints")})
+            </span>
             {" · "}
             {t("usersNominations")}: {selected.nominations}
             {" · "}

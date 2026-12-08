@@ -16,6 +16,7 @@ import { useState } from "react";
 import { useApp, leaderName } from "@/lib/store";
 import { getLeader } from "@/data/leaders";
 import { UserAvatar } from "@/components/Avatar";
+import LevelBadge from "@/components/LevelBadge";
 import PostEditForm from "@/components/PostEditForm";
 
 const KIND_LABEL: Record<string, string> = {
@@ -180,8 +181,11 @@ export default function ProfilePage() {
       {/* Account status — the three blocks */}
       <h2 style={{ margin: "24px 0 12px", color: "#10233f" }}>{t("accountStatus")}</h2>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
-        <div style={{ background: "#ea580c", color: "#fff", borderRadius: 12, padding: 16, fontWeight: 700 }}>
-          {level} · {xp} XP
+        <div style={{ background: "#ea580c", color: "#fff", borderRadius: 12, padding: 16, fontWeight: 700, display: "flex", alignItems: "center", gap: 10 }}>
+          <LevelBadge points={user.points} size={40} />
+          <span>
+            {level} · {xp} XP
+          </span>
         </div>
         <div style={{ background: "#16a34a", color: "#fff", borderRadius: 12, padding: 16, fontWeight: 700 }}>
           {t("adFreeLoggedIn")}
