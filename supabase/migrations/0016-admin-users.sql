@@ -5,8 +5,8 @@
 -- frontend that uses it. Idempotent: safe to run twice.
 --
 -- Levels are NOT stored: they are computed from points (profile page):
---   points >= 100 -> Gold reviewer; >= 30 -> Experienced reviewer;
---   else Novice reviewer. So "adjusting a level" = setting points.
+--   points >= 100 -> Gold Star member; >= 30 -> Silver Star member;
+--   else Bronze Star member. So "adjusting a level" = setting points.
 -- Permissions live on accounts: is_owner (sees /admin + all owner
 -- RPCs), certified (Certified Contributor, ★, no nomination daily
 -- limit), revoked (account suspended, cannot post, login signs out),

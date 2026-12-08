@@ -1,6 +1,6 @@
 // Opinion Wall — Profile page.
 // Click the header username/avatar to enter. Shows the three status
-// blocks (Novice reviewer · 0 XP / Ad-free · logged in / Paid membership
+// blocks (level · XP / Ad-free · logged in / Paid membership
 // coming soon), points balance, level, posts, nominations, certification
 // progress (n/5), the points history (time, reason, points earned or
 // spent), the Pro redemption (100 points = 30 days Pro, with the Pro
@@ -139,7 +139,7 @@ export default function ProfilePage() {
     );
   }
 
-  const level = user.points >= 100 ? "Gold reviewer" : user.points >= 30 ? "Experienced reviewer" : t("noviceReviewer");
+  const level = user.points >= 100 ? t("levelGold") : user.points >= 30 ? t("levelExperienced") : t("noviceReviewer");
   const xp = user.points;
   const certProgress = Math.min(5, user.nominations);
   const proActive = user.proUntil ? new Date(user.proUntil).getTime() > Date.now() : false;
@@ -181,7 +181,7 @@ export default function ProfilePage() {
       <h2 style={{ margin: "24px 0 12px", color: "#10233f" }}>{t("accountStatus")}</h2>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
         <div style={{ background: "#ea580c", color: "#fff", borderRadius: 12, padding: 16, fontWeight: 700 }}>
-          {t("noviceReviewer")} · {xp} XP
+          {level} · {xp} XP
         </div>
         <div style={{ background: "#16a34a", color: "#fff", borderRadius: 12, padding: 16, fontWeight: 700 }}>
           {t("adFreeLoggedIn")}

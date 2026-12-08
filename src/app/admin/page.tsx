@@ -1247,8 +1247,8 @@ function UnderlightTab() {
 // Users tab (Li, 2026-12-07): the owner adjusts a registered user's
 // points (= level), Certified Contributor, Pro time, revoked (ban),
 // and owner flag. Levels are computed from points, exactly like the
-// profile page: 100+ Gold reviewer, 30+ Experienced reviewer, else
-// Novice reviewer. Only the owner ever sees /admin, and the RPCs
+// profile page: 100+ Gold Star member, 30+ Silver Star member, else
+// Bronze Star member. Only the owner ever sees /admin, and the RPCs
 // enforce owner server-side; emails are shown only here, never to
 // other users. Every change is logged to admin_activity (Activity
 // tab) by the RPC. The owner can never change their own owner flag

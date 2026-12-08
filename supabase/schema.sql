@@ -1109,7 +1109,7 @@ $$;
 -- 0 = revoke Pro, > 0 = grant/extend Pro by that many days. The owner
 -- can never change their own is_owner flag. Every change is logged
 -- to admin_activity. Levels are computed from points, so setting
--- points sets the level (100+ Gold, 30+ Experienced, else Novice).
+-- points sets the level (100+ Gold Star, 30+ Silver Star, else Bronze Star).
 create or replace function public.admin_set_user(
   p_account_id uuid,
   p_points int default null,
