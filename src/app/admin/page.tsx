@@ -62,6 +62,9 @@ import {
   approvePortrait,
   revokePortrait,
   setUnderlight,
+  listUsers,
+  adminSetUser,
+  type AdminUser,
   supabase,
   reviewPortrait,
   listNominations,
@@ -88,7 +91,7 @@ import {
 import { resolveFigureDetails, resolveInputToQid, slugify, type FigureDetails } from "@/lib/wikidata";
 import { getDeviceHash } from "@/lib/device";
 
-type Tab = "portraits" | "nominations" | "reports" | "bans" | "activity" | "reviews" | "underlight";
+type Tab = "portraits" | "nominations" | "reports" | "bans" | "activity" | "reviews" | "underlight" | "users";
 type StatusFilter = "all" | "pending" | "approved" | "rejected";
 
 function photoSrc(photoFile: string): string {
@@ -1047,6 +1050,246 @@ function UnderlightTab() {
   );
 }
 
+// Users tab (Li, 2026-12-07): the owner adjusts a registered user's
+// points (= level), Certified Contributor, Pro time, revoked (ban),
+// and owner flag. Levels are computed from points, exactly like the
+// profile page: 100+ Gold reviewer, 30+ Experienced reviewer, else
+// Novice reviewer. Only the owner ever sees /admin, and the RPCs
+// enforce owner server-side; emails are shown only here, never to
+// other users. Every change is logged to admin_activity (Activity
+// tab) by the RPC. The owner can never change their own owner flag
+// (the RPC refuses it, and the button is hidden for their own row).
+function UsersTab() {
+  const { t, user } = useApp();
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [q, setQ] = useState("");
+  const [selectedId, setSelectedId] = useState("");
+  const [pointsInput, setPointsInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const [needsMigration, setNeedsMigration] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const res = await listUsers();
+    setLoading(false);
+    if (!res.ok) {
+      setErr(res.error);
+      return;
+    }
+    if (Array.isArray(res.data)) {
+      setUsers(res.data);
+      return;
+    }
+    const e = (res.data as { error?: string } | undefined)?.error || "";
+    if (/Could not find the function|PGRST202|list_users/i.test(e)) setNeedsMigration(true);
+    else setErr(e);
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const levelOf = (points: number) =>
+    points >= 100 ? t("levelGold") : points >= 30 ? t("levelExperienced") : t("noviceReviewer");
+  const isPro = (u: AdminUser) => !!u.pro_until && new Date(u.pro_until).getTime() > Date.now();
+
+  const qq = q.trim().toLowerCase();
+  const visible = users.filter(
+    (u) => !qq || u.display_name.toLowerCase().includes(qq) || u.email.toLowerCase().includes(qq),
+  );
+  const selected = users.find((u) => u.id === selectedId);
+  const isSelf = !!selected && !!user && selected.id === user.id;
+
+  const pick = (u: AdminUser) => {
+    setSelectedId(u.id);
+    setPointsInput(String(u.points));
+    setMsg("");
+    setErr("");
+  };
+
+  const apply = async (patch: Parameters<typeof adminSetUser>[1], confirmMsg?: string) => {
+    if (!selected) return;
+    if (confirmMsg && !window.confirm(confirmMsg)) return;
+    setMsg("");
+    setErr("");
+    setBusy(true);
+    const res = await adminSetUser(selected.id, patch);
+    setBusy(false);
+    if (!res.ok) {
+      setErr(res.error);
+      return;
+    }
+    if (res.data?.error) {
+      const e = res.data.error as string;
+      setErr(/Could not find the function|PGRST202|admin_set_user/i.test(e) ? t("usersNeedMigration") : e);
+      return;
+    }
+    await load();
+    setMsg(t("usersUpdated").replace("{name}", selected.display_name));
+  };
+
+  const savePoints = async () => {
+    const n = Number(pointsInput);
+    if (!Number.isInteger(n) || n < 0) {
+      setErr(t("usersPointsInvalid"));
+      return;
+    }
+    await apply({ points: n });
+  };
+
+  return (
+    <div>
+      <p style={{ fontSize: 14, color: "#374151", lineHeight: 1.6, margin: "0 0 12px" }}>{t("usersIntro")}</p>
+      {needsMigration && (
+        <p style={{ fontSize: 14, background: "#fef3c7", borderRadius: 8, padding: 12, lineHeight: 1.6 }}>{t("usersNeedMigration")}</p>
+      )}
+      <input
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder={t("usersSearch")}
+        style={{ display: "block", width: "100%", boxSizing: "border-box", marginBottom: 8, padding: "8px 12px", border: "1px solid #d1d5db", borderRadius: 8, fontSize: 14 }}
+      />
+      {loading && <p style={{ fontSize: 14, color: "#6b7280" }}>…</p>}
+      {!loading && !needsMigration && visible.length === 0 && (
+        <p style={{ fontSize: 14, color: "#6b7280" }}>{t("usersNoUsers")}</p>
+      )}
+      {visible.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 12 }}>
+          {visible.map((u) => (
+            <button
+              key={u.id}
+              onClick={() => pick(u)}
+              style={{
+                textAlign: "left", padding: "8px 12px", borderRadius: 8,
+                border: selectedId === u.id ? "2px solid #111827" : "1px solid #e5e7eb",
+                background: selectedId === u.id ? "#f9fafb" : "#fff", cursor: "pointer", fontSize: 14,
+              }}
+            >
+              <span style={{ fontWeight: 700 }}>{u.display_name}</span>
+              {" · "}
+              <span style={{ color: "#6b7280" }}>{u.email}</span>
+              {" · "}
+              {levelOf(u.points)} ({u.points})
+              {u.is_owner && " · 👑 Owner"}
+              {u.certified && " · ★"}
+              {isPro(u) && " · Pro"}
+              {u.revoked && " · 🚫"}
+            </button>
+          ))}
+        </div>
+      )}
+      {!selected && <p style={{ fontSize: 14, color: "#6b7280" }}>{t("usersPickUser")}</p>}
+      {selected && (
+        <div style={{ border: "1px solid #e5e7eb", borderRadius: 12, padding: 16 }}>
+          <div style={{ fontSize: 16, fontWeight: 700, color: "#10233f" }}>
+            {selected.display_name} · {selected.email}
+          </div>
+          <div style={{ fontSize: 13, color: "#6b7280", marginTop: 4, lineHeight: 1.8 }}>
+            {t("usersLevel")}: {levelOf(selected.points)} ({selected.points} {t("usersPoints")})
+            {" · "}
+            {t("usersNominations")}: {selected.nominations}
+            {" · "}
+            {t("usersJoined")}: {new Date(selected.created_at).toLocaleDateString()}
+            <br />
+            {selected.is_owner && "👑 Owner · "}
+            {selected.certified ? "★ Certified Contributor · " : ""}
+            {isPro(selected)
+              ? `Pro ${t("usersUntil")} ${new Date(selected.pro_until as string).toLocaleDateString()} · `
+              : ""}
+            {selected.supporter_tier ? `Supporter: ${selected.supporter_tier} · ` : ""}
+            {selected.revoked ? "🚫 Revoked (banned)" : ""}
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 6 }}>
+              {t("usersSetPoints")}
+            </label>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <input
+                value={pointsInput}
+                onChange={(e) => setPointsInput(e.target.value)}
+                inputMode="numeric"
+                style={{ width: 100, padding: "8px 12px", border: "1px solid #d1d5db", borderRadius: 8, fontSize: 14 }}
+              />
+              <button
+                onClick={() => void savePoints()}
+                disabled={busy}
+                style={{ padding: "8px 16px", borderRadius: 8, border: "none", background: "#111827", color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 14 }}
+              >
+                {t("usersSavePoints")}
+              </button>
+              <span style={{ fontSize: 13, color: "#6b7280", alignSelf: "center" }}>
+                {t("usersLevelHint")}
+              </span>
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+            <button
+              onClick={() => void apply({ certified: !selected.certified })}
+              disabled={busy}
+              style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", color: "#111827", fontWeight: 700, cursor: "pointer", fontSize: 14 }}
+            >
+              {selected.certified ? t("usersRevokeCertified") : t("usersGrantCertified")}
+            </button>
+            {isPro(selected) ? (
+              <button
+                onClick={() => void apply({ pro_days: 0 })}
+                disabled={busy}
+                style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", color: "#111827", fontWeight: 700, cursor: "pointer", fontSize: 14 }}
+              >
+                {t("usersRevokePro")}
+              </button>
+            ) : (
+              <button
+                onClick={() => void apply({ pro_days: 30 })}
+                disabled={busy}
+                style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", color: "#111827", fontWeight: 700, cursor: "pointer", fontSize: 14 }}
+              >
+                {t("usersGrantPro30")}
+              </button>
+            )}
+            <button
+              onClick={() =>
+                void apply(
+                  { revoked: !selected.revoked },
+                  selected.revoked ? undefined : t("usersBanConfirm").replace("{name}", selected.display_name),
+                )
+              }
+              disabled={busy}
+              style={{ padding: "8px 16px", borderRadius: 8, border: selected.revoked ? "1px solid #15803d" : "1px solid #dc2626", background: "#fff", color: selected.revoked ? "#15803d" : "#dc2626", fontWeight: 700, cursor: "pointer", fontSize: 14 }}
+            >
+              {selected.revoked ? t("usersUnban") : t("usersBan")}
+            </button>
+            {!isSelf && (
+              <button
+                onClick={() =>
+                  void apply(
+                    { is_owner: !selected.is_owner },
+                    selected.is_owner
+                      ? t("usersRemoveOwnerConfirm").replace("{name}", selected.display_name)
+                      : t("usersMakeOwnerConfirm").replace("{name}", selected.display_name),
+                  )
+                }
+                disabled={busy}
+                style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid #d1d5db", background: "#fff", color: "#111827", fontWeight: 700, cursor: "pointer", fontSize: 14 }}
+              >
+                {selected.is_owner ? t("usersRemoveOwner") : t("usersMakeOwner")}
+              </button>
+            )}
+          </div>
+          {isSelf && (
+            <p style={{ fontSize: 13, color: "#6b7280", margin: "12px 0 0" }}>{t("usersSelfOwnerNote")}</p>
+          )}
+          {err && <p style={{ fontSize: 14, color: "#dc2626", margin: "12px 0 0" }}>{err}</p>}
+          {msg && <p style={{ fontSize: 14, color: "#15803d", margin: "12px 0 0" }}>✓ {msg}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function unwrapList<T>(res: { ok: boolean; data?: unknown; error?: string }): { items: T[]; error: string | null } {
   if (!res.ok) return { items: [], error: res.error ?? "Request failed." };
   const d = res.data as unknown;
@@ -1160,7 +1403,7 @@ export default function AdminPage() {
   const queueItems = tab === "portraits" ? portraits : nominations;
 
   const tabLabel = (tb: Tab) =>
-    tb === "portraits" ? t("adminPortraits") : tb === "nominations" ? t("adminNominations") : tb === "reports" ? t("adminReports") : tb === "bans" ? t("adminBans") : tb === "reviews" ? t("adminReviews") : tb === "underlight" ? t("adminUnderlight") : t("adminActivity");
+    tb === "portraits" ? t("adminPortraits") : tb === "nominations" ? t("adminNominations") : tb === "reports" ? t("adminReports") : tb === "bans" ? t("adminBans") : tb === "reviews" ? t("adminReviews") : tb === "underlight" ? t("adminUnderlight") : tb === "users" ? t("adminUsers") : t("adminActivity");
   const statusLabel = (st: StatusFilter) =>
     st === "all" ? t("adminAll") : st === "pending" ? t("reviewPending") : st === "approved" ? t("reviewApproved") : t("reviewRejected");
 
@@ -1197,7 +1440,7 @@ export default function AdminPage() {
             ))}
           </div>
           <div style={{ display: "flex", gap: 6, marginBottom: 12, flexWrap: "wrap" }}>
-            {(["portraits", "nominations", "reports", "bans", "activity", "reviews", "underlight"] as const).map((tb) => (
+            {(["portraits", "nominations", "reports", "bans", "activity", "reviews", "underlight", "users"] as const).map((tb) => (
               <button
                 key={tb}
                 onClick={() => setTab(tb)}
@@ -1327,6 +1570,7 @@ export default function AdminPage() {
               </>
             )}
             {tab === "underlight" && <UnderlightTab />}
+            {tab === "users" && <UsersTab />}
           </div>
         </>
       )}

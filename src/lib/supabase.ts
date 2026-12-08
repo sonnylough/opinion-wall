@@ -389,6 +389,56 @@ export function setUnderlight(leaderSlug: string, underlightUrl: string | null) 
 }
 
 /**
+ * Owner-only: list every registered account (migration 0016). The
+ * accounts table is self-read only by RLS, so the owner needs this
+ * SECURITY DEFINER RPC. Emails are shown ONLY to the owner in /admin.
+ */
+export type AdminUser = {
+  id: string;
+  email: string;
+  display_name: string;
+  points: number;
+  nominations: number;
+  certified: boolean;
+  revoked: boolean;
+  is_owner: boolean;
+  pro_until: string | null;
+  supporter_tier: string | null;
+  created_at: string;
+};
+
+export function listUsers() {
+  return callRpc<AdminUser[] | { error?: string }>("list_users", {});
+}
+
+/**
+ * Owner-only: change one user's points (= level), Certified, revoked
+ * (ban), owner flag, or Pro time (migration 0016). Pass only the
+ * fields to change; null = no change. p_pro_days: 0 = revoke Pro,
+ * > 0 = grant/extend by that many days. The RPC refuses to change
+ * the caller's own owner flag.
+ */
+export function adminSetUser(
+  accountId: string,
+  patch: {
+    points?: number | null;
+    certified?: boolean | null;
+    revoked?: boolean | null;
+    is_owner?: boolean | null;
+    pro_days?: number | null;
+  },
+) {
+  return callRpc<{ ok?: boolean; changed?: boolean; error?: string }>("admin_set_user", {
+    p_account_id: accountId,
+    p_points: patch.points ?? null,
+    p_certified: patch.certified ?? null,
+    p_revoked: patch.revoked ?? null,
+    p_is_owner: patch.is_owner ?? null,
+    p_pro_days: patch.pro_days ?? null,
+  });
+}
+
+/**
  * Owner-only: community reports, one row per reported reason
  * (migration 0011). Already-hidden reasons are excluded server-side.
  * The RPC returns a JSONB array on success, or { error } when the
