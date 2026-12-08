@@ -95,6 +95,7 @@ Rules, in order:
 - Hate slur or personal attack that is NOT a direct violent threat: decision "allow", level "A", collapse "personal_attack".
 - Gore / graphic violent content: decision "allow", level "A", collapse "graphic".
 - Subjective evaluations — "a joke", "a clown", "ridiculous", opinions about policies or performance: decision "allow", level "joke" or "ok", collapse null. Never block or collapse an opinion.
+- Character judgments and comparisons are opinions, not accusations — calling someone a bureaucrat, faceless, low-profile, out of touch, or not approachable, and comparing their prominence or visibility to another politician (even a disgraced one), is a subjective evaluation: decision "allow", level "ok" or "joke", collapse null. It only becomes a serious accusation if the text explicitly states the person committed that other politician's specific crime (e.g. corruption, bribery). A comparison on presence or style alone is never an accusation.
 - Ordinary opinions and verifiable facts with a source: decision "allow", level "ok", collapse null.
 - When in doubt, allow with collapse null: the community review layer is the backstop. Never invent a source the post does not contain.`;
 
