@@ -18,7 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Leader, gradeFromVotes, shareFromVotes, scoreFromVotes, subdivisionOf, subdivName } from "@/data/leaders";
 import { useApp, countryName, titleName, votesFromPosts, dimVotesFromPosts } from "@/lib/store";
 import { removeLeader, translateRole } from "@/lib/supabase";
-import { LeaderPhoto, UserAvatar, GhostAvatar, FlagImg, DirectFlagImg } from "@/components/Avatar";
+import { LeaderPhoto, UserAvatar, GhostAvatar, FlagImg, DirectFlagImg, GRADE_COLOR } from "@/components/Avatar";
 import LeaderName from "@/components/LeaderName";
 import PostComposer, { RebuttalTarget } from "@/components/PostComposer";
 import PostEditForm from "@/components/PostEditForm";
@@ -513,7 +513,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           <StanceIcon stance="positive" size={28} /> {t("pros")} · {total === 0 ? "—%" : `${share}%`}
         </div>
         <div style={{ textAlign: "center", flexShrink: 0 }}>
-          <div style={{ width: 56, height: 56, borderRadius: "50%", background: "#111827", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26, fontWeight: 800, margin: "0 auto" }}>
+          <div style={{ width: 56, height: 56, borderRadius: "50%", background: GRADE_COLOR[grade] || "#111827", color: grade === "A+" ? "#111827" : "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: grade === "S" ? 30 : 26, fontWeight: 800, margin: "0 auto" }}>
             {grade}
           </div>
           <div style={{ fontSize: 12, color: "#6b7280", marginTop: 4 }}>{t("overall")}</div>

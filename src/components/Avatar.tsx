@@ -331,6 +331,20 @@ function StageLight({ posShare, totalVotes, hideCyan }: { posShare?: number; tot
   );
 }
 
+// Grade badge colors (Li, 2026-12-08): S gold, A+ silver, A copper —
+// all three bold, S also bigger; the rest are single flat colors:
+// B dark green, C light green, D gray, E light red, F dark red.
+export const GRADE_COLOR: Record<string, string> = {
+  S: "#d4af37", "A+": "#c0c0c0", A: "#cd7f32",
+  B: "#15803d", C: "#22c55e", D: "#9ca3af",
+  E: "#f87171", F: "#dc2626", "?": "#9ca3af",
+};
+export function gradeBadgeSize(grade?: string): { size: number; fontSize: number; fontWeight: number } {
+  if (grade === "S") return { size: 26, fontSize: 14, fontWeight: 800 };
+  if (grade === "A+" || grade === "A") return { size: 22, fontSize: 11, fontWeight: 800 };
+  return { size: 22, fontSize: 11, fontWeight: 600 };
+}
+
 export function LeaderPhoto({
   name, nameZh, lang, photoFile, grade, posShare, totalVotes, imgWidth = 250,
   contributeTip, onContribute, slug, underlightUrl,
@@ -370,7 +384,7 @@ export function LeaderPhoto({
     ? (underlightUrl && src ? { normal: src, under: underlightUrl } : undefined) ?? UNDERLIGHT[slug]
     : undefined;
   const cyan = pair ? Math.max(0, -lightLean(posShare, totalVotes)) : 0;
-  const gradeColor: Record<string, string> = { S: "#d4af37", A: "#c0c0c0", B: "#cd7f32", C: "#9ca3af", "?": "#9ca3af" };
+  const bs = gradeBadgeSize(grade);
   return (
     <span style={{ position: "relative", display: "block", width: "100%", aspectRatio: "3 / 4", borderRadius: 8, overflow: "hidden", background: "#e5e7eb" }}>
       {pair && !failed ? (
@@ -418,9 +432,9 @@ export function LeaderPhoto({
       {grade && (
         <span
           style={{
-            position: "absolute", top: 6, left: 6, width: 22, height: 22, zIndex: 2,
-            borderRadius: "50%", background: gradeColor[grade] || "#9ca3af",
-            color: "#fff", fontSize: 11, fontWeight: 800,
+            position: "absolute", top: 6, left: 6, width: bs.size, height: bs.size, zIndex: 2,
+            borderRadius: "50%", background: GRADE_COLOR[grade] || "#9ca3af",
+            color: "#fff", fontSize: bs.fontSize, fontWeight: bs.fontWeight,
             display: "flex", alignItems: "center", justifyContent: "center",
             border: "2px solid #fff",
           }}
@@ -482,7 +496,7 @@ export function LeaderAvatar({
   const src = photoFile
     ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(photoFile)}?width=250`
     : undefined;
-  const gradeColor: Record<string, string> = { S: "#d4af37", A: "#c0c0c0", B: "#cd7f32", C: "#9ca3af" };
+  const bs = gradeBadgeSize(grade);
   return (
     <span style={{ position: "relative", display: "inline-block", width: size, height: size }}>
       {src && !failed ? (
@@ -511,9 +525,9 @@ export function LeaderAvatar({
       {grade && (
         <span
           style={{
-            position: "absolute", top: -6, left: -6, width: 22, height: 22, zIndex: 2,
-            borderRadius: "50%", background: gradeColor[grade] || "#9ca3af",
-            color: "#fff", fontSize: 11, fontWeight: 800,
+            position: "absolute", top: -6, left: -6, width: bs.size, height: bs.size, zIndex: 2,
+            borderRadius: "50%", background: GRADE_COLOR[grade] || "#9ca3af",
+            color: "#fff", fontSize: bs.fontSize, fontWeight: bs.fontWeight,
             display: "flex", alignItems: "center", justifyContent: "center",
             border: "2px solid #fff",
           }}
