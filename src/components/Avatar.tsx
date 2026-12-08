@@ -176,6 +176,10 @@ const UNDERLIGHT: Record<string, { normal: string; under: string }> = {
     normal: "/underlight/bernie-sanders.jpg",
     under: "/underlight/bernie-sanders-under.jpg",
   },
+  "ilhan-omar": {
+    normal: "/underlight/ilhan-omar.jpg",
+    under: "/underlight/ilhan-omar-under.jpg",
+  },
 };
 
 // Golden confetti particles (Li, 2026-12-07 reference image): scattered
