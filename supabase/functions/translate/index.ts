@@ -75,6 +75,19 @@ const isMostlyChinese = (text: string): boolean => {
   return total > 0 && cjk / total > 0.3;
 };
 const isChineseTarget = (code: string) => code === "zh-CN" || code === "zh-TW";
+// True when a name transliteration came back in the wrong script (Li,
+// 2026-12-08): the AI defaults to Korean Hangul for Chinese names even
+// when asked for Hindi/Arabic/Persian/Russian. A correct transliteration
+// is in the target language's own script.
+const isWrongScriptName = (text: string, lang: string): boolean => {
+  const hangul = (text.match(/[\uac00-\ud7af]/g) || []).length;
+  const kana = (text.match(/[\u3040-\u30ff]/g) || []).length;
+  const total = text.replace(/\s/g, "").length;
+  if (total === 0) return false;
+  if (lang !== "ko" && hangul / total > 0.3) return true;
+  if (lang !== "ja" && kana / total > 0.3) return true;
+  return false;
+};
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -108,6 +121,8 @@ Deno.serve(async (req) => {
     if (cached?.text) {
       if (!isChineseTarget(lang) && isMostlyChinese(cached.text)) {
         // Poisoned cache row — fall through to re-translate.
+      } else if (target_type === "name" && isWrongScriptName(cached.text, lang)) {
+        // Poisoned name row (e.g. Korean cached for Hindi) — re-transliterate.
       } else {
         return json({ text: cached.text });
       }
@@ -195,6 +210,9 @@ Deno.serve(async (req) => {
     }
     if (!isChineseTarget(lang) && isMostlyChinese(outText)) {
       return json({ error: "Translation came back in the source language." }, 502);
+    }
+    if (target_type === "name" && isWrongScriptName(outText, lang)) {
+      return json({ error: "Transliteration came back in the wrong script." }, 502);
     }
     await supabase.from("translations").upsert({
       target_type, target_id, lang, text: outText,
