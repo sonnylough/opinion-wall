@@ -1368,7 +1368,7 @@ function UsersTab() {
               <span style={{ color: "#6b7280" }}>{u.email}</span>
               {" · "}
               <span style={{ display: "inline-flex", alignItems: "center", gap: 4, verticalAlign: "middle" }}>
-                <LevelBadge points={u.points} size={22} />
+                <LevelBadge points={u.points} size={32} />
                 {levelOf(u.points)} ({u.points})
               </span>
               {u.is_owner && " · 👑 Owner"}
@@ -1387,7 +1387,7 @@ function UsersTab() {
           </div>
           <div style={{ fontSize: 13, color: "#6b7280", marginTop: 4, lineHeight: 1.8 }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <LevelBadge points={selected.points} size={44} />
+              <LevelBadge points={selected.points} size={32} />
               {t("usersLevel")}: {levelOf(selected.points)} ({selected.points} {t("usersPoints")})
             </span>
             {" · "}
