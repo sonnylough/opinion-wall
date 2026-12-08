@@ -20,17 +20,18 @@ import LevelBadge from "@/components/LevelBadge";
 import StanceIcon from "@/components/StanceIcon";
 import PostEditForm from "@/components/PostEditForm";
 
-const KIND_LABEL: Record<string, string> = {
-  nomination: "Valid nomination approved",
-  portrait: "Portrait approved",
-  "liked-reason": "Reason reached 10 likes",
-  "redeem-pro": "Redeemed 30 days Pro",
-};
-
 export default function ProfilePage() {
   const { t, user, myPosts, lang, pointsEvents, redeemProPoints, authReady, backendConfigured, editPost, deletePost } = useApp();
   const [redeemMsg, setRedeemMsg] = useState("");
+  const [redeemOk, setRedeemOk] = useState(false);
   const [redeeming, setRedeeming] = useState(false);
+  // Points-history kind labels live in i18n (they render in the UI).
+  const kindLabel = (kind: string) =>
+    kind === "nomination" ? t("pointsEventNomination")
+      : kind === "portrait" ? t("pointsEventPortrait")
+      : kind === "liked-reason" ? t("pointsEventLiked")
+      : kind === "redeem-pro" ? t("pointsEventRedeemPro")
+      : kind;
   // Collapse + label (Li, 2026-12-06): which of my collapsed posts I
   // have opened with the Show button (per-post, session-only).
   const [expandedCollapsed, setExpandedCollapsed] = useState<Record<string, boolean>>({});
@@ -51,7 +52,7 @@ export default function ProfilePage() {
     setEditError("");
     const res = await editPost(postId, stance, text, sourceUrl, sourceType);
     setEditBusy(false);
-    if (!res.ok) { setEditError(res.error || "Could not save the edit."); return; }
+    if (!res.ok) { setEditError(res.error || t("editSaveFailed")); return; }
     setEditingId(null);
   };
 
@@ -61,7 +62,7 @@ export default function ProfilePage() {
     setDeleteMsg("");
     const res = await deletePost(postId);
     setDeleteBusy(false);
-    if (!res.ok) { setDeleteError(res.error || "Could not delete the post."); return; }
+    if (!res.ok) { setDeleteError(res.error || t("deleteFailed")); return; }
     setConfirmDeleteId(null);
     setDeleteMsg(t("deletePostDone"));
   };
@@ -119,7 +120,7 @@ export default function ProfilePage() {
   if (!authReady) {
     return (
       <div style={{ maxWidth: 640, margin: "0 auto", padding: "48px 16px", textAlign: "center" }}>
-        <p style={{ color: "#6b7280" }}>Loading…</p>
+        <p style={{ color: "#6b7280" }}>{t("loading")}</p>
       </div>
     );
   }
@@ -128,13 +129,13 @@ export default function ProfilePage() {
     return (
       <div style={{ maxWidth: 640, margin: "0 auto", padding: "48px 16px", textAlign: "center" }}>
         <h1 style={{ color: "#10233f" }}>{t("myProfile")}</h1>
-        <p style={{ color: "#6b7280" }}>Please log in to view your profile.</p>
+        <p style={{ color: "#6b7280" }}>{t("logInToViewProfile")}</p>
         <Link href="/login" style={{ display: "inline-block", padding: "10px 20px", borderRadius: 8, background: "#111827", color: "#fff", textDecoration: "none", fontWeight: 600 }}>
           {t("login")}
         </Link>
         {!backendConfigured && (
           <p style={{ color: "#6b7280", fontSize: 13, marginTop: 16 }}>
-            The backend is not connected yet, so login is unavailable.
+            {t("backendLoginUnavailable")}
           </p>
         )}
       </div>
@@ -149,17 +150,19 @@ export default function ProfilePage() {
 
   const redeem = async () => {
     setRedeemMsg("");
+    setRedeemOk(false);
     setRedeeming(true);
     const res = await redeemProPoints();
     setRedeeming(false);
-    if (!res.ok) { setRedeemMsg(res.error || "Redemption failed."); return; }
-    setRedeemMsg(`Pro activated until ${res.proUntil ? new Date(res.proUntil).toLocaleDateString() : ""}. 100 points were spent.`);
+    if (!res.ok) { setRedeemMsg(res.error || t("redeemFailed")); return; }
+    setRedeemOk(true);
+    setRedeemMsg(t("redeemProDone").replace("{date}", res.proUntil ? new Date(res.proUntil).toLocaleDateString() : ""));
   };
 
   return (
     <div style={{ maxWidth: 800, margin: "0 auto", padding: "24px 16px" }}>
       <nav style={{ fontSize: 13, color: "#6b7280", marginBottom: 16 }}>
-        <Link href="/" style={{ color: "#2563eb", textDecoration: "none" }}>Home</Link>
+        <Link href="/" style={{ color: "#2563eb", textDecoration: "none" }}>{t("home")}</Link>
         {" › "}
         <span style={{ color: "#111827", fontWeight: 600 }}>{t("myProfile")}</span>
       </nav>
@@ -168,8 +171,8 @@ export default function ProfilePage() {
         <UserAvatar name={user.name} size={72} />
         <div>
           <h1 style={{ margin: 0, fontSize: 26, color: "#10233f" }}>{user.name}</h1>
-          <p style={{ margin: "4px 0", color: "#6b7280", fontSize: 14 }}>{user.email} · Member</p>
-          <p style={{ margin: "4px 0", color: "#6b7280", fontSize: 13 }}>Member since {new Date(user.createdAt).toLocaleDateString()}</p>
+          <p style={{ margin: "4px 0", color: "#6b7280", fontSize: 14 }}>{user.email} · {t("memberLabel")}</p>
+          <p style={{ margin: "4px 0", color: "#6b7280", fontSize: 13 }}>{t("memberSince").replace("{date}", new Date(user.createdAt).toLocaleDateString())}</p>
           {user.supporterTier && <p style={{ margin: "4px 0", fontSize: 13, fontWeight: 700 }}>★ {user.supporterTier === "pro" ? "Pro" : "Supporter"}</p>}
           {proActive && user.proUntil && (
             <p style={{ margin: "4px 0", fontSize: 13, fontWeight: 700, color: "#15803d" }}>
@@ -207,7 +210,7 @@ export default function ProfilePage() {
           <div style={{ width: `${(certProgress / 5) * 100}%`, height: "100%", background: "#16a34a", borderRadius: 999 }} />
         </div>
         <p style={{ fontSize: 13, color: "#6b7280", margin: "8px 0 0" }}>
-          5 valid nominations certify you as a Contributor and lift the daily nomination limit.
+          {t("certifyNote")}
         </p>
       </div>
 
@@ -215,8 +218,7 @@ export default function ProfilePage() {
       <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: 16, marginTop: 16 }}>
         <b>{t("redeemPro")}</b>
         <p style={{ fontSize: 13, color: "#6b7280", margin: "6px 0 12px" }}>
-          Points are earned by contributing (valid nomination +20, approved portrait +10, reason at 10 likes +15).
-          Points never buy votes and never buy ranking — they only redeem Pro time. Paid Pro ($4.99/month) is separate and not charged during the free period.
+          {t("redeemProInfo")}
         </p>
         <button
           onClick={() => void redeem()}
@@ -227,20 +229,20 @@ export default function ProfilePage() {
             color: "#fff", fontWeight: 700, cursor: user.points >= 100 ? "pointer" : "not-allowed",
           }}
         >
-          {redeeming ? "Redeeming…" : user.points >= 100 ? t("redeemPro") : `${pointsToGo} ${t("pointsNeeded")} (100)`}
+          {redeeming ? t("redeeming") : user.points >= 100 ? t("redeemPro") : `${pointsToGo} ${t("pointsNeeded")} (100)`}
         </button>
-        {redeemMsg && <p style={{ fontSize: 13, margin: "8px 0 0", color: redeemMsg.includes("activated") ? "#15803d" : "#dc2626" }}>{redeemMsg}</p>}
+        {redeemMsg && <p style={{ fontSize: 13, margin: "8px 0 0", color: redeemOk ? "#15803d" : "#dc2626" }}>{redeemMsg}</p>}
       </div>
 
       {/* Points history */}
       <h2 style={{ margin: "24px 0 12px", color: "#10233f" }}>{t("pointsHistory")}</h2>
       {pointsEvents.length === 0 ? (
-        <p style={{ color: "#9ca3af" }}>No points events yet. Nominate a figure, complete a portrait, or write a reason that earns 10 likes.</p>
+        <p style={{ color: "#9ca3af" }}>{t("noPointsEventsYet")}</p>
       ) : (
         <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, overflow: "hidden" }}>
           {pointsEvents.map((e) => (
             <div key={e.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "10px 14px", borderBottom: "1px solid #f3f4f6", fontSize: 14 }}>
-              <span>{KIND_LABEL[e.kind] || e.kind}</span>
+              <span>{kindLabel(e.kind)}</span>
               <span style={{ color: "#6b7280", fontSize: 13 }}>{new Date(e.createdAt).toLocaleString()}</span>
               <b style={{ color: e.points >= 0 ? "#15803d" : "#dc2626", minWidth: 52, textAlign: "right" }}>
                 {e.points >= 0 ? `+${e.points}` : e.points}
@@ -268,7 +270,7 @@ export default function ProfilePage() {
             return (
               <div key={p.id} style={{ background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 10, padding: 12, marginBottom: 10 }}>
                 <div style={{ fontSize: 13, color: "#6b7280" }}>
-                  {leader ? leaderName(leader, lang) : p.leaderSlug} · {p.stance === "positive" ? "Positive post" : "Negative post"} · <StanceIcon stance="positive" size={20} /> {p.likes} · {new Date(p.createdAt).toLocaleString()}
+                  {leader ? leaderName(leader, lang) : p.leaderSlug} · {p.stance === "positive" ? t("positivePost") : t("negativePost")} · <StanceIcon stance="positive" size={20} /> {p.likes} · {new Date(p.createdAt).toLocaleString()}
                 </div>
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>
                   <span style={{ fontSize: 16, lineHeight: 1 }}>⚠️</span>
@@ -290,7 +292,7 @@ export default function ProfilePage() {
             <div key={p.id} style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 10, padding: 12, marginBottom: 10 }}>
               <Link href={`/leader/${p.leaderSlug}/`} style={{ display: "block", textDecoration: "none", color: "inherit" }}>
                 <div style={{ fontSize: 13, color: "#6b7280" }}>
-                  {leader ? leaderName(leader, lang) : p.leaderSlug} · {p.stance === "positive" ? "Positive post" : "Negative post"} · <StanceIcon stance="positive" size={20} /> {p.likes} · {new Date(p.createdAt).toLocaleString()}
+                  {leader ? leaderName(leader, lang) : p.leaderSlug} · {p.stance === "positive" ? t("positivePost") : t("negativePost")} · <StanceIcon stance="positive" size={20} /> {p.likes} · {new Date(p.createdAt).toLocaleString()}
                   {p.editedAt ? ` · ${t("editedLabel")}` : ""}
                 </div>
                 {editingId === p.id ? null : (

@@ -42,7 +42,7 @@ async function fetchJson(url: string) {
  * — the state is locked. A figure with no English article cannot be
  * verified for the state and is rejected from the locked flow (they can
  * still be nominated from the header Submit Figure, without a lock). */
-async function verifyFigure(value: string, lockedCountry: string | null, lockedState: { code: string; name: string } | null, t: (k: "submitCountryMismatch" | "submitNoCountry" | "submitStateMismatch") => string): Promise<{ data?: WikiCheck; error?: string }> {
+async function verifyFigure(value: string, lockedCountry: string | null, lockedState: { code: string; name: string } | null, t: (k: "submitCountryMismatch" | "submitNoCountry" | "submitStateMismatch" | "submitNoWikidata" | "submitNoMatch" | "submitNotPerson" | "submitWikiUnreachable") => string): Promise<{ data?: WikiCheck; error?: string }> {
   const v = value.trim();
   const wikiTitle = v.match(/wikipedia\.org\/wiki\/([^?#]+)/i)?.[1];
   const qidInUrl = v.match(/wikidata\.org\/wiki\/(Q\d+)/i)?.[1] || (v.match(/^Q\d+$/) ? v : null);
@@ -55,7 +55,7 @@ async function verifyFigure(value: string, lockedCountry: string | null, lockedS
       // Any-language Wikipedia link (Li, 2026-12-07 — Yao Huaming has
       // only a zh article): resolve through that edition, not English.
       const r = await resolveWikiTitleToQid(wikiLangFromUrl(v), title);
-      if (r.error || !r.qid) return { error: r.error || "Could not find a Wikidata entry for this figure." };
+      if (r.error || !r.qid) return { error: r.error || t("submitNoWikidata") };
       qid = r.qid;
       name = r.name || title;
       wikiUrl = r.wikiUrl || "";
@@ -73,12 +73,12 @@ async function verifyFigure(value: string, lockedCountry: string | null, lockedS
         hit = (search.search || [])[0];
         if (hit) break;
       }
-      if (!hit) return { error: "No matching figure found on Wikidata. Check the spelling, or paste a Wikipedia link." };
+      if (!hit) return { error: t("submitNoMatch") };
       qid = hit.id as string;
       name = (hit.label as string) || v;
       wikiUrl = `https://www.wikidata.org/wiki/${qid}`;
     }
-    if (!qid) return { error: "Could not find a Wikidata entry for this figure." };
+    if (!qid) return { error: t("submitNoWikidata") };
     // Must be a human (instance of Q5) — but only a PRESENT P31
     // without Q5 proves otherwise. A missing P31 (sparse item, e.g.
     // Yao Huaming) is unknown, not "not a person": the nomination
@@ -88,7 +88,7 @@ async function verifyFigure(value: string, lockedCountry: string | null, lockedS
     const claims = entity?.entities?.[qid]?.claims || {};
     const p31 = (claims.P31 || []).map((c: { mainsnak?: { datavalue?: { value?: { id?: string } } } }) => c.mainsnak?.datavalue?.value?.id);
     if (p31.length > 0 && !p31.includes("Q5")) {
-      return { error: "That Wikidata entry is not a person. Please nominate a real human figure." };
+      return { error: t("submitNotPerson") };
     }
     const label = entity.entities[qid]?.labels?.en?.value as string | undefined;
     if (label) name = label;
@@ -137,7 +137,7 @@ async function verifyFigure(value: string, lockedCountry: string | null, lockedS
     if (!wikiUrl) wikiUrl = `https://www.wikidata.org/wiki/${qid}`;
     return { data: { name, wikiUrl, qid } };
   } catch (e) {
-    return { error: `Could not reach Wikipedia / Wikidata right now (${String(e)}). Please try again in a moment.` };
+    return { error: t("submitWikiUnreachable").replace("{err}", String(e)) };
   }
 }
 
@@ -166,18 +166,18 @@ export default function SubmitPage() {
 
   const submit = async () => {
     setMsg("");
-    if (value.trim().length < 2) { setMsg("Enter a name or a Wikipedia link."); return; }
+    if (value.trim().length < 2) { setMsg(t("submitEnterName")); return; }
     if (value.trim().startsWith("http") && !/wikipedia\.org|wikidata\.org/i.test(value)) {
-      setMsg("Please paste a Wikipedia / Wikidata link, or just a name — no other links.");
+      setMsg(t("submitOnlyWikiLink"));
       return;
     }
     if (!backendConfigured) {
-      setMsg("Backend is not configured yet, so nominations cannot be saved. The site owner needs to connect Supabase first — nothing was submitted.");
+      setMsg(t("submitBackendMissing"));
       return;
     }
     setBusy(true);
     const check = await verifyFigure(value, lockedCountry, lockedState, t);
-    if (check.error || !check.data) { setMsg(check.error || "Verification failed."); setBusy(false); return; }
+    if (check.error || !check.data) { setMsg(check.error || t("submitVerifyFailed")); setBusy(false); return; }
     setChecked(check.data);
     const checkedData = check.data;
     const res = await submitNominationTo(checkedData.name, checkedData.wikiUrl, checkedData.qid);
@@ -189,12 +189,12 @@ export default function SubmitPage() {
     // slow or unavailable, the nomination still counts as submitted
     // and the owner reviews it in /admin. Only overwrite the message
     // when the auto-review answers quickly.
-    setMsg(`Submitted for review: ${checkedData.name} (${checkedData.qid}). Valid nominations earn +20 points; 5 valid nominations certify you as a Contributor.`);
+    setMsg(t("submitSuccessReview").replace("{name}", checkedData.name).replace("{qid}", checkedData.qid));
     setValue("");
     if (res.id) {
       void autoReviewNomination(res.id, checkedData.qid).then((auto) => {
         if (auto.unavailable || !auto.auto || !auto.slug) return;
-        setMsg(`Added to the directory: ${checkedData.name} — ${auto.slug}. You earned +20 points.`);
+        setMsg(t("submitSuccessAdded").replace("{name}", checkedData.name).replace("{slug}", auto.slug));
         setValue("");
       });
     }
@@ -233,13 +233,13 @@ export default function SubmitPage() {
           <>
             <p style={{ fontSize: 13, color: "#374151" }}>
               {user.certified
-                ? "You are a Certified Contributor ★ — no daily nomination limit."
-                : `Daily limit: 3 nominations per day (you have ${Math.min(5, user.nominations)}/5 valid nominations toward certification).`}
+                ? t("submitCertifiedNoLimit")
+                : t("submitDailyLimit").replace("{n}", String(Math.min(5, user.nominations)))}
             </p>
             <input
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              placeholder="Name or Wikipedia link, any language…"
+              placeholder={t("submitPlaceholder")}
               style={{ display: "block", width: "100%", boxSizing: "border-box", padding: "12px 14px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 15 }}
             />
             <button
@@ -247,11 +247,11 @@ export default function SubmitPage() {
               disabled={busy}
               style={{ marginTop: 12, padding: "12px 20px", borderRadius: 8, border: "none", background: "#111827", color: "#fff", fontWeight: 700, cursor: "pointer" }}
             >
-              {busy ? "Checking Wikipedia / Wikidata…" : t("submit")}
+              {busy ? t("submitChecking") : t("submit")}
             </button>
             {checked && (
               <p style={{ marginTop: 12, fontSize: 14 }}>
-                Verified: <a href={checked.wikiUrl} target="_blank" rel="noopener noreferrer">{checked.name}</a> · {checked.qid}
+                {t("submitVerified")} <a href={checked.wikiUrl} target="_blank" rel="noopener noreferrer">{checked.name}</a> · {checked.qid}
               </p>
             )}
             {msg && <p style={{ marginTop: 12, fontSize: 14 }}>{msg}</p>}
