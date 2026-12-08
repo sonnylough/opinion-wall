@@ -166,7 +166,7 @@ export const TW_NAMES: Record<string, string> = {
   "ngozi-okonjo-iweala": "恩戈齊·奧孔約-伊衞拉",
   "nicolas-maduro": "尼可拉斯·馬杜洛",
   "nikusor-dan": "尼庫紹爾·達恩",
-  "patrice-talon": "派翠絲·塔羅",
+  "patrice-talon": "派崔斯·塔羅",
   "paul-kagame": "保羅·卡加米",
   "pedro-sanchez": "佩德羅·桑傑士",
   // reordered from Hungarian-order variant title 馬格雅·彼得
