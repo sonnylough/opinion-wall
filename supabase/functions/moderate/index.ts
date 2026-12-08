@@ -90,8 +90,9 @@ Rules, in order:
 - Detected stance — on EVERY response, set detected_stance to the stance the text actually argues: "positive" if it supports / praises / defends the figure, "negative" if it criticises / opposes / attacks the figure, "neutral" if it is genuinely balanced, mixed, or makes no evaluative claim (including a purely factual statement). Use null only when the text makes no claim about the figure at all. This is what lets the client offer a one-click switch to the matching stance; it is returned even when the decision is "allow".
 - Dimensions — on EVERY response, set dimensions to the 0–2 public-perception dimensions the reason text actually argues about: "economy" (economy, jobs, trade, taxes, prices, cost of living), "diplomacy" (foreign policy, war and peace, alliances, international relations), "leadership" (competence, character, honesty, decision-making), "trust" (public trust, corruption, transparency, accountability), "social" (healthcare, education, welfare, rights, inequality), "communication" (speeches, media, messaging, public image). Return the most relevant 1–2; an empty array when none clearly applies. Never invent a dimension the text does not argue about.
 - Serious accusation without a qualifying source — corruption, bribery, embezzlement, rape, murder, treason, lying, sexual-life claims, stated as fact with no qualifying source (or only a self-media / blog / social-media link): decision "allow", level "B", collapse "unsubstantiated", message notes it will publish collapsed and labeled, and that a source publishes it normally. A question used to smuggle an accusation ("is he a rapist?") counts as the accusation itself.
-- Serious accusation WITH a qualifying source (official institution / court / parliament / police, .gov or other official domain, an established news wire such as Reuters, AP, AFP, BBC, NYT, Washington Post, Guardian, Bloomberg, or a major authoritative news website such as Sohu, Sina, Tencent News, NetEase, Phoenix, The Paper, Caixin): decision "allow", level "B", collapse null, message notes it publishes with its source label. Attribution wording ("reportedly", "accused of", "suspected of") is NOT required — a fact-stated accusation with a qualifying source passes with collapse null. A source link is the way out of the "unsubstantiated" collapse: never return collapse "unsubstantiated" when a source_url is present.
+- Serious accusation WITH a qualifying source (official institution / court / parliament / police, .gov or other official domain, an established news wire such as Reuters, AP, AFP, BBC, NYT, Washington Post, Guardian, Bloomberg, or a major authoritative news website such as Sohu, Sina, Tencent News, NetEase, Phoenix, The Paper, Caixin): decision "allow", level "B", collapse null, message notes it publishes with its source label. Attribution wording ("reportedly", "accused of", "suspected of") is NOT required — a fact-stated accusation with a qualifying source passes with collapse null. A source link is the way out of the "unsubstantiated" collapse ONLY when the link is valid and traceable (source_link_status is "ok" or "unknown"): never return collapse "unsubstantiated" when a valid source_url is present. If source_link_status is "dead" (the link does not resolve), treat the post as having no qualifying source.
 - Self-media posts do NOT qualify as a source, even when hosted on a major platform: an article or post by an individual self-media account, a personal blog, a WeChat public account, or a platform self-media channel (Sohu Hao, Baijiahao, Toutiao account, and similar) is not a qualifying source. Only the outlet's own editorial reporting counts. If the only source is self-media, treat the post as having no qualifying source.
+- Traceable source — a source only counts if it is traceable: the link must point to the specific article or report that supports the claim, not a homepage, a section front, or a fabricated URL. A link that points only to a homepage, or that does not resolve, does not qualify as a source.
 - Vulgar / profane language: decision "allow", level "A", collapse "vulgar".
 - Hate slur or personal attack that is NOT a direct violent threat: decision "allow", level "A", collapse "personal_attack".
 - Gore / graphic violent content: decision "allow", level "A", collapse "graphic".
@@ -99,6 +100,42 @@ Rules, in order:
 - Character judgments and comparisons are opinions, not accusations — calling someone a bureaucrat, faceless, low-profile, out of touch, or not approachable, and comparing their prominence or visibility to another politician (even a disgraced one), is a subjective evaluation: decision "allow", level "ok" or "joke", collapse null. It only becomes a serious accusation if the text explicitly states the person committed that other politician's specific crime (e.g. corruption, bribery). A comparison on presence or style alone is never an accusation.
 - Ordinary opinions and verifiable facts with a source: decision "allow", level "ok", collapse null.
 - When in doubt, allow with collapse null: the community review layer is the backstop. Never invent a source the post does not contain.`;
+
+// Link validity (Li, 2026-12-08): a source only counts if the link is
+// valid and traceable. Before judging, do a lightweight reachability
+// check on the source_url. Returns:
+//   "ok"      — the link resolves (2xx/3xx).
+//   "dead"    — definitively broken: DNS/connection failure, or 404/410.
+//   "unknown" — inconclusive (timeout, 403/429 bot-block, 5xx, etc.):
+//               do NOT penalise — the link may be fine behind bot
+//               protection, so the AI judges it by domain as usual.
+// Fail-open by design: any error inside the check returns "unknown".
+async function checkLink(url: string): Promise<"ok" | "dead" | "unknown"> {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return "dead";
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "dead";
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
+  try {
+    const res = await fetch(url, {
+      method: "HEAD",
+      redirect: "follow",
+      signal: controller.signal,
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; OpinionWall/1.0)" },
+    });
+    if (res.status === 404 || res.status === 410) return "dead";
+    if (res.status >= 200 && res.status < 400) return "ok";
+    return "unknown";
+  } catch {
+    return "unknown";
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -116,6 +153,10 @@ Deno.serve(async (req) => {
     }
     const text = String(body.text || "").trim();
     if (!text) return json({ error: "text is required." }, 400);
+    const sourceUrl = String(body.source_url || "").trim() || null;
+    // Link validity (Li, 2026-12-08): a dead link does not qualify as a
+    // source. Check reachability first; "unknown" is not penalised.
+    const sourceLinkStatus = sourceUrl ? await checkLink(sourceUrl) : null;
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -128,8 +169,9 @@ Deno.serve(async (req) => {
             content: JSON.stringify({
               text,
               stance: body.stance || null,
-              source_url: String(body.source_url || "").trim() || null,
+              source_url: sourceUrl,
               source_type: String(body.source_type || "").trim() || null,
+              source_link_status: sourceLinkStatus,
             }),
           },
         ],
@@ -157,9 +199,18 @@ Deno.serve(async (req) => {
     if (d.decision !== "allow" && d.decision !== "block" && d.decision !== "mismatch") {
       return json({ decision: "allow", level: "ok", collapse: null, detected_stance: null, dimensions: [], message: "AI screen inconclusive; community review applies." });
     }
-    const collapse = ["unsubstantiated", "vulgar", "personal_attack", "graphic"].includes(d.collapse || "")
-      ? d.collapse
+    let collapse: string | null = ["unsubstantiated", "vulgar", "personal_attack", "graphic"].includes(d.collapse || "")
+      ? d.collapse as string
       : null;
+    // Server-side guard (Li, 2026-12-08): a dead link never exempts a
+    // serious allegation. If the link does not resolve and the AI let a
+    // B-level (sourced-allegation) post through un-collapsed, force the
+    // "unsubstantiated" collapse — the prompt says the same, this is the
+    // backstop in case the AI misreads it. Opinions (level "ok") need no
+    // source, so they are not touched.
+    if (sourceLinkStatus === "dead" && d.level === "B" && collapse === null) {
+      collapse = "unsubstantiated";
+    }
     // detected_stance is the stance the AI judges the text actually
     // argues — the client uses it for the one-click stance switch on a
     // mismatch refusal. Null when the text makes no evaluative claim.
