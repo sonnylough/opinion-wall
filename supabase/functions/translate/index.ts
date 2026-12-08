@@ -142,24 +142,42 @@ Deno.serve(async (req) => {
         : target_type === "name"
         ? `Transliterate the following person's name into ${langName(lang)}. Use the standard transliteration used by Wikipedia and major news outlets in that language. For Japanese, use the standard Japanese on'yomi reading of the kanji as used by NHK and Japanese newspapers — for example, 习近平 is シュウ・キンペイ, never a pinyin-based reading such as シー・ジンピン. For Korean, use the standard Hangul rendering — for example, 习近平 is 시진핑. Return ONLY the transliterated name, no explanation, no extra words.`
         : `Translate the following user post into ${langName(lang)}. Translate faithfully, keep names as-is, do not add commentary, do not soften or strengthen opinions. Return only the translation.`;
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "gpt-4o-mini",
-        messages: [
-          {
-            role: "system",
-            content: systemPrompt,
-          },
-          { role: "user", content: sourceText },
-        ],
-        temperature: 0,
-      }),
-    });
-    if (!res.ok) return json({ error: "Translation provider failed." }, 502);
-    const out = await res.json();
-    const outText = (out.choices?.[0]?.message?.content || "").trim();
+    // One OpenAI call. Returns the trimmed text, or null on provider failure.
+    const callOpenAI = async (prompt: string): Promise<string | null> => {
+      const r = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "gpt-4o-mini",
+          messages: [
+            { role: "system", content: prompt },
+            { role: "user", content: sourceText },
+          ],
+          temperature: 0,
+        }),
+      });
+      if (!r.ok) return null;
+      const o = await r.json();
+      return (o.choices?.[0]?.message?.content || "").trim();
+    };
+    let outText = await callOpenAI(systemPrompt);
+    if (outText === null) return json({ error: "Translation provider failed." }, 502);
+    if (!outText) return json({ error: "Empty translation." }, 502);
+    // Retry once with a stronger prompt (Li, 2026-12-08): the AI
+    // sometimes echoes a Chinese source instead of translating it into
+    // Hindi/Arabic for a specific post, even though it translates other
+    // posts into those languages fine. A retry that names the script and
+    // forbids Chinese output fixes it; temperature 0 makes the first
+    // attempt deterministic, so retrying the same prompt would not help.
+    const badOutput = (t: string) =>
+      (t === sourceText && sourceLang !== lang) ||
+      (!isChineseTarget(lang) && isMostlyChinese(t));
+    if (badOutput(outText)) {
+      const retryPrompt =
+        `${systemPrompt} You MUST write the translation in ${langName(lang)} using the ${langName(lang)} script and alphabet. Do NOT write in Chinese characters. Do NOT return the original text.`;
+      const retryText = await callOpenAI(retryPrompt);
+      if (retryText) outText = retryText;
+    }
     if (!outText) return json({ error: "Empty translation." }, 502);
     // Anti-poisoning guard (Li, 2026-12-08): if the AI returned the
     // source text unchanged, or text that is still mostly Chinese for a
