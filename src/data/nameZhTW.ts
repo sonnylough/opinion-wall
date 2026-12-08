@@ -105,7 +105,7 @@ export const TW_NAMES: Record<string, string> = {
   "isaias-afwerki": "伊薩亞斯·阿夫瓦基",
   "ismael-omar-gueller": "伊斯梅爾·奧馬爾·蓋雷",
   "j-b-pritzker": "J·B·普立茲克",
-  "jakov-milovic": "亞科夫·米拉托維奇",
+  "jakov-milatovic": "亞科夫·米拉托維奇",
   "james-marape": "詹姆士·馬拉佩",
   "jared-polis": "賈雷德·波利斯",
   "jaroslaw-kaczynski": "雅羅斯瓦夫·卡辛斯基",

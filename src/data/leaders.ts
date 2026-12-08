@@ -713,7 +713,7 @@ const EUROPE: Row[] = [
   ["vasil-terziev", "Vasil Terziev", "瓦西尔·泰尔齐耶夫", "BG", "Bulgaria", "保加利亚", "Europe", "Mayor of Sofia", "索非亚市市长", 0, 0, "Sofia Asia Fest 2026 - Bulgaria Mayor of Sofia - Vasil Terziev 02.jpg"],
   ["hristijan-mickoski", "Hristijan Mickoski", "赫里斯蒂扬·米茨科斯基", "MK", "North Macedonia", "北马其顿", "Europe", "Prime Minister of North Macedonia", "北马其顿总理", 6, 8, "Hristijan_Mickoski_official_portrait_2024_(cropped).jpg"],
   ["timco-mucunski", "Timčo Mucunski", "蒂姆乔·穆聪斯基", "MK", "North Macedonia", "北马其顿", "Europe", "Minister of Foreign Affairs", "北马其顿外交部长", 0, 0, "Timco Mucunski 2015.jpg"],
-  ["jakov-milovic", "Jakov Milović", "雅科夫·米拉托维奇", "ME", "Montenegro", "黑山", "Europe", "President of Montenegro", "黑山总统", 6, 7],
+  ["jakov-milatovic", "Jakov Milatović", "雅科夫·米拉托维奇", "ME", "Montenegro", "黑山", "Europe", "President of Montenegro", "黑山总统", 6, 7],
   ["milojko-spajic", "Milojko Spajić", "米洛伊科·斯帕伊奇", "ME", "Montenegro", "黑山", "Europe", "Prime Minister of Montenegro", "黑山总理", 0, 0, "Milojko Spajić at EU-Montenegro Intergovernmental Conference European Council on 26 June 2024 (cropped).jpg"],
   ["ervin-ibrahimovic", "Ervin Ibrahimović", "埃尔温·易卜拉希莫维奇", "ME", "Montenegro", "黑山", "Europe", "Vice President of the Parliament of Montenegro", "黑山议会副议长", 0, 0, "EPP Western Balkans Summit, 5 October 2021, Ljubljana (51554945574) (cropped).jpg"],
   ["dragan-krapovic", "Dragan Krapović", "德拉甘·克拉波维奇", "ME", "Montenegro", "黑山", "Europe", "Member of the Parliament of Montenegro", "黑山议会议员", 0, 0, "2025 Dragan Krapović Minister of Defence of Montenegro (cropped).jpg"],
