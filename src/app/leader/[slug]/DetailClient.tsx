@@ -608,26 +608,30 @@ export default function DetailClient({ leader }: { leader: Leader }) {
             {leaderName(leader, lang)}
           </h1>
           {/* Muse v74 title line: short office label + country, flag
-              immediately right of the text (24×40). The whole row never
-              wraps — the US flag + state/city flag stay on ONE line with
-              the title (Li, 2026-12-06). */}
+              immediately right of the text (24×40). The flags stay on
+              the same row as the title (Li, 2026-12-06) — but the title
+              itself WRAPS: a long title (e.g. Yao Huaming's full Party
+              post) used to be whiteSpace nowrap, so it pushed the flags
+              past the narrow left column and they were clipped invisible
+              (found 2026-12-07). The flags never shrink (flexShrink 0)
+              and the row never wraps the flags away from the title. */}
           <p style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap", margin: "6px 0", color: "#374151", fontSize: 14 }}>
-            <span style={{ whiteSpace: "nowrap" }}>{titleShowOrig || !titleTransText[titleTransKey] ? titleName(leader, lang) : titleTransText[titleTransKey]}</span>
+            <span>{titleShowOrig || !titleTransText[titleTransKey] ? titleName(leader, lang) : titleTransText[titleTransKey]}</span>
             {/* Flags are filter buttons (Li, 2026-12-06): national flag ->
                 that country's politicians; state/city flag -> that
                 state/city's politicians. */}
-            <Link href={countryHref} title={countryName(leader, lang)} style={{ display: "inline-flex", lineHeight: 0 }}>
+            <Link href={countryHref} title={countryName(leader, lang)} style={{ display: "inline-flex", lineHeight: 0, flexShrink: 0 }}>
               <FlagImg code={leader.countryCode} width={40} height={24} ring alt={countryName(leader, lang)} />
             </Link>
             {subdiv?.kind === "state" ? (
-              <Link href={`/?state=${subdiv.code}`} title={subdivName(subdiv.code)} style={{ display: "inline-flex", lineHeight: 0 }}>
+              <Link href={`/?state=${subdiv.code}`} title={subdivName(subdiv.code)} style={{ display: "inline-flex", lineHeight: 0, flexShrink: 0 }}>
                 <FlagImg code={subdiv.code} width={40} height={24} ring alt={subdiv.code} />
               </Link>
             ) : subdiv ? (
               // City and region flags both come from a direct URL (Wikimedia
               // Commons) — rendered the same way, with the subdivision name
               // as the filter tooltip.
-              <Link href={`/?state=${subdiv.code}`} title={subdiv.name} style={{ display: "inline-flex", lineHeight: 0 }}>
+              <Link href={`/?state=${subdiv.code}`} title={subdiv.name} style={{ display: "inline-flex", lineHeight: 0, flexShrink: 0 }}>
                 <DirectFlagImg src={subdiv.src} alt={subdiv.name} />
               </Link>
             ) : null}
