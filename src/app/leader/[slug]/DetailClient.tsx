@@ -195,6 +195,19 @@ export default function DetailClient({ leader }: { leader: Leader }) {
     setTitleShowOrig(false);
   };
 
+  // Auto-translate the title on display (Li, 2026-12-08: the position
+  // must show in Japanese/Korean/other languages too, not only after
+  // tapping 🌐). Same machinery as the button; the button now only
+  // toggles back to the original. Showing the original resets when the
+  // language changes, so a new language always starts translated.
+  useEffect(() => {
+    if (!titleNeedsTranslate) return;
+    if (titleTransText[titleTransKey]) return;
+    setTitleShowOrig(false);
+    void doTranslateTitle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leader.slug, lang]);
+
   const doReport = async (postId: string) => {
     setReportMsg("");
     const err = await reportPost(postId, "Reported from leader page");
