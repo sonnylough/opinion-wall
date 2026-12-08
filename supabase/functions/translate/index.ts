@@ -163,7 +163,7 @@ Deno.serve(async (req) => {
     // script prompt and a retry. gpt-4o translates it correctly.
     // Translations are cached, so each post is translated at most once
     // per language.
-    const callOpenAI = async (prompt: string): Promise<string | null> => {
+    const callOpenAI = async (prompt: string, input: string): Promise<string | null> => {
       const r = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -171,7 +171,7 @@ Deno.serve(async (req) => {
           model: "gpt-4o",
           messages: [
             { role: "system", content: prompt },
-            { role: "user", content: sourceText },
+            { role: "user", content: input },
           ],
           temperature: 0,
         }),
@@ -180,7 +180,7 @@ Deno.serve(async (req) => {
       const o = await r.json();
       return (o.choices?.[0]?.message?.content || "").trim();
     };
-    let outText = await callOpenAI(systemPrompt);
+    let outText = await callOpenAI(systemPrompt, sourceText);
     if (outText === null) return json({ error: "Translation provider failed." }, 502);
     if (!outText) return json({ error: "Empty translation." }, 502);
     // Retry once with a stronger prompt (Li, 2026-12-08): the AI
@@ -189,14 +189,36 @@ Deno.serve(async (req) => {
     // posts into those languages fine. A retry that names the script and
     // forbids Chinese output fixes it; temperature 0 makes the first
     // attempt deterministic, so retrying the same prompt would not help.
-    const badOutput = (t: string) =>
-      (t === sourceText && sourceLang !== lang) ||
+    const badOutput = (t: string, src: string) =>
+      (t === src && sourceLang !== lang) ||
       (!isChineseTarget(lang) && isMostlyChinese(t));
-    if (badOutput(outText)) {
+    if (badOutput(outText, sourceText)) {
       const retryPrompt =
         `${systemPrompt} You MUST write the translation in ${langName(lang)} using the ${langName(lang)} script and alphabet. Do NOT write in Chinese characters. Do NOT return the original text.`;
-      const retryText = await callOpenAI(retryPrompt);
+      const retryText = await callOpenAI(retryPrompt, sourceText);
       if (retryText) outText = retryText;
+    }
+    if (!outText) return json({ error: "Empty translation." }, 502);
+    // Pivot fallback (Li, 2026-12-08): for a specific post the AI
+    // echoes the Chinese source into Arabic even after the retry, while
+    // the same post translates fine into English and other posts
+    // translate fine into Arabic. Translate via the cached English
+    // version instead (Chinese -> English -> target). Only for reason
+    // posts where an English translation is already cached.
+    if (badOutput(outText, sourceText) && target_type === "reason" && sourceLang !== "en" && lang !== "en") {
+      const { data: enRow } = await supabase
+        .from("translations")
+        .select("text")
+        .eq("target_type", "reason")
+        .eq("target_id", target_id)
+        .eq("lang", "en")
+        .maybeSingle();
+      if (enRow?.text) {
+        const pivotPrompt =
+          `Translate the following user post into ${langName(lang)}. Translate faithfully, keep names as-is, do not add commentary, do not soften or strengthen opinions. Return only the translation.`;
+        const pivotText = await callOpenAI(pivotPrompt, enRow.text);
+        if (pivotText && !badOutput(pivotText, enRow.text)) outText = pivotText;
+      }
     }
     if (!outText) return json({ error: "Empty translation." }, 502);
     // Anti-poisoning guard (Li, 2026-12-08): if the AI returned the
