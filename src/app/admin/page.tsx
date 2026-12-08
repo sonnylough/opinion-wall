@@ -1275,6 +1275,37 @@ function UnderlightTab() {
     setMsg(t("underlightRemoved"));
   };
 
+  // Download the exact site portrait (Li, 2026-12-08): the underlight
+  // workflow starts from the 1200×1600 file the site shows — the AI
+  // must relight THAT file, not a Commons original or another crop,
+  // or the two photos will not line up. Fetch as a blob (both the
+  // Supabase portraits bucket and upload.wikimedia.org allow CORS),
+  // then trigger a real file download; if the fetch fails (e.g. an
+  // old browser), open the portrait in a new tab so the owner can
+  // long-press / save it there.
+  const downloadPortrait = async () => {
+    setMsg("");
+    setErr("");
+    if (!leader || !normalUrl) return;
+    try {
+      const res = await fetch(normalUrl);
+      if (!res.ok) throw new Error("fetch failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${leader.slug}-portrait.jpg`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setMsg(t("underlightDownloaded"));
+    } catch {
+      window.open(normalUrl, "_blank");
+      setErr(t("underlightDownloadFailed"));
+    }
+  };
+
   return (
     <div>
       <p style={{ fontSize: 14, color: "#374151", lineHeight: 1.6, margin: "0 0 12px" }}>{t("underlightIntro")}</p>
@@ -1303,6 +1334,14 @@ function UnderlightTab() {
           <div style={{ fontSize: 16, fontWeight: 700, color: "#10233f", marginBottom: 4 }}>
             {leaderName(leader, lang)} · {leader.roleEn}
           </div>
+          {hasPortrait && normalUrl && (
+            <button
+              onClick={downloadPortrait}
+              style={{ padding: "8px 18px", borderRadius: 999, border: "1px solid #111827", background: "#fff", color: "#111827", fontWeight: 700, fontSize: 14, cursor: "pointer", marginBottom: 12 }}
+            >
+              ⬇ {t("underlightDownloadPortrait")}
+            </button>
+          )}
           {!hasPortrait && (
             <p style={{ fontSize: 13, color: "#92400e", background: "#fef3c7", borderRadius: 8, padding: "8px 12px", margin: "8px 0" }}>
               {t("underlightNoPortrait")}
