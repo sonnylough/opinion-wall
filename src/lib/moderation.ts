@@ -188,6 +188,7 @@ export const DISPOSABLE_DOMAINS: string[] = [
   "spamgourmet.com", "mailexpire.com", "tempinbox.com", "dispostable.com",
   "throwawaymail.com", "fakeinbox.com", "mintemail.com", "mytemp.email",
   "temp-mail.io", "mailnesia.com", "emailondeck.com", "mohmal.com",
+  "meetincome.com",
 ];
 
 export function isDisposableEmail(email: string): boolean {
