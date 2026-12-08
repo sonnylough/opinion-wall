@@ -150,7 +150,9 @@ export function displayTitleEn(l: Leader): string {
   }
   if (r === "President") return `Head of state · ${country}`;
   if (r === "Prime Minister" || r === "Chancellor" || r === "Premier" || r === "Taoiseach") return `Head of government · ${country}`;
-  if (r === "King" || r === "Queen" || r === "Emir" || r === "Sultan" || r === "Emperor" || r === "Supreme Leader") return `Head of state · ${country}`;
+  // Monarchs and the Supreme Leader keep their specific title (Li,
+  // 2026-12-08: Naruhito is 天皇/Emperor, not the generic "Head of
+  // state"/国家元首). They fall through to `${r} · ${country}` below.
   // Governors and mayors keep the role as-is — NO country suffix. The
   // Muse version shows "Governor of Florida" + US flag + state flag,
   // never "Governor of Florida · United States".
@@ -161,6 +163,12 @@ export function displayTitleEn(l: Leader): string {
 const ZH_LABEL: Record<string, string> = {
   "Head of state": "国家元首",
   "Head of government": "政府首脑",
+  Emperor: "天皇",
+  King: "国王",
+  Queen: "女王",
+  Emir: "埃米尔",
+  Sultan: "苏丹",
+  "Supreme Leader": "最高领袖",
   Governor: "州长",
   Mayor: "市长",
   "Vice President": "副总统",
