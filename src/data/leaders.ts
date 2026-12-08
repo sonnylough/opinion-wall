@@ -23,9 +23,12 @@ export type Leader = {
   cons: number; // seed con votes
   photoFile?: string; // Wikimedia Commons filename (250px thumb)
   org?: boolean;
-  /** DB-added leaders only: the date the row was created (ISO date).
-   * Used by addedDate so a leader added from the site surfaces at the
-   * top of Newest like a freshly seeded one (Li, 2026-12-07). */
+  /** DB-added leaders only: the exact time the row was created (full
+   * ISO timestamp, not just the date). Used by addedDate so a leader
+   * added from the site surfaces at the very top of Newest in true
+   * recency order (Li, 2026-12-08: date-only tied a just-added leader
+   * with every same-day seed, so Liang Huiling / Huang Kunming sat
+   * mid-list instead of first). */
   addedAt?: string;
 };
 
@@ -62,7 +65,13 @@ export function leaderFromDbRow(r: {
     cons: 0,
     photoFile: r.photo_url || undefined,
     org: r.continent === "Global" || r.continent === "Regional",
-    addedAt: r.created_at ? r.created_at.slice(0, 10) : undefined,
+    // Keep the FULL timestamp (not just the date): Newest sorts by
+    // this string, and a just-added leader must outrank same-day
+    // seeded rows (which carry a date-only "2026-12-08"). ISO
+    // timestamps sort chronologically as strings, and a longer
+    // same-day timestamp sorts after the bare date, so the newest
+    // addition lands first.
+    addedAt: r.created_at || undefined,
   };
 }
 
