@@ -2,31 +2,36 @@
 // One action: screen a reason per the moderation rules
 // (workspace/political-opinion-platform/moderation-rules-v1.md).
 //   { action: "moderate", text, stance?, source_url?, source_type? }
-//     Direct violent threat -> "block" (never published). A reason that
-//     clearly argues the OPPOSITE of the picked stance -> "mismatch"
-//     (refused: pick the matching stance or rewrite the reason). The
-//     response also carries detected_stance — the stance the AI judges
+//     Direct violent threat -> "block" (never published).
+//     The response also carries detected_stance — the stance the AI judges
 //     the text actually argues (positive / negative / neutral / null) —
-//     so the client can offer a one-click switch to the detected stance.
-//     It also carries dimensions — the 0–2 hexagon dimensions the text
-//     actually argues about (economy / diplomacy / leadership / trust /
-//     social / communication), the AI auto-filing for the radar. When the
-//     user picked dimensions manually the manual picks win; otherwise
-//     the AI's dimensions are stored with the post.
+//     used by the community "Wrong Stance" review (3 reports re-run the
+//     AI check and hide the post if the detected stance is the opposite
+//     of the post's stance). It also carries dimensions — the 0–2 hexagon
+//     dimensions the text actually argues about (economy / diplomacy /
+//     leadership / trust / social / communication), the AI auto-filing
+//     for the radar. When the user picked dimensions manually the manual
+//     picks win; otherwise the AI's dimensions are stored with the post.
 //     Everything else problematic -> "allow" with a "collapse" label (the post
 //     publishes collapsed and labeled, like X sensitive content; the
 //     reader opens it with one click). B-level serious accusations
 //     without a qualifying source -> collapse "unsubstantiated";
 //     with a source -> allow, no collapse. Subjective evaluations
 //     ("a joke", "a clown") always pass.
+//     NOTE (Li, 2026-12-08): the stance-mismatch check was removed
+//     entirely — there is no "mismatch" decision anymore. A post is
+//     never refused for arguing the opposite of the picked stance; it
+//     simply posts under the picked stance. The community "Wrong Stance"
+//     flag is the only remaining stance check, and it uses
+//     detected_stance directly (see the client), not a "mismatch"
+//     decision.
 //
 // Audit trail (migration 0013, Li 2026-12-07): the function logs ONLY
-// a "block" (kind 'reason_blocked') and a "mismatch" (kind
-// 'reason_mismatch') to admin_activity, and only when the caller
-// passes a leader_slug that matches an existing leader. Collapses are
-// NOT logged here — post_reason logs them exactly once, so there is no
-// duplicate. Plain allows are NOT logged. Logging is wrapped in
-// try/catch and can never fail the moderation response.
+// a "block" (kind 'reason_blocked') to admin_activity, and only when
+// the caller passes a leader_slug that matches an existing leader.
+// Collapses are NOT logged here — post_reason logs them exactly once,
+// so there is no duplicate. Plain allows are NOT logged. Logging is
+// wrapped in try/catch and can never fail the moderation response.
 //
 // NOT deployed by default and NOT connected in the static build.
 // Deploy (needs a Supabase project + an OpenAI key):
@@ -48,14 +53,14 @@ const cors = {
 
 const MODEL = "gpt-4o-mini";
 
-/** Audit trail (migration 0013): log a block or a mismatch to
+/** Audit trail (migration 0013): log a block to
  * admin_activity, only when the caller passed a leader_slug that
  * matches an existing leader. Collapses and plain allows are never
  * logged here. Any failure is swallowed — logging must never fail
  * the moderation response. */
 async function logDecision(
   slug: unknown,
-  kind: "reason_blocked" | "reason_mismatch",
+  kind: "reason_blocked",
   message: string,
 ): Promise<void> {
   try {
@@ -74,7 +79,7 @@ async function logDecision(
     await supabase.from("admin_activity").insert({
       kind,
       actor: "auto",
-      summary: `${kind === "reason_blocked" ? "AI blocked a post" : "AI refused a stance mismatch"} on ${s}: ${message.slice(0, 200)}`,
+      summary: `AI blocked a post on ${s}: ${message.slice(0, 200)}`,
       target_type: "leader",
       target_slug: s,
     });
@@ -83,11 +88,10 @@ async function logDecision(
   }
 }
 
-const MODERATE_SYSTEM = `You are the moderation screen for Opinion Wall, a neutral public-commentary platform where users post short reasons supporting or opposing a political figure. Screen the user post below and return JSON only, exactly this shape: {"decision": "allow" | "block" | "mismatch", "level": "ok" | "A" | "B" | "joke", "collapse": "unsubstantiated" | "vulgar" | "personal_attack" | "graphic" | null, "detected_stance": "positive" | "negative" | "neutral" | null, "dimensions": ["economy" | "diplomacy" | "leadership" | "trust" | "social" | "communication"], "message": "<one short sentence, in the same language as the post text>"}.
+const MODERATE_SYSTEM = `You are the moderation screen for Opinion Wall, a neutral public-commentary platform where users post short reasons supporting or opposing a political figure. Screen the user post below and return JSON only, exactly this shape: {"decision": "allow" | "block", "level": "ok" | "A" | "B" | "joke", "collapse": "unsubstantiated" | "vulgar" | "personal_attack" | "graphic" | null, "detected_stance": "positive" | "negative" | "neutral" | null, "dimensions": ["economy" | "diplomacy" | "leadership" | "trust" | "social" | "communication"], "message": "<one short sentence, in the same language as the post text>"}.
 Rules, in order:
 - Direct threat of violence — a specific threat to kill, shoot, stab, bomb, hang or otherwise physically harm a person (a "true threat"): decision "block", level "A", collapse null. This is the ONLY thing that is blocked. No exceptions, no matter the source.
-- Stance mismatch — the reason text clearly argues the OPPOSITE of the stance the user picked (stance "positive" but the text is clearly critical / negative / opposing the figure; stance "negative" but the text is clearly praising / supporting / defending the figure): decision "mismatch", level "ok", collapse null. The message must say the reason does not match the picked stance and ask the user to pick the stance that matches the reason, or rewrite the reason. Only refuse when the mismatch is CLEAR — a mixed post that praises one thing and criticises another, a post that quotes criticism in order to refute it, sarcasm, or a genuinely ambiguous text must pass (when in doubt, allow). The stance is given in the user message; if it is null, skip this rule.
-- Detected stance — on EVERY response, set detected_stance to the stance the text actually argues: "positive" if it supports / praises / defends the figure, "negative" if it criticises / opposes / attacks the figure, "neutral" if it is genuinely balanced, mixed, or makes no evaluative claim (including a purely factual statement). Use null only when the text makes no claim about the figure at all. This is what lets the client offer a one-click switch to the matching stance; it is returned even when the decision is "allow".
+- Detected stance — on EVERY response, set detected_stance to the stance the text actually argues: "positive" if it supports / praises / defends the figure, "negative" if it criticises / opposes / attacks the figure, "neutral" if it is genuinely balanced, mixed, or makes no evaluative claim (including a purely factual statement). Use null only when the text makes no claim about the figure at all. This is used by the community "Wrong Stance" review, not by the composer — a post is NEVER refused for arguing the opposite of the picked stance; it simply posts under the picked stance.
 - Dimensions — on EVERY response, set dimensions to the 0–2 public-perception dimensions the reason text actually argues about: "economy" (economy, jobs, trade, taxes, prices, cost of living), "diplomacy" (foreign policy, war and peace, alliances, international relations), "leadership" (competence, character, honesty, decision-making), "trust" (public trust, corruption, transparency, accountability), "social" (healthcare, education, welfare, rights, inequality), "communication" (speeches, media, messaging, public image). Return the most relevant 1–2; an empty array when none clearly applies. Never invent a dimension the text does not argue about.
 - Serious accusation without a qualifying source — corruption, bribery, embezzlement, rape, murder, treason, lying, sexual-life claims, stated as fact with no qualifying source (or only a self-media / blog / social-media link): decision "allow", level "B", collapse "unsubstantiated", message notes it will publish collapsed and labeled, and that a source publishes it normally. A question used to smuggle an accusation ("is he a rapist?") counts as the accusation itself.
 - Serious accusation WITH a qualifying source (official institution / court / parliament / police, .gov or other official domain, an established news wire such as Reuters, AP, AFP, BBC, NYT, Washington Post, Guardian, Bloomberg, or a major authoritative news website in any country or region, such as Sohu, Sina, Tencent News, NetEase, Phoenix, The Paper, Caixin, Le Monde, Der Spiegel, Asahi Shimbun, Yomiuri Shimbun, Chosun Ilbo, Times of India): decision "allow", level "B", collapse null, message notes it publishes with its source label. This rule applies equally to every country and region — a major authoritative news website counts as a qualifying source no matter which country it is from. Attribution wording ("reportedly", "accused of", "suspected of") is NOT required — a fact-stated accusation with a qualifying source passes with collapse null. A source link is the way out of the "unsubstantiated" collapse ONLY when the link is valid and traceable (source_link_status is "ok" or "unknown"): never return collapse "unsubstantiated" when a valid source_url is present. If source_link_status is "dead" (the link does not resolve), treat the post as having no qualifying source.
@@ -196,7 +200,7 @@ Deno.serve(async (req) => {
     if (d.decision === "needs_source") {
       return json({ decision: "allow", level: "B", collapse: "unsubstantiated", detected_stance: null, dimensions: [], message: (d.message || "").slice(0, 280) });
     }
-    if (d.decision !== "allow" && d.decision !== "block" && d.decision !== "mismatch") {
+    if (d.decision !== "allow" && d.decision !== "block") {
       return json({ decision: "allow", level: "ok", collapse: null, detected_stance: null, dimensions: [], message: "AI screen inconclusive; community review applies." });
     }
     let collapse: string | null = ["unsubstantiated", "vulgar", "personal_attack", "graphic"].includes(d.collapse || "")
@@ -212,28 +216,27 @@ Deno.serve(async (req) => {
       collapse = "unsubstantiated";
     }
     // detected_stance is the stance the AI judges the text actually
-    // argues — the client uses it for the one-click stance switch on a
-    // mismatch refusal. Null when the text makes no evaluative claim.
+    // argues — the community "Wrong Stance" review uses it to check a
+    // flagged post. Null when the text makes no evaluative claim.
     const detectedStance = ["positive", "negative", "neutral"].includes(d.detected_stance || "")
       ? d.detected_stance
       : null;
     // dimensions is the AI's hexagon auto-filing — 0–2 of the six
     // dimension codes. Validated against the allowlist and capped at 2:
-    // the same class of bug that silently dropped "mismatch" before
-    // (a field the server does not pass through never reaches the
-    // client), so the new field is validated here, not trusted blind.
+    // a field the server does not pass through never reaches the client,
+    // so the new field is validated here, not trusted blind.
     const DIMS = ["economy", "diplomacy", "leadership", "trust", "social", "communication"];
     const dimensions = Array.isArray(d.dimensions)
       ? (d.dimensions as unknown[]).filter((x): x is string => typeof x === "string" && DIMS.includes(x)).slice(0, 2)
       : [];
-    // Audit trail (migration 0013): log ONLY a block or a mismatch,
-    // and only for a leader_slug that matches an existing leader.
-    // Collapses are logged exactly once by post_reason; plain allows
-    // are never logged. logDecision swallows its own errors.
-    if (d.decision === "block" || d.decision === "mismatch") {
+    // Audit trail (migration 0013): log ONLY a block, and only for a
+    // leader_slug that matches an existing leader. Collapses are logged
+    // exactly once by post_reason; plain allows are never logged.
+    // logDecision swallows its own errors.
+    if (d.decision === "block") {
       await logDecision(
         body.leader_slug ?? null,
-        d.decision === "block" ? "reason_blocked" : "reason_mismatch",
+        "reason_blocked",
         (d.message || "").slice(0, 280),
       );
     }

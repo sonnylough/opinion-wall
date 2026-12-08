@@ -182,13 +182,12 @@ export function reportReason(reasonId: string, reason: string, deviceHash: strin
 }
 
 /**
- * Record 1 violation for the CALLER (Trojan Horse rule, Li 2026-12-06):
- * 2 consecutive stance mismatches on one device = 1 'mismatch' violation.
- * The function inserts a row for the caller's own account (when logged in)
- * or device (anonymous) and returns that account/device's total violation
- * count. Automatic 3-strike ban (Li, 2026-12-06): at 3 total violations
- * the device is inserted into banned_devices and a logged-in account is
- * set revoked = true; `muted` is true when THIS call triggered the ban.
+ * Record 1 violation for the CALLER. The function inserts a row for the
+ * caller's own account (when logged in) or device (anonymous) and returns
+ * that account/device's total violation count. Automatic 3-strike ban
+ * (Li, 2026-12-06): at 3 total violations the device is inserted into
+ * banned_devices and a logged-in account is set revoked = true; `muted`
+ * is true when THIS call triggered the ban.
  */
 export function recordViolation(kind: string, deviceHash: string) {
   return callRpc<{ count?: number; muted?: boolean; error?: string }>("record_violation", {
@@ -245,10 +244,10 @@ export function wrongStanceCount(reasonId: string) {
 
 /**
  * Hide a reason after the Wrong Stance re-review (3 reports + AI confirms
- * a mismatch). Server-side guard: refuses unless the reason has >= 3
- * 'wrong_stance' reports. Also records 1 'wrong_stance' violation
- * against the reason's AUTHOR (not the caller) — the caller is just the
- * device that submitted the 3rd report.
+ * the text argues the opposite of the post's stance). Server-side guard:
+ * refuses unless the reason has >= 3 'wrong_stance' reports. Also records
+ * 1 'wrong_stance' violation against the reason's AUTHOR (not the caller)
+ * — the caller is just the device that submitted the 3rd report.
  */
 export function hideReason(reasonId: string) {
   return callRpc<{ ok?: boolean; error?: string }>("hide_reason", {
@@ -741,12 +740,12 @@ export type ModerateResult =
   | { unavailable: true }
   | {
       unavailable: false;
-      decision: "allow" | "block" | "needs_source" | "mismatch";
+      decision: "allow" | "block" | "needs_source";
       level: "ok" | "A" | "B" | "joke";
       message?: string;
-      // The stance the AI judges the text actually argues — used for the
-      // one-click stance switch on a mismatch refusal. Null when the text
-      // makes no evaluative claim (or the function is stale).
+      // The stance the AI judges the text actually argues — used by the
+      // community "Wrong Stance" review. Null when the text makes no
+      // evaluative claim (or the function is stale).
       detected_stance?: "positive" | "negative" | "neutral" | null;
       // Collapse label from the AI screen (present when the AI says the
       // post should publish collapsed + labeled). The client prefers the
@@ -767,7 +766,7 @@ export async function moderateReason(args: {
   sourceUrl?: string | null;
   sourceType?: string | null;
   /** Leader slug for the audit trail (migration 0013): the moderate
-   * function logs ONLY a block or a mismatch, and only when this slug
+   * function logs ONLY a block, and only when this slug
    * matches an existing leader. Collapses are logged by post_reason. */
   leaderSlug?: string | null;
 }): Promise<ModerateResult> {
@@ -795,10 +794,10 @@ export async function moderateReason(args: {
   const { data, error } = res.r;
   if (error || !data || typeof data !== "object") return { unavailable: true };
   const d = data as { decision?: unknown; level?: unknown; message?: unknown; collapse?: unknown; detected_stance?: unknown; dimensions?: unknown };
-  // NOTE (Li, 2026-12-06): "mismatch" MUST be in this allowlist — an
-  // earlier version omitted it, so a mismatch answer was swallowed as
-  // "unavailable" and the post went through unchecked.
-  if (d.decision !== "allow" && d.decision !== "block" && d.decision !== "needs_source" && d.decision !== "mismatch") {
+  // Only "allow", "block" and the legacy "needs_source" are valid
+  // decisions (Li, 2026-12-08: the "mismatch" decision was removed —
+  // a post is never refused for arguing the opposite stance).
+  if (d.decision !== "allow" && d.decision !== "block" && d.decision !== "needs_source") {
     return { unavailable: true };
   }
   const collapse = ["unsubstantiated", "vulgar", "personal_attack", "graphic"].includes(d.collapse as string)
@@ -808,9 +807,9 @@ export async function moderateReason(args: {
     ? (d.detected_stance as "positive" | "negative" | "neutral")
     : null;
   // dimensions is the AI's hexagon auto-filing — validated against the
-  // six codes and capped at 2 (same allowlist discipline as "mismatch"
-  // above: a field the client does not pass through never reaches the
-  // post). Empty when the AI filed none, or when the function is stale.
+  // six codes and capped at 2 (a field the client does not pass through
+  // never reaches the post). Empty when the AI filed none, or when the
+  // function is stale.
   const dimensions = Array.isArray(d.dimensions)
     ? (d.dimensions as unknown[]).filter((x): x is string => typeof x === "string" && ["economy", "diplomacy", "leadership", "trust", "social", "communication"].includes(x)).slice(0, 2)
     : [];

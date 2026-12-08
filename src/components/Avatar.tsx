@@ -1,6 +1,6 @@
 // Opinion Wall — avatar: NO user uploads, ever.
 // Registered: 28px Morandi initial circle + green verified check.
-// Anonymous: light-gray ghost icon + "Anonymous #device-tail".
+// Anonymous: light-gray ghost icon + "Anonymous".
 // Leader photos: Wikimedia 250px thumb with initials fallback on error.
 
 "use client";

@@ -31,7 +31,7 @@ import {
   suggestPortrait as rpcSuggestPortrait, redeemPro as rpcRedeemPro,
   translateReason, moderateReason,
 } from "./supabase";
-import { getDeviceHash, deviceTail, loadLang, saveLang, getDisplayName, setDisplayName, bumpMismatchStreak, resetMismatchStreak } from "./device";
+import { getDeviceHash, loadLang, saveLang, getDisplayName, setDisplayName } from "./device";
 import { collapseFor, isDisposableEmail } from "./moderation";
 import type { CollapseLabel } from "./moderation";
 
@@ -54,10 +54,10 @@ export type Post = {
   // 'unsubstantiated' | 'vulgar' | 'personal_attack' | 'graphic'.
   collapsed?: boolean;
   collapseLabel?: CollapseLabel | null;
-  // Trojan Horse (Li, 2026-12-06): hidden by the Wrong Stance re-review
-  // (3 'wrong_stance' reports + AI confirms a mismatch). Hidden posts
-  // are excluded from the wall lists (filtered in loadLeaderData /
-  // loadMyPosts); the row is kept for owner review.
+  // Hidden by the Wrong Stance re-review (3 'wrong_stance' reports +
+  // AI confirms the text argues the opposite of the post's stance).
+  // Hidden posts are excluded from the wall lists (filtered in
+  // loadLeaderData / loadMyPosts); the row is kept for owner review.
   hidden?: boolean;
   // Edit/delete your own posts (Li, 2026-12-06): editedAt is set on every
   // successful edit (shown as a small "Edited" marker); isMine is true
@@ -177,12 +177,6 @@ export type SubmitResult = {
   ok: boolean;
   error?: string;
   needsSource?: boolean;
-  // Trojan Horse (Li, 2026-12-06): set when the AI refuses the post
-  // because the reason clearly argues the opposite of the picked stance.
-  // detectedStance is the stance the AI judges the text actually argues,
-  // so the composer can offer a one-click switch to it.
-  mismatch?: boolean;
-  detectedStance?: "positive" | "negative" | "neutral" | null;
 };
 
 type Ctx = {
@@ -691,7 +685,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           text: r.text as string,
           author: r.account_id
             ? (user && r.account_id === user.id ? user.name : "Member")
-            : `Anonymous #${String(r.device_hash || "").replace(/[^a-zA-Z0-9]/g, "").slice(-4) || "0000"}`,
+            : "Anonymous",
           anonymous: !r.account_id,
           createdAt: new Date(r.created_at as string).getTime(),
         }));
@@ -736,16 +730,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       const mapped: Post[] = list.map((r) => {
         const m = endorseMap[r.id as string] ?? { likes: 0, dislikes: 0, myVote: 0 as 0 | 1 | -1 };
-        // Anonymous author label: a display name typed in the composer is
-        // shown on this device's own posts only (device-local, see
-        // lib/device.ts); everyone else sees "Anonymous #tail".
+        // Anonymous author label (Li, 2026-12-08): no device tail —
+// just "Anonymous". A display name typed in the composer is shown
+// on this device's own posts only (device-local, see lib/device.ts).
         const anonAuthor = (() => {
-          const tail = String(r.device_hash || "").replace(/[^a-zA-Z0-9]/g, "").slice(-4) || "0000";
           if (!r.account_id && r.device_hash === deviceHash) {
             const mine = getDisplayName();
             if (mine) return mine;
           }
-          return `Anonymous #${tail}`;
+          return "Anonymous";
         })();
         return {
           id: r.id as string,
@@ -871,27 +864,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (ai.decision === "block") {
         return { ok: false, error: ai.message || "This post was blocked by moderation." };
       }
-      // Stance mismatch (Trojan Horse, Li 2026-12-06): the reason
-      // clearly argues the opposite of the stance the user picked.
-      // Refused — the composer offers a one-click switch to the
-      // detected stance. The streak counts CONSECUTIVE mismatches on
-      // this device: 2 in a row records 1 'mismatch' violation (the
-      // strike system itself — automatic muting at 3 — is not built
-      // yet; the owner reviews the violations table). A successful
-      // post resets the streak to 0.
-      if (ai.decision === "mismatch") {
-        const streak = bumpMismatchStreak();
-        if (streak >= 2) {
-          const rec = await rpcRecordViolation("mismatch", getDeviceHash());
-          if (rec.ok) resetMismatchStreak();
-        }
-        return {
-          ok: false,
-          error: ai.message || "Your reason doesn't match the stance you picked. Please pick the stance that matches your reason, or rewrite the reason.",
-          mismatch: true,
-          detectedStance: ai.detected_stance ?? null,
-        };
-      }
+      // NOTE (Li, 2026-12-08): the stance-mismatch check was removed
+      // entirely — a post is never refused for arguing the opposite of
+      // the picked stance; it simply posts under the picked stance.
+      // The community "Wrong Stance" flag is the only remaining stance
+      // check (see reportPost below).
       // A stale deployed function may still answer "needs_source" — that
       // meant "B-level without a source", which now publishes collapsed
       // as an unsubstantiated allegation instead of being refused.
@@ -943,14 +920,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     const id = res.data?.id as string | undefined;
     if (id) {
-      // A successful post breaks the mismatch streak (Trojan Horse).
-      resetMismatchStreak();
       // Anonymous display name is device-local (see lib/device.ts): save
       // it so this device's own posts keep showing it after a reload.
       if (!user && opts?.displayName?.trim()) setDisplayName(opts.displayName.trim());
       const post: Post = {
         id, leaderSlug: leader.slug, stance, text: trimmed,
-        author: user ? user.name : (opts?.displayName?.trim() || `Anonymous #${deviceTail()}`),
+        author: user ? user.name : (opts?.displayName?.trim() || "Anonymous"),
         anonymous: !user, likes: 0, dislikes: 0, myVote: 0,
         createdAt: Date.now(),
         sourceUrl: sourceUrl?.trim() || undefined,
@@ -973,9 +948,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // allegation without a source becomes collapsed + labeled; adding a
   // source uncollapses it. A direct violent threat is refused here,
   // before the RPC is called. The RPC also checks ownership server-side.
-  // Trojan Horse (Li, 2026-12-06): the edit ALSO runs the AI stance
-  // check with the post's FIXED stance — if the edited text clearly
-  // contradicts it, the edit is refused (same "mismatch" bar as posting).
   const editPost = useCallback(async (
     reasonId: string, stance: "positive" | "negative", text: string, sourceUrl?: string, sourceType?: string,
     leaderSlug?: string,
@@ -991,9 +963,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let collapseLabel: CollapseLabel | null = screen.collapseLabel ?? null;
     if (!supabase) return { ok: false, error: BACKEND_NOT_CONFIGURED };
     // AI moderation (layer 2, same as posting): direct threat -> block;
-    // stance mismatch against the FIXED stance -> refuse the edit; a
-    // collapse label from the AI wins over the client keyword screen.
+    // a collapse label from the AI wins over the client keyword screen.
     // Unavailable (not deployed / no key) -> the client screen governs.
+    // NOTE (Li, 2026-12-08): no stance-mismatch refusal on edit either —
+    // the check was removed entirely.
     const ai = await moderateReason({
       text: trimmed, stance, sourceUrl: sourceUrl?.trim() || null, sourceType: sourceType || null,
       leaderSlug: leaderSlug ?? null,
@@ -1001,14 +974,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!ai.unavailable) {
       if (ai.decision === "block") {
         return { ok: false, error: ai.message || "This edit was blocked by moderation." };
-      }
-      if (ai.decision === "mismatch") {
-        return {
-          ok: false,
-          error: ai.message || "Your edited reason doesn't match this post's stance. Please rewrite it to match, or delete the post and repost with the other stance.",
-          mismatch: true,
-          detectedStance: ai.detected_stance ?? null,
-        };
       }
       // B7 fix (Li, 2026-12-07): same as posting — "unsubstantiated"
       // means "no source", so it cannot apply when the edit attaches a
@@ -1105,7 +1070,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (res.data?.id) {
       setRebuttals((prev) => [...prev, {
         id: res.data.id as string, reasonId, kind, text: trimmed,
-        author: user ? user.name : `Anonymous #${deviceTail()}`,
+        author: user ? user.name : "Anonymous",
         anonymous: !user, createdAt: Date.now(),
       }]);
     }
@@ -1116,14 +1081,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!supabase) return BACKEND_NOT_CONFIGURED;
     const res = await rpcReportReason(reasonId, reason, getDeviceHash());
     if (!res.ok) return res.error;
-    // Wrong Stance flag (Trojan Horse, Li 2026-12-06): at 3 reports on
-    // the same reason, re-run the AI stance check. If the AI confirms a
-    // mismatch, hide the reason (hide_reason also records 1 violation
-    // against the AUTHOR) and drop it from the lists. If the AI does NOT
-    // confirm, nothing happens — the reports stay logged for owner
-    // review. This runs on the device that submitted the 3rd report,
-    // when the AI is available; a server-side scheduled re-review is a
-    // follow-up. One report per device per reason (report_reason dedupes).
+    // Wrong Stance flag (Li 2026-12-06): at 3 reports on the same
+    // reason, re-run the AI stance check. If the AI's detected stance
+    // is the OPPOSITE of the post's stance (and not neutral), hide the
+    // reason (hide_reason also records 1 violation against the AUTHOR)
+    // and drop it from the lists. If the AI does NOT confirm, nothing
+    // happens — the reports stay logged for owner review. This runs on
+    // the device that submitted the 3rd report, when the AI is
+    // available; a server-side scheduled re-review is a follow-up. One
+    // report per device per reason (report_reason dedupes).
+    // NOTE (Li, 2026-12-08): the "mismatch" decision was removed, so
+    // the re-check compares detected_stance to the post's stance
+    // directly instead of reading a "mismatch" decision.
     if (reason === "wrong_stance") {
       const countRes = await rpcWrongStanceCount(reasonId);
       const count = countRes.ok ? (countRes.data?.count ?? 0) : 0;
@@ -1131,7 +1100,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const post = posts.find((p) => p.id === reasonId);
         if (post) {
           const ai = await moderateReason({ text: post.text, stance: post.stance, leaderSlug: post.leaderSlug });
-          if (!ai.unavailable && ai.decision === "mismatch") {
+          const detected = ai.unavailable ? null : ai.detected_stance ?? null;
+          if (detected && (detected === "positive" || detected === "negative") && detected !== post.stance) {
             const hideRes = await rpcHideReason(reasonId);
             if (hideRes.ok && !hideRes.data?.error) {
               setPosts((prev) => prev.filter((p) => p.id !== reasonId));

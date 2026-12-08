@@ -188,16 +188,10 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
   // the reason clearly argues the opposite of the picked stance, show
   // this panel instead of a plain error — one click switches to the
   // detected stance and resubmits, or the user can rewrite the reason.
-  // Stance mismatch (Li, 2026-12-08): the AI found the reason clearly
-  // argues the opposite of the picked stance. The old two-button panel
-  // ("Switch & resubmit" / "Edit my reason") was redundant — the
-  // textarea is right there to edit, and the switch is the obvious fix.
-  // Now: for a normal post the stance is switched automatically and a
-  // one-line note tells the user to press POST again to confirm (or
-  // change it back). For a rebuttal the stance is NOT switched — a
-  // rebuttal must cross camps — the note just says the text does not
-  // read as the opposite stance, so the user rewrites it.
-  const [mismatch, setMismatch] = useState<null | { detected: "positive" | "negative"; autoSwitched: boolean }>(null);
+  // (Li, 2026-12-08: the stance-mismatch check was removed entirely —
+  // there is no mismatch state, panel, or note anymore. A post is never
+  // refused for arguing the opposite of the picked stance; it simply
+  // posts under the picked stance.)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const watchIdRef = useRef<string | null>(null);
   const tokenRef = useRef<string | null>(null);
@@ -285,13 +279,9 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
 
   // The single post button posts with the stance in state (picked by the
   // 👍/👎 radio, forced to the opposite camp during a rebuttal) — the
-  // button never chooses the stance itself. submitWithStance takes the
-  // stance as an argument so a mismatch auto-switch can flip the stance
-  // AND resubmit in the same tick (setState is async, so calling
-  // submit() after setStance would still read the old one).
+  // button never chooses the stance itself.
   const submitWithStance = async (finalStance: "positive" | "negative") => {
     setError("");
-    setMismatch(null);
     if (text.trim().length < 10) { setError("Please write at least 10 characters."); return; }
     if (overLimit) { setError(`Posts are limited to ${limit} characters for your account.`); return; }
     if (!agreed) { setError("Please agree to the posting rules first."); return; }
@@ -318,25 +308,6 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
       if (res.needsSource) {
         setNeedsSource(true);
         setError(res.error || "This serious accusation needs a cited source. Add a source link below and resubmit — no violation is recorded.");
-        return;
-      }
-      // Trojan Horse (Li, 2026-12-06; simplified Li, 2026-12-08): the AI
-      // refused because the reason clearly argues the opposite of the
-      // picked stance. No option panel — for a normal post, switch the
-      // stance automatically and show a one-line note; the user confirms
-      // by pressing POST again (or changes it back). For a rebuttal,
-      // do not switch (a rebuttal must cross camps); the note alone
-      // tells the user to rewrite the text.
-      if (res.mismatch) {
-        const detected = res.detectedStance === "positive" || res.detectedStance === "negative"
-          ? res.detectedStance
-          : (finalStance === "positive" ? "negative" : "positive");
-        if (!rebutting) {
-          setStance(detected);
-          setMismatch({ detected, autoSwitched: true });
-        } else {
-          setMismatch({ detected, autoSwitched: false });
-        }
         return;
       }
       if (!res.ok) { setError(res.error || "Could not post. Please try again."); return; }
@@ -398,24 +369,23 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
 
       <div role="radiogroup" aria-label="Stance" style={{ display: "flex", gap: 16, marginBottom: 12, fontSize: 14, opacity: rebutting ? 0.55 : 1 }}>
         <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: rebutting ? "default" : "pointer", position: "relative" }}>
-          <input type="radio" name="stance" checked={stance === "positive"} onChange={() => { setStance("positive"); setMismatch(null); }} disabled={!!rebutting} style={{ position: "absolute", opacity: 0, width: 0, height: 0 }} />
+          <input type="radio" name="stance" checked={stance === "positive"} onChange={() => setStance("positive")} disabled={!!rebutting} style={{ position: "absolute", opacity: 0, width: 0, height: 0 }} />
           <span style={{ lineHeight: 1, opacity: stance === "positive" ? 1 : 0.35, transform: stance === "positive" ? "scale(1.15)" : "none", transition: "opacity .15s, transform .15s", display: "inline-flex" }}><StanceIcon stance="positive" size={48} /></span>
           {t("positive")}
         </label>
         <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: rebutting ? "default" : "pointer", position: "relative" }}>
-          <input type="radio" name="stance" checked={stance === "negative"} onChange={() => { setStance("negative"); setMismatch(null); }} disabled={!!rebutting} style={{ position: "absolute", opacity: 0, width: 0, height: 0 }} />
+          <input type="radio" name="stance" checked={stance === "negative"} onChange={() => setStance("negative")} disabled={!!rebutting} style={{ position: "absolute", opacity: 0, width: 0, height: 0 }} />
           <span style={{ lineHeight: 1, opacity: stance === "negative" ? 1 : 0.35, transform: stance === "negative" ? "scale(1.15)" : "none", transition: "opacity .15s, transform .15s", display: "inline-flex" }}><StanceIcon stance="negative" size={48} /></span>
           {t("negative")}
         </label>
       </div>
 
-      {/* Trojan Horse (Li, 2026-12-06): the reason label names the camp
-          once a stance is picked — "Your POSITIVE reason (Support)" /
-          "Your NEGATIVE reason (Oppose)" — and the textarea border takes
-          the camp colour (emerald for Positive, crimson for Negative),
-          so a mismatch is visible before the user even submits. The POST
-          button stays BLACK #111827 always (round 12 decision) — it does
-          NOT turn green/red. */}
+      {/* The reason label names the camp once a stance is picked —
+          "Your POSITIVE reason (Support)" / "Your NEGATIVE reason
+          (Oppose)" — and the textarea border takes the camp colour
+          (emerald for Positive, crimson for Negative). The POST button
+          stays BLACK #111827 always (round 12 decision) — it does NOT
+          turn green/red. */}
       <label htmlFor="reason-text" style={{ fontSize: 13, fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
         {stance !== null && <StanceIcon stance={stance} size={24} />}
         {stance === null ? t("reasonLabelNeutral") : stance === "positive" ? t("reasonLabelPositiveCamp") : t("reasonLabelNegativeCamp")}
@@ -425,7 +395,7 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
         id="reason-text"
         ref={textareaRef}
         value={text}
-        onChange={(e) => { setText(e.target.value); setMismatch(null); }}
+        onChange={(e) => setText(e.target.value)}
         placeholder={t("reasonExample")}
         rows={4}
         style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 8, border: stance === null ? "1px solid #d1d5db" : `2px solid ${stance === "positive" ? "#059669" : "#dc2626"}`, fontSize: 15, resize: "vertical" }}
@@ -526,21 +496,6 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
 
       {error && <p style={{ color: "#dc2626", fontSize: 13 }}>{error}</p>}
       {done && <p style={{ color: "#15803d", fontSize: 13 }}>{t("postedThanks")}</p>}
-
-      {/* Stance mismatch, simplified (Li, 2026-12-08): no option panel,
-          just a one-line note. For a normal post the stance was already
-          switched automatically — the user confirms by pressing POST
-          again (or changes it back). For a rebuttal the stance was not
-          switched, so the note tells the user to rewrite the text. */}
-      {mismatch && (
-        <p style={{ marginTop: 10, color: "#92400e", fontSize: 13, lineHeight: 1.6 }}>
-          ⚠️ {mismatch.autoSwitched
-            ? t("mismatchAutoSwitched").replace("{detected}", mismatch.detected === "positive" ? t("positive") : t("negative"))
-            : t("mismatchBody")
-                .replace("{detected}", mismatch.detected === "positive" ? t("positive") : t("negative"))
-                .replace("{picked}", stance === "positive" ? t("positive") : t("negative"))}
-        </p>
-      )}
 
       {!isMember && !canPost && (
         <button

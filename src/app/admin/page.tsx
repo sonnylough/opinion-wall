@@ -32,9 +32,9 @@
 //     posts (with an owner-only Un-collapse button that overturns an
 //     AI collapse), pending nominations, pending portraits, and open
 //     reports, each newest-first. The collapse list comes from
-//     list_collapsed_reasons; every collapse / block / mismatch /
-//     hide / ban is logged to admin_activity, so each decision has an
-//     audit trail (AI or human, and the reason).
+//     list_collapsed_reasons; every collapse / block / hide / ban is
+//     logged to admin_activity, so each decision has an audit trail (AI
+//     or human, and the reason).
 //   * Reports — community reports on posts, grouped per post, with
 //     Hide post / Dismiss actions (migration 0011). Hiding records
 //     one 'B' violation against the post's AUTHOR and applies the
