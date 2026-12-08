@@ -235,26 +235,6 @@ export function unbanAccount(accountId: string) {
   });
 }
 
-/** How many 'wrong_stance' reports a reason has (Wrong Stance flag). */
-export function wrongStanceCount(reasonId: string) {
-  return callRpc<{ count?: number }>("wrong_stance_count", {
-    p_reason_id: reasonId,
-  });
-}
-
-/**
- * Hide a reason after the Wrong Stance re-review (3 reports + AI confirms
- * the text argues the opposite of the post's stance). Server-side guard:
- * refuses unless the reason has >= 3 'wrong_stance' reports. Also records
- * 1 'wrong_stance' violation against the reason's AUTHOR (not the caller)
- * — the caller is just the device that submitted the 3rd report.
- */
-export function hideReason(reasonId: string) {
-  return callRpc<{ ok?: boolean; error?: string }>("hide_reason", {
-    p_reason_id: reasonId,
-  });
-}
-
 /** Add a style tag in the user's own language. */
 export function addTag(leaderSlug: string, label: string, lang: string, deviceHash: string) {
   return callRpc<{ id?: string; error?: string }>("add_tag", {
@@ -743,9 +723,9 @@ export type ModerateResult =
       decision: "allow" | "block" | "needs_source";
       level: "ok" | "A" | "B" | "joke";
       message?: string;
-      // The stance the AI judges the text actually argues — used by the
-      // community "Wrong Stance" review. Null when the text makes no
-      // evaluative claim (or the function is stale).
+      // The stance the AI judges the text actually argues — returned
+      // for completeness. Null when the text makes no evaluative claim
+      // (or the function is stale).
       detected_stance?: "positive" | "negative" | "neutral" | null;
       // Collapse label from the AI screen (present when the AI says the
       // post should publish collapsed + labeled). The client prefers the

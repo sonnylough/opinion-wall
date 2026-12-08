@@ -25,8 +25,7 @@ import {
   checkRegistrationLimit, logRegistration, postReason, toggleEndorsement,
   editReason as rpcEditReason, deleteReason as rpcDeleteReason,
   addRebuttal as rpcAddRebuttal, reportReason as rpcReportReason,
-  recordViolation as rpcRecordViolation, wrongStanceCount as rpcWrongStanceCount,
-  hideReason as rpcHideReason, isDeviceBanned, isAccountRevoked,
+  recordViolation as rpcRecordViolation, isDeviceBanned, isAccountRevoked,
   addTag as rpcAddTag, voteTag as rpcVoteTag, submitNomination as rpcSubmitNomination,
   suggestPortrait as rpcSuggestPortrait, redeemPro as rpcRedeemPro,
   translateReason, moderateReason,
@@ -54,10 +53,9 @@ export type Post = {
   // 'unsubstantiated' | 'vulgar' | 'personal_attack' | 'graphic'.
   collapsed?: boolean;
   collapseLabel?: CollapseLabel | null;
-  // Hidden by the Wrong Stance re-review (3 'wrong_stance' reports +
-  // AI confirms the text argues the opposite of the post's stance).
-  // Hidden posts are excluded from the wall lists (filtered in
-  // loadLeaderData / loadMyPosts); the row is kept for owner review.
+  // Hidden posts (set by the owner, e.g. via SQL/admin) are excluded
+  // from the wall lists (filtered in loadLeaderData / loadMyPosts);
+  // the row is kept for owner review.
   hidden?: boolean;
   // Edit/delete your own posts (Li, 2026-12-06): editedAt is set on every
   // successful edit (shown as a small "Edited" marker); isMine is true
@@ -651,8 +649,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         .eq("leader_id", leaderId)
         .eq("status", "published")
         .order("created_at", { ascending: false });
-      // Trojan Horse (Li, 2026-12-06): hidden posts (Wrong Stance
-      // re-review) are excluded here, client-side — filtering in the
+      // Hidden posts are excluded here, client-side — filtering in the
       // query would break on a DB that has not run migration 0006 yet.
       const list = (reasons || []).filter((r) => !(r as { hidden?: boolean }).hidden);
       const reasonIds = list.map((r) => r.id as string);
@@ -784,7 +781,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .eq("account_id", user.id)
       .order("created_at", { ascending: false })
       .limit(100);
-    // Hidden posts (Wrong Stance re-review) are excluded, same as the walls.
+    // Hidden posts are excluded, same as the walls.
     const rows = (data || []).filter((r) => !(r as { hidden?: boolean }).hidden);
     const ids = rows.map((r) => r.id as string);
     const counts: Record<string, { likes: number; dislikes: number }> = {};
@@ -867,8 +864,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // NOTE (Li, 2026-12-08): the stance-mismatch check was removed
       // entirely — a post is never refused for arguing the opposite of
       // the picked stance; it simply posts under the picked stance.
-      // The community "Wrong Stance" flag is the only remaining stance
-      // check (see reportPost below).
       // A stale deployed function may still answer "needs_source" — that
       // meant "B-level without a source", which now publishes collapsed
       // as an unsubstantiated allegation instead of being refused.
@@ -1081,38 +1076,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!supabase) return BACKEND_NOT_CONFIGURED;
     const res = await rpcReportReason(reasonId, reason, getDeviceHash());
     if (!res.ok) return res.error;
-    // Wrong Stance flag (Li 2026-12-06): at 3 reports on the same
-    // reason, re-run the AI stance check. If the AI's detected stance
-    // is the OPPOSITE of the post's stance (and not neutral), hide the
-    // reason (hide_reason also records 1 violation against the AUTHOR)
-    // and drop it from the lists. If the AI does NOT confirm, nothing
-    // happens — the reports stay logged for owner review. This runs on
-    // the device that submitted the 3rd report, when the AI is
-    // available; a server-side scheduled re-review is a follow-up. One
-    // report per device per reason (report_reason dedupes).
-    // NOTE (Li, 2026-12-08): the "mismatch" decision was removed, so
-    // the re-check compares detected_stance to the post's stance
-    // directly instead of reading a "mismatch" decision.
-    if (reason === "wrong_stance") {
-      const countRes = await rpcWrongStanceCount(reasonId);
-      const count = countRes.ok ? (countRes.data?.count ?? 0) : 0;
-      if (count >= 3) {
-        const post = posts.find((p) => p.id === reasonId);
-        if (post) {
-          const ai = await moderateReason({ text: post.text, stance: post.stance, leaderSlug: post.leaderSlug });
-          const detected = ai.unavailable ? null : ai.detected_stance ?? null;
-          if (detected && (detected === "positive" || detected === "negative") && detected !== post.stance) {
-            const hideRes = await rpcHideReason(reasonId);
-            if (hideRes.ok && !hideRes.data?.error) {
-              setPosts((prev) => prev.filter((p) => p.id !== reasonId));
-              setMyPosts((prev) => prev.filter((p) => p.id !== reasonId));
-            }
-          }
-        }
-      }
-    }
+    // NOTE (Li, 2026-12-08): the "Wrong Stance" flag was removed along
+    // with the stance-mismatch check — reports are now just logged for
+    // owner review; no automatic re-review or hiding happens here.
+    // One report per device per reason (report_reason dedupes).
     return null;
-  }, [posts]);
+  }, []);
 
   const addTagTo = useCallback(async (leaderSlug: string, label: string): Promise<string | null> => {
     const trimmed = label.trim();

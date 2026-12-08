@@ -4,14 +4,12 @@
 //   { action: "moderate", text, stance?, source_url?, source_type? }
 //     Direct violent threat -> "block" (never published).
 //     The response also carries detected_stance — the stance the AI judges
-//     the text actually argues (positive / negative / neutral / null) —
-//     used by the community "Wrong Stance" review (3 reports re-run the
-//     AI check and hide the post if the detected stance is the opposite
-//     of the post's stance). It also carries dimensions — the 0–2 hexagon
-//     dimensions the text actually argues about (economy / diplomacy /
-//     leadership / trust / social / communication), the AI auto-filing
-//     for the radar. When the user picked dimensions manually the manual
-//     picks win; otherwise the AI's dimensions are stored with the post.
+//     the text actually argues (positive / negative / neutral / null).
+//     It also carries dimensions — the 0–2 hexagon dimensions the text
+//     actually argues about (economy / diplomacy / leadership / trust /
+//     social / communication), the AI auto-filing for the radar. When the
+//     user picked dimensions manually the manual picks win; otherwise
+//     the AI's dimensions are stored with the post.
 //     Everything else problematic -> "allow" with a "collapse" label (the post
 //     publishes collapsed and labeled, like X sensitive content; the
 //     reader opens it with one click). B-level serious accusations
@@ -22,9 +20,8 @@
 //     entirely — there is no "mismatch" decision anymore. A post is
 //     never refused for arguing the opposite of the picked stance; it
 //     simply posts under the picked stance. The community "Wrong Stance"
-//     flag is the only remaining stance check, and it uses
-//     detected_stance directly (see the client), not a "mismatch"
-//     decision.
+//     flag was removed with it (Li, 2026-12-08). detected_stance is
+//     still returned for completeness.
 //
 // Audit trail (migration 0013, Li 2026-12-07): the function logs ONLY
 // a "block" (kind 'reason_blocked') to admin_activity, and only when
@@ -91,7 +88,7 @@ async function logDecision(
 const MODERATE_SYSTEM = `You are the moderation screen for Opinion Wall, a neutral public-commentary platform where users post short reasons supporting or opposing a political figure. Screen the user post below and return JSON only, exactly this shape: {"decision": "allow" | "block", "level": "ok" | "A" | "B" | "joke", "collapse": "unsubstantiated" | "vulgar" | "personal_attack" | "graphic" | null, "detected_stance": "positive" | "negative" | "neutral" | null, "dimensions": ["economy" | "diplomacy" | "leadership" | "trust" | "social" | "communication"], "message": "<one short sentence, in the same language as the post text>"}.
 Rules, in order:
 - Direct threat of violence — a specific threat to kill, shoot, stab, bomb, hang or otherwise physically harm a person (a "true threat"): decision "block", level "A", collapse null. This is the ONLY thing that is blocked. No exceptions, no matter the source.
-- Detected stance — on EVERY response, set detected_stance to the stance the text actually argues: "positive" if it supports / praises / defends the figure, "negative" if it criticises / opposes / attacks the figure, "neutral" if it is genuinely balanced, mixed, or makes no evaluative claim (including a purely factual statement). Use null only when the text makes no claim about the figure at all. This is used by the community "Wrong Stance" review, not by the composer — a post is NEVER refused for arguing the opposite of the picked stance; it simply posts under the picked stance.
+- Detected stance — on EVERY response, set detected_stance to the stance the text actually argues: "positive" if it supports / praises / defends the figure, "negative" if it criticises / opposes / attacks the figure, "neutral" if it is genuinely balanced, mixed, or makes no evaluative claim (including a purely factual statement). Use null only when the text makes no claim about the figure at all. This is returned for completeness — a post is NEVER refused for arguing the opposite of the picked stance; it simply posts under the picked stance.
 - Dimensions — on EVERY response, set dimensions to the 0–2 public-perception dimensions the reason text actually argues about: "economy" (economy, jobs, trade, taxes, prices, cost of living), "diplomacy" (foreign policy, war and peace, alliances, international relations), "leadership" (competence, character, honesty, decision-making), "trust" (public trust, corruption, transparency, accountability), "social" (healthcare, education, welfare, rights, inequality), "communication" (speeches, media, messaging, public image). Return the most relevant 1–2; an empty array when none clearly applies. Never invent a dimension the text does not argue about.
 - Serious accusation without a qualifying source — corruption, bribery, embezzlement, rape, murder, treason, lying, sexual-life claims, stated as fact with no qualifying source (or only a self-media / blog / social-media link): decision "allow", level "B", collapse "unsubstantiated", message notes it will publish collapsed and labeled, and that a source publishes it normally. A question used to smuggle an accusation ("is he a rapist?") counts as the accusation itself.
 - Serious accusation WITH a qualifying source (official institution / court / parliament / police, .gov or other official domain, an established news wire such as Reuters, AP, AFP, BBC, NYT, Washington Post, Guardian, Bloomberg, or a major authoritative news website in any country or region, such as Sohu, Sina, Tencent News, NetEase, Phoenix, The Paper, Caixin, Le Monde, Der Spiegel, Asahi Shimbun, Yomiuri Shimbun, Chosun Ilbo, Times of India): decision "allow", level "B", collapse null, message notes it publishes with its source label. This rule applies equally to every country and region — a major authoritative news website counts as a qualifying source no matter which country it is from. Attribution wording ("reportedly", "accused of", "suspected of") is NOT required — a fact-stated accusation with a qualifying source passes with collapse null. A source link is the way out of the "unsubstantiated" collapse ONLY when the link is valid and traceable (source_link_status is "ok" or "unknown"): never return collapse "unsubstantiated" when a valid source_url is present. If source_link_status is "dead" (the link does not resolve), treat the post as having no qualifying source.
@@ -216,8 +213,8 @@ Deno.serve(async (req) => {
       collapse = "unsubstantiated";
     }
     // detected_stance is the stance the AI judges the text actually
-    // argues — the community "Wrong Stance" review uses it to check a
-    // flagged post. Null when the text makes no evaluative claim.
+    // argues — returned for completeness. Null when the text makes no
+    // evaluative claim.
     const detectedStance = ["positive", "negative", "neutral"].includes(d.detected_stance || "")
       ? d.detected_stance
       : null;

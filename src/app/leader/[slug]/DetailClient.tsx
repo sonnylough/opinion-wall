@@ -208,20 +208,9 @@ export default function DetailClient({ leader }: { leader: Leader }) {
     setReportMsg(err ? err : "Reported — the owner will review it. Thank you.");
   };
 
-  // Wrong Stance flag (Trojan Horse, Li 2026-12-06): the reader flags a
-  // post whose text argues the opposite of its stance. It reuses the
-  // report pipeline (one report per device per reason); at 3 flags the
-  // store re-runs the AI stance check and hides the post if confirmed.
-  const doFlagWrongStance = async (postId: string) => {
-    setReportMsg("");
-    const err = await reportPost(postId, "wrong_stance");
-    setReportMsg(err ? err : "Flagged as wrong stance — the owner will review it. Thank you.");
-  };
-
   // Edit/delete your own posts (Li, 2026-12-06): save runs the store
-  // editPost (collapse re-check + AI stance check against the FIXED
-  // stance + RPC); delete asks first, then runs the store deletePost
-  // and the card disappears.
+  // editPost (collapse re-check + RPC); delete asks first, then runs
+  // the store deletePost and the card disappears.
   const doSaveEdit = async (postId: string, stance: "positive" | "negative", text: string, sourceUrl: string, sourceType: string) => {
     setEditBusy(true);
     setEditError("");
@@ -411,9 +400,6 @@ export default function DetailClient({ leader }: { leader: Leader }) {
         </button>
         <button onClick={() => void doReport(p.id)} style={miniBtn} title="Report this reason for owner review">
           🚩 {t("report")}
-        </button>
-        <button onClick={() => void doFlagWrongStance(p.id)} style={miniBtn} title="Flag this reason as arguing the opposite of its stance">
-          🚩 {t("flagWrongStance")}
         </button>
         <button onClick={() => startRebuttal(p)} style={{ ...miniBtn, color: "#dc2626", borderColor: "#fca5a5" }} title={t("rebutButtonTitle")}>
           {t("rebutButton")}
