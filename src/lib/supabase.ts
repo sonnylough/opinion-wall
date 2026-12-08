@@ -599,6 +599,29 @@ export function redeemPro() {
 }
 
 /** On-demand translation of a reason, cached in the translations table. */
+// Client-side cache validation (Li, 2026-12-08): the translations table
+// holds poisoned rows from before the translate-function fix (Chinese
+// text cached as a Hindi/Arabic translation, Korean cached as a
+// Hindi/Arabic name). The Edge Function self-heals, but the client
+// reads the cache directly and would return the poisoned value without
+// ever calling the function. Validate here too; a bad cached value is
+// treated as a miss so the function re-translates and overwrites it.
+const isMostlyChinese = (text: string): boolean => {
+  const cjk = (text.match(/[\u4e00-\u9fff]/g) || []).length;
+  const total = text.replace(/\s/g, "").length;
+  return total > 0 && cjk / total > 0.3;
+};
+const isChineseTarget = (code: string) => code === "zh-CN" || code === "zh-TW";
+const isWrongScriptName = (text: string, lang: string): boolean => {
+  const hangul = (text.match(/[\uac00-\ud7af]/g) || []).length;
+  const kana = (text.match(/[\u3040-\u30ff]/g) || []).length;
+  const total = text.replace(/\s/g, "").length;
+  if (total === 0) return false;
+  if (lang !== "ko" && hangul / total > 0.3) return true;
+  if (lang !== "ja" && kana / total > 0.3) return true;
+  return false;
+};
+
 export async function translateReason(
   reasonId: string,
   lang: string,
@@ -612,7 +635,7 @@ export async function translateReason(
     .eq("target_id", reasonId)
     .eq("lang", lang)
     .maybeSingle();
-  if (cached?.text) return { ok: true, data: { text: cached.text } };
+  if (cached?.text && !( !isChineseTarget(lang) && isMostlyChinese(cached.text) )) return { ok: true, data: { text: cached.text } };
   // 2) Otherwise ask the translate Edge Function. It needs a translation
   //    service key (see supabase/functions/translate). When the function
   //    is not deployed or no key is configured, this fails honestly and
@@ -654,7 +677,7 @@ export async function translateRole(
     .eq("target_id", targetId)
     .eq("lang", lang)
     .maybeSingle();
-  if (cached?.text) return { ok: true, data: { text: cached.text } };
+  if (cached?.text && !( !isChineseTarget(lang) && isMostlyChinese(cached.text) )) return { ok: true, data: { text: cached.text } };
   // 2) Otherwise ask the translate Edge Function.
   const { data, error } = await client.functions.invoke("translate", {
     body: { target_type: "role", target_id: targetId, lang, text, source_lang: sourceLang },
@@ -693,7 +716,7 @@ export async function translateName(
     .eq("target_id", targetId)
     .eq("lang", lang)
     .maybeSingle();
-  if (cached?.text) return { ok: true, data: { text: cached.text } };
+  if (cached?.text && !isWrongScriptName(cached.text, lang)) return { ok: true, data: { text: cached.text } };
   // 2) Otherwise ask the translate Edge Function.
   const { data, error } = await client.functions.invoke("translate", {
     body: { target_type: "name", target_id: targetId, lang, text, source_lang: sourceLang },
