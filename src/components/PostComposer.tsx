@@ -68,6 +68,18 @@ const OFFICIAL_MEDIA_HOSTS = [
   "sohu.com", "sina.com.cn", "news.qq.com", "163.com",
   "ifeng.com", "thepaper.cn", "caixin.com",
   "chinanews.com", "huanqiu.com",
+  // Major authoritative news websites in other countries/regions
+  // (Li, 2026-12-08): the same source rule applies to every country
+  // and region — a major authoritative news site counts no matter
+  // which country it is from. France, Germany, Japan, Korea, India,
+  // UK, Brazil, and other major national outlets:
+  "lemonde.fr", "lefigaro.fr",
+  "spiegel.de", "faz.net", "sueddeutsche.de", "zeit.de",
+  "asahi.com", "yomiuri.co.jp", "mainichi.jp", "nikkei.com",
+  "chosun.com", "joins.com", "hankyung.com",
+  "timesofindia.indiatimes.com", "hindustantimes.com", "indianexpress.com",
+  "thetimes.co.uk", "telegraph.co.uk",
+  "globo.com", "folha.uol.com.br",
 ];
 const OFFICIAL_ORG_HOSTS = [
   "un.org", "who.int", "worldbank.org", "imf.org", "europa.eu",
