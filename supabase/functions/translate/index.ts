@@ -142,13 +142,18 @@ Deno.serve(async (req) => {
         : target_type === "name"
         ? `Transliterate the following person's name into ${langName(lang)}. Use the standard transliteration used by Wikipedia and major news outlets in that language. For Japanese, use the standard Japanese on'yomi reading of the kanji as used by NHK and Japanese newspapers — for example, 习近平 is シュウ・キンペイ, never a pinyin-based reading such as シー・ジンピン. For Korean, use the standard Hangul rendering — for example, 习近平 is 시진핑. Return ONLY the transliterated name, no explanation, no extra words.`
         : `Translate the following user post into ${langName(lang)}. Translate faithfully, keep names as-is, do not add commentary, do not soften or strengthen opinions. Return only the translation.`;
-    // One OpenAI call. Returns the trimmed text, or null on provider failure.
+    // One OpenAI call. Uses gpt-4o (Li, 2026-12-08): gpt-4o-mini
+    // consistently echoed a Chinese source instead of translating it
+    // into Hindi/Arabic for a specific post, even with an explicit
+    // script prompt and a retry. gpt-4o translates it correctly.
+    // Translations are cached, so each post is translated at most once
+    // per language.
     const callOpenAI = async (prompt: string): Promise<string | null> => {
       const r = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: "gpt-4o-mini",
+          model: "gpt-4o",
           messages: [
             { role: "system", content: prompt },
             { role: "user", content: sourceText },
