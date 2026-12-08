@@ -16,9 +16,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Leader, gradeFromVotes, shareFromVotes, scoreFromVotes, subdivisionOf, subdivName } from "@/data/leaders";
-import { useApp, leaderName, countryName, titleName, votesFromPosts, dimVotesFromPosts } from "@/lib/store";
+import { useApp, countryName, titleName, votesFromPosts, dimVotesFromPosts } from "@/lib/store";
 import { removeLeader, translateRole } from "@/lib/supabase";
 import { LeaderPhoto, UserAvatar, GhostAvatar, FlagImg, DirectFlagImg } from "@/components/Avatar";
+import LeaderName from "@/components/LeaderName";
 import PostComposer, { RebuttalTarget } from "@/components/PostComposer";
 import PostEditForm from "@/components/PostEditForm";
 import RadarChart, { DIM_KEY } from "@/components/RadarChart";
@@ -545,7 +546,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           <Link href={countryHref} style={{ color: "#2563eb", textDecoration: "none" }}>{countryName(leader, lang)}</Link>
           {" › "}
           <button type="button" onClick={() => setDebateOpen(false)} style={{ background: "none", border: "none", padding: 0, cursor: "pointer", color: "#2563eb", fontSize: 13 }}>
-            {leaderName(leader, lang)}
+            <LeaderName leader={leader} lang={lang} />
           </button>
           {" › "}
           <span style={{ color: "#111827", fontWeight: 600 }}>{t("debatePlaza")}</span>
@@ -587,7 +588,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
         {" › "}
         <Link href={countryHref} style={{ color: "#2563eb", textDecoration: "none" }}>{countryName(leader, lang)}</Link>
         {" › "}
-        <span style={{ color: "#111827", fontWeight: 600 }}>{leaderName(leader, lang)}</span>
+        <span style={{ color: "#111827", fontWeight: 600 }}><LeaderName leader={leader} lang={lang} /></span>
       </nav>
       {deleteMsg && (
         <p style={{ fontSize: 14, color: "#15803d", background: "#dcfce7", borderRadius: 8, padding: "8px 12px", margin: "0 0 12px" }}>
@@ -605,7 +606,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
             </p>
           )}
           <h1 className="ow-serif" style={{ margin: "12px 0 0", fontSize: 28, color: "#10233f", lineHeight: 1.2 }}>
-            {leaderName(leader, lang)}
+            <LeaderName leader={leader} lang={lang} ruby />
           </h1>
           {/* Muse v74 title line: short office label + country, flag
               immediately right of the text (24×40). The flags stay on

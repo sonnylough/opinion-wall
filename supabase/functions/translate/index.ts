@@ -8,15 +8,14 @@
 //   by target_id (reason uuid). Called from the browser via
 //   supabase.functions.invoke("translate",
 //   { body: { target_type: "reason", target_id, lang } }).
-// target_type "role": a leader's bio (title line under the portrait),
-//   translated from client-supplied text (the title as displayed — the
-//   English title, or the original-language role when no English role
-//   exists). Body: { target_type: "role", target_id (leader slug, or
-//   the Wikidata QID for the intake auto-translation), lang, text,
-//   source_lang }. Cached the same way, so each leader is translated
-//   once per language. (Li, 2026-12-07: non-English input must be
-//   auto-translated, and other UI languages show the bio translated
-//   into the current language.)
+// target_type "name": a leader's name, transliterated into the target
+//   language (Li, 2026-12-08: Korean UI shows Hangul names; Japanese UI
+//   shows kanji + katakana ruby). Body: { target_type: "name", target_id
+//   (leader slug), lang, text, source_lang }. The client sends the
+//   Chinese name (source_lang "zh") for China PR / Republic of China
+//   leaders and the English name (source_lang "en") for everyone else.
+//   Cached the same way, so each leader is transliterated once per
+//   language.
 //
 // NOT deployed by default and NOT connected in the static build.
 // Deploy (needs a Supabase project + an OpenAI key):
@@ -40,8 +39,8 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const { target_type, target_id, lang, text, source_lang } = await req.json();
-    if ((target_type !== "reason" && target_type !== "role") || !target_id || !lang) {
-      return json({ error: "target_type must be 'reason' or 'role', with target_id and lang." }, 400);
+    if ((target_type !== "reason" && target_type !== "role" && target_type !== "name") || !target_id || !lang) {
+      return json({ error: "target_type must be 'reason', 'role' or 'name', with target_id and lang." }, 400);
     }
     const key = Deno.env.get("OPENAI_API_KEY") || "";
     if (!key) {
@@ -64,9 +63,11 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (cached?.text) return json({ text: cached.text });
 
-    // Source text: reasons come from the DB; roles arrive with the
-    // request (the title as displayed — leaders may be static-only
-    // rows with no DB row to fetch).
+    // Source text: reasons come from the DB; roles and names arrive with
+    // the request (the title as displayed — leaders may be static-only
+    // rows with no DB row to fetch; names are transliterated from the
+    // Chinese name for China PR / Republic of China leaders, otherwise
+    // from the English name — the client picks the source).
     let sourceText: string;
     let sourceLang: string;
     if (target_type === "reason") {
@@ -81,13 +82,15 @@ Deno.serve(async (req) => {
     } else {
       sourceText = String(text || "").trim();
       sourceLang = String(source_lang || "en");
-      if (!sourceText) return json({ error: "A source text is required to translate a role." }, 400);
+      if (!sourceText) return json({ error: `A source text is required to translate a ${target_type}.` }, 400);
     }
     if (sourceLang === lang) return json({ text: sourceText });
 
     const systemPrompt =
       target_type === "role"
         ? `Translate the following official job title into ${lang}. Keep proper names (person and place names) as-is, translate faithfully and briefly, return only the translation.`
+        : target_type === "name"
+        ? `Transliterate the following person's name into ${lang}. Use the standard transliteration used by Wikipedia and major news outlets in that language (for Japanese, katakana; for Korean, Hangul). Return ONLY the transliterated name, no explanation, no extra words.`
         : `Translate the following user post into ${lang}. Translate faithfully, keep names as-is, do not add commentary, do not soften or strengthen opinions. Return only the translation.`;
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",

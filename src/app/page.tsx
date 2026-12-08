@@ -14,10 +14,11 @@
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { boardLeaders, countriesOf, gradeFromVotes, shareFromVotes, scoreFromVotes, subdivisionOf, subdivName, addedDate, Leader } from "@/data/leaders";
-import { useApp, leaderName, countryName } from "@/lib/store";
+import { useApp, countryName } from "@/lib/store";
 import { toTraditional } from "@/lib/zh-tw";
 import { CONTINENTS, CONTINENT_ZH } from "@/lib/i18n";
 import { LeaderPhoto, FlagImg } from "@/components/Avatar";
+import LeaderName from "@/components/LeaderName";
 import StanceIcon from "@/components/StanceIcon";
 
 const PAGE = 20;
@@ -64,7 +65,7 @@ function LeaderCard({ leader, pos, neg, sort }: { leader: Leader; pos: number; n
           className="ow-serif"
           style={{ fontWeight: 700, fontSize: 15, lineHeight: 1.3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
         >
-          {leaderName(leader, lang)}
+          <LeaderName leader={leader} lang={lang} />
         </div>
         {/* Country row (Li, 2026-12-06): NO "?" badge — a long name is
             simply truncated with an ellipsis, and hovering the name itself

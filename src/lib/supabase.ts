@@ -691,6 +691,45 @@ export async function translateRole(
 }
 
 /**
+ * Transliterate a leader's name into the current UI language (Li,
+ * 2026-12-08: Korean UI shows Hangul names; Japanese UI shows kanji
+ * with a katakana reading). Mirrors translateRole: cache-first in the
+ * translations table (target_type "name", target_id = leader slug),
+ * then the translate Edge Function. Returns an honest error when the
+ * function is not deployed/configured — the caller then shows the
+ * English name; a transliteration is never invented client-side.
+ */
+export async function translateName(
+  targetId: string,
+  text: string,
+  sourceLang: string,
+  lang: string,
+): Promise<RpcResult<{ text?: string; error?: string }>> {
+  const client = requireBackend();
+  // 1) Served from cache when a previous user already transliterated it.
+  const { data: cached } = await client
+    .from("translations")
+    .select("text")
+    .eq("target_type", "name")
+    .eq("target_id", targetId)
+    .eq("lang", lang)
+    .maybeSingle();
+  if (cached?.text) return { ok: true, data: { text: cached.text } };
+  // 2) Otherwise ask the translate Edge Function.
+  const { data, error } = await client.functions.invoke("translate", {
+    body: { target_type: "name", target_id: targetId, lang, text, source_lang: sourceLang },
+  });
+  if (error) {
+    return {
+      ok: false,
+      error:
+        "Translation service is not configured yet — the original name is shown. No transliteration was invented.",
+    };
+  }
+  return { ok: true, data: data as { text?: string; error?: string } };
+}
+
+/**
  * AI moderation screen for a reason (layer 2, after the client keyword
  * screen in lib/moderation). Calls the `moderate` Edge Function
  * (see supabase/functions/moderate).
