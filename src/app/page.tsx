@@ -18,6 +18,7 @@ import { useApp, leaderName, countryName } from "@/lib/store";
 import { toTraditional } from "@/lib/zh-tw";
 import { CONTINENTS, CONTINENT_ZH } from "@/lib/i18n";
 import { LeaderPhoto, FlagImg } from "@/components/Avatar";
+import StanceIcon from "@/components/StanceIcon";
 
 const PAGE = 20;
 
@@ -45,7 +46,7 @@ function LeaderCard({ leader, pos, neg, sort }: { leader: Leader; pos: number; n
       </div>
     ) : sort === "positive" ? (
       <div style={{ fontSize: 13, color: "#16a34a", fontWeight: 600, marginTop: 4 }}>
-        {total === 0 ? t("noVotesYet") : `👍 ${share}% ${t("positiveWord")}`}
+        {total === 0 ? t("noVotesYet") : (<span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><StanceIcon stance="positive" size={20} /> {share}% {t("positiveWord")}</span>)}
       </div>
     ) : (
       <div style={{ fontSize: 13, color: "#dc2626", fontWeight: 600, marginTop: 4 }}>

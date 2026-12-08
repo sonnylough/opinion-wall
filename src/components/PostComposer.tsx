@@ -40,6 +40,7 @@ import { getDisplayName } from "@/lib/device";
 import { collapseFor } from "@/lib/moderation";
 import AdPlayer, { AdKind, pickAd, preloadAds } from "./AdPlayer";
 import { RADAR_DIMS, DIM_KEY } from "./RadarChart";
+import StanceIcon from "./StanceIcon";
 
 export type SourceType = "" | "official-media" | "court";
 
@@ -344,12 +345,12 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
       <div role="radiogroup" aria-label="Stance" style={{ display: "flex", gap: 16, marginBottom: 12, fontSize: 14, opacity: rebutting ? 0.55 : 1 }}>
         <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: rebutting ? "default" : "pointer", position: "relative" }}>
           <input type="radio" name="stance" checked={stance === "positive"} onChange={() => setStance("positive")} disabled={!!rebutting} style={{ position: "absolute", opacity: 0, width: 0, height: 0 }} />
-          <span style={{ fontSize: 20, lineHeight: 1, opacity: stance === "positive" ? 1 : 0.35, transform: stance === "positive" ? "scale(1.15)" : "none", transition: "opacity .15s, transform .15s" }}>👍</span>
+          <span style={{ lineHeight: 1, opacity: stance === "positive" ? 1 : 0.35, transform: stance === "positive" ? "scale(1.15)" : "none", transition: "opacity .15s, transform .15s", display: "inline-flex" }}><StanceIcon stance="positive" size={48} /></span>
           {t("positive")}
         </label>
         <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: rebutting ? "default" : "pointer", position: "relative" }}>
           <input type="radio" name="stance" checked={stance === "negative"} onChange={() => setStance("negative")} disabled={!!rebutting} style={{ position: "absolute", opacity: 0, width: 0, height: 0 }} />
-          <span style={{ fontSize: 20, lineHeight: 1, opacity: stance === "negative" ? 1 : 0.35, transform: stance === "negative" ? "scale(1.15)" : "none", transition: "opacity .15s, transform .15s" }}>👎</span>
+          <span style={{ lineHeight: 1, opacity: stance === "negative" ? 1 : 0.35, transform: stance === "negative" ? "scale(1.15)" : "none", transition: "opacity .15s, transform .15s", display: "inline-flex" }}><StanceIcon stance="negative" size={48} /></span>
           {t("negative")}
         </label>
       </div>
@@ -361,7 +362,8 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
           so a mismatch is visible before the user even submits. The POST
           button stays BLACK #111827 always (round 12 decision) — it does
           NOT turn green/red. */}
-      <label htmlFor="reason-text" style={{ fontSize: 13, fontWeight: 600 }}>
+      <label htmlFor="reason-text" style={{ fontSize: 13, fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
+        {stance !== null && <StanceIcon stance={stance} size={24} />}
         {stance === null ? t("reasonLabelNeutral") : stance === "positive" ? t("reasonLabelPositiveCamp") : t("reasonLabelNegativeCamp")}
       </label>
 

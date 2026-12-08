@@ -23,6 +23,7 @@ import PostComposer, { RebuttalTarget } from "@/components/PostComposer";
 import PostEditForm from "@/components/PostEditForm";
 import RadarChart, { DIM_KEY } from "@/components/RadarChart";
 import Tags from "@/components/Tags";
+import StanceIcon from "@/components/StanceIcon";
 import RebuttalThread from "@/components/RebuttalThread";
 import { SHOW_PAID_SURFACES } from "@/lib/payments";
 
@@ -356,13 +357,13 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           onClick={() => void doVote(p.id, 1)}
           style={{ ...voteBtn, background: p.myVote === 1 ? "#dcfce7" : "#fff", borderColor: p.myVote === 1 ? "#16a34a" : "#d1d5db" }}
         >
-          👍 {p.likes}
+          <StanceIcon stance="positive" size={20} /> {p.likes}
         </button>
         <button
           onClick={() => void doVote(p.id, -1)}
           style={{ ...voteBtn, background: p.myVote === -1 ? "#fee2e2" : "#fff", borderColor: p.myVote === -1 ? "#dc2626" : "#d1d5db" }}
         >
-          👎 {p.dislikes}
+          <StanceIcon stance="negative" size={20} /> {p.dislikes}
         </button>
         <button onClick={() => void doTranslate(p.id)} style={miniBtn}>
           🌐 {translated[`${p.id}:${lang}`] ? t("showOriginal") : t("translate")}
@@ -435,8 +436,8 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           borderBottom: "1px solid #e5e7eb",
         }}>
           {side === "positive"
-            ? `👍 ${t("wallPositive").replace("{n}", String(pros.length))}`
-            : `👎 ${t("wallNegative").replace("{n}", String(cons.length))}`}
+            ? (<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><StanceIcon stance="positive" size={28} /> {t("wallPositive").replace("{n}", String(pros.length))}</span>)
+            : (<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><StanceIcon stance="negative" size={28} /> {t("wallNegative").replace("{n}", String(cons.length))}</span>)}
         </div>
         {filterActive && (
           <button
@@ -467,8 +468,8 @@ export default function DetailClient({ leader }: { leader: Leader }) {
   const prosConsBar = (
     <div style={{ border: "1px solid #e5e7eb", borderRadius: 12, overflow: "hidden", background: "#fff" }}>
       <div style={{ display: "flex", alignItems: "center", padding: "14px 16px", gap: 12 }}>
-        <div style={{ flex: 1, textAlign: "left", fontWeight: 700, color: "#15803d", fontSize: 15 }}>
-          👍 {t("pros")} · {total === 0 ? "—%" : `${share}%`}
+        <div style={{ flex: 1, textAlign: "left", fontWeight: 700, color: "#15803d", fontSize: 15, display: "flex", alignItems: "center", gap: 6 }}>
+          <StanceIcon stance="positive" size={28} /> {t("pros")} · {total === 0 ? "—%" : `${share}%`}
         </div>
         <div style={{ textAlign: "center", flexShrink: 0 }}>
           <div style={{ width: 56, height: 56, borderRadius: "50%", background: "#111827", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26, fontWeight: 800, margin: "0 auto" }}>
@@ -476,8 +477,8 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           </div>
           <div style={{ fontSize: 12, color: "#6b7280", marginTop: 4 }}>{t("overall")}</div>
         </div>
-        <div style={{ flex: 1, textAlign: "right", fontWeight: 700, color: "#dc2626", fontSize: 15 }}>
-          {total === 0 ? "—%" : `${100 - share}%`} · {t("cons")} 👎
+        <div style={{ flex: 1, textAlign: "right", fontWeight: 700, color: "#dc2626", fontSize: 15, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
+          {total === 0 ? "—%" : `${100 - share}%`} · {t("cons")} <StanceIcon stance="negative" size={28} />
         </div>
       </div>
       <div style={{ height: 8, display: "flex", background: "#f3f4f6" }}>
@@ -490,7 +491,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
         ) : (
           <>
             <span>{t("gradeLabel")} <b>{grade}</b> · {t("sortPositiveShare")}: {share}%</span>
-            <span>👍 +{pos} · 👎 −{neg} · {total} {t("votes")} · {t("scoreWord")} {score > 0 ? `+${score}` : score}</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><StanceIcon stance="positive" size={20} /> +{pos} · <StanceIcon stance="negative" size={20} /> −{neg} · {total} {t("votes")} · {t("scoreWord")} {score > 0 ? `+${score}` : score}</span>
           </>
         )}
       </div>

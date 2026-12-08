@@ -17,6 +17,7 @@ import { useApp, leaderName } from "@/lib/store";
 import { getLeader } from "@/data/leaders";
 import { UserAvatar } from "@/components/Avatar";
 import LevelBadge from "@/components/LevelBadge";
+import StanceIcon from "@/components/StanceIcon";
 import PostEditForm from "@/components/PostEditForm";
 
 const KIND_LABEL: Record<string, string> = {
@@ -267,7 +268,7 @@ export default function ProfilePage() {
             return (
               <div key={p.id} style={{ background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 10, padding: 12, marginBottom: 10 }}>
                 <div style={{ fontSize: 13, color: "#6b7280" }}>
-                  {leader ? leaderName(leader, lang) : p.leaderSlug} · {p.stance === "positive" ? "Positive post" : "Negative post"} · 👍 {p.likes} · {new Date(p.createdAt).toLocaleString()}
+                  {leader ? leaderName(leader, lang) : p.leaderSlug} · {p.stance === "positive" ? "Positive post" : "Negative post"} · <StanceIcon stance="positive" size={20} /> {p.likes} · {new Date(p.createdAt).toLocaleString()}
                 </div>
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>
                   <span style={{ fontSize: 16, lineHeight: 1 }}>⚠️</span>
@@ -289,7 +290,7 @@ export default function ProfilePage() {
             <div key={p.id} style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 10, padding: 12, marginBottom: 10 }}>
               <Link href={`/leader/${p.leaderSlug}/`} style={{ display: "block", textDecoration: "none", color: "inherit" }}>
                 <div style={{ fontSize: 13, color: "#6b7280" }}>
-                  {leader ? leaderName(leader, lang) : p.leaderSlug} · {p.stance === "positive" ? "Positive post" : "Negative post"} · 👍 {p.likes} · {new Date(p.createdAt).toLocaleString()}
+                  {leader ? leaderName(leader, lang) : p.leaderSlug} · {p.stance === "positive" ? "Positive post" : "Negative post"} · <StanceIcon stance="positive" size={20} /> {p.likes} · {new Date(p.createdAt).toLocaleString()}
                   {p.editedAt ? ` · ${t("editedLabel")}` : ""}
                 </div>
                 {editingId === p.id ? null : (

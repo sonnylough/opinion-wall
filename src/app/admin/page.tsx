@@ -91,6 +91,7 @@ import {
 import { resolveFigureDetails, resolveInputToQid, slugify, type FigureDetails } from "@/lib/wikidata";
 import { getDeviceHash } from "@/lib/device";
 import LevelBadge from "@/components/LevelBadge";
+import StanceIcon from "@/components/StanceIcon";
 
 type Tab = "portraits" | "nominations" | "reports" | "bans" | "activity" | "reviews" | "underlight" | "users";
 type StatusFilter = "all" | "pending" | "approved" | "rejected";
@@ -766,7 +767,7 @@ function CollapsedReasonCard({ r, onDone }: { r: CollapsedReason; onDone: (msg: 
   return (
     <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: 16 }}>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <span style={{ fontSize: 16 }}>{r.stance === "positive" ? "👍" : "👎"}</span>
+        <StanceIcon stance={r.stance === "positive" ? "positive" : "negative"} size={20} />
         {r.leader_slug ? (
           <Link href={`/leader/${r.leader_slug}`} style={{ color: "#10233f", textDecoration: "none", fontWeight: 700, fontSize: 16 }}>
             {r.leader_name_en || r.leader_slug}
@@ -818,7 +819,7 @@ function ReportCard({ r, onDone }: { r: ReportItem; onDone: (msg: string) => voi
   return (
     <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: 16 }}>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <span style={{ fontSize: 16 }}>{r.stance === "positive" ? "👍" : "👎"}</span>
+        <StanceIcon stance={r.stance === "positive" ? "positive" : "negative"} size={20} />
         {r.leader_slug ? (
           <Link href={`/leader/${r.leader_slug}`} style={{ color: "#10233f", textDecoration: "none", fontWeight: 700, fontSize: 16 }}>
             {r.leader_name_en || r.leader_slug}
