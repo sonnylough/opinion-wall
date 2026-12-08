@@ -93,7 +93,6 @@ export default function Tags({ leaderSlug }: { leaderSlug: string }) {
                     fontWeight: lit ? 700 : 400,
                   }}
                 >
-                  {lit ? "★ " : ""}
                   {/* Red bookmark icon in front of every tag (Li, 2026-12-08). */}
                   <img src="/tags/lable.png" alt="" style={{ width: 16, height: 16, verticalAlign: "-3px", marginRight: 4 }} />
                   {displayLabel}

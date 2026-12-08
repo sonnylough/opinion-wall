@@ -228,19 +228,26 @@ Deno.serve(async (req) => {
     // echoes the Chinese source into Arabic even after the retry, while
     // the same post translates fine into English and other posts
     // translate fine into Arabic. Translate via the cached English
-    // version instead (Chinese -> English -> target). Only for reason
-    // posts where an English translation is already cached.
-    if (badOutput(outText, sourceText) && target_type === "reason" && sourceLang !== "en" && lang !== "en") {
+    // version instead (Chinese -> English -> target). Applies to
+    // reason posts, role titles and tags alike — tags hit the same
+    // echo problem (es/pt/ru came back in Chinese, 2026-12-08).
+    // The pivot prompt matches the target type, not always the post
+    // prompt.
+    if (badOutput(outText, sourceText) && sourceLang !== "en" && lang !== "en") {
       const { data: enRow } = await supabase
         .from("translations")
         .select("text")
-        .eq("target_type", "reason")
+        .eq("target_type", target_type)
         .eq("target_id", target_id)
         .eq("lang", "en")
         .maybeSingle();
       if (enRow?.text) {
         const pivotPrompt =
-          `Translate the following user post into ${langName(lang)}. Translate faithfully, keep names as-is, do not add commentary, do not soften or strengthen opinions. Return only the translation.`;
+          target_type === "tag"
+            ? `Translate the following short style tag into ${langName(lang)}. Keep it short and natural, like a label, return only the translation.`
+            : target_type === "role"
+            ? `Translate the following official job title into ${langName(lang)}. Keep proper names (person and place names) as-is, translate faithfully and briefly, return only the translation.`
+            : `Translate the following user post into ${langName(lang)}. Translate faithfully, keep names as-is, do not add commentary, do not soften or strengthen opinions. Return only the translation.`;
         const pivotText = await callOpenAI(pivotPrompt, enRow.text);
         if (pivotText && !badOutput(pivotText, enRow.text)) outText = pivotText;
       }
