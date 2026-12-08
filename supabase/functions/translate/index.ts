@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
       target_type === "role"
         ? `Translate the following official job title into ${lang}. Keep proper names (person and place names) as-is, translate faithfully and briefly, return only the translation.`
         : target_type === "name"
-        ? `Transliterate the following person's name into ${lang}. Use the standard transliteration used by Wikipedia and major news outlets in that language (for Japanese, katakana; for Korean, Hangul). Return ONLY the transliterated name, no explanation, no extra words.`
+        ? `Transliterate the following person's name into ${lang}. Use the standard transliteration used by Wikipedia and major news outlets in that language. For Japanese, use the standard Japanese on'yomi reading of the kanji as used by NHK and Japanese newspapers — for example, 习近平 is シュウ・キンペイ, never a pinyin-based reading such as シー・ジンピン. For Korean, use the standard Hangul rendering — for example, 习近平 is 시진핑. Return ONLY the transliterated name, no explanation, no extra words.`
         : `Translate the following user post into ${lang}. Translate faithfully, keep names as-is, do not add commentary, do not soften or strengthen opinions. Return only the translation.`;
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
