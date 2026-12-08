@@ -535,6 +535,10 @@ export function addLeader(args: {
 export function approveNominationAndAdd(args: {
   nominationId: string;
   slug: string;
+  /** English display name (migration 0017) — previously the RPC reused
+   * the nomination's stored name, which is Chinese for figures with
+   * no English label (e.g. Yao Huaming), breaking name_en/slug. */
+  nameEn: string;
   nameZh: string;
   countryCode: string;
   countryEn: string;
@@ -546,6 +550,7 @@ export function approveNominationAndAdd(args: {
   return callRpc<{ ok?: boolean; slug?: string; error?: string }>("approve_nomination_and_add", {
     p_nomination_id: args.nominationId,
     p_slug: args.slug,
+    p_name_en: args.nameEn,
     p_name_zh: args.nameZh,
     p_country_code: args.countryCode,
     p_country_en: args.countryEn,

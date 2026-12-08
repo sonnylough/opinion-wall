@@ -99,6 +99,85 @@ function photoSrc(photoFile: string): string {
   return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(photoFile)}?width=400`;
 }
 
+/** Distinct roster countries for the owner override dropdown (Li,
+ * 2026-12-07 — sparse figures like Yao Huaming have no P27, so the
+ * owner picks the country instead of the system guessing it). */
+const ROSTER_COUNTRIES: { code: string; en: string; zh: string; continent: string }[] = (() => {
+  const seen = new Map<string, { code: string; en: string; zh: string; continent: string }>();
+  for (const l of LEADERS) {
+    if (!seen.has(l.countryCode)) {
+      seen.set(l.countryCode, { code: l.countryCode, en: l.countryEn, zh: l.countryZh, continent: l.continent });
+    }
+  }
+  return [...seen.values()].sort((a, b) => a.en.localeCompare(b.en));
+})();
+
+/** Owner-only editable fields for a sparse figure: English name,
+ * country and English role. Shown when Wikidata is missing any of
+ * them (or has no P31 type info). The owner types what he knows —
+ * e.g. "Yao Huaming", China PR, "Mayor of Dalian" — the system never
+ * invents an English name or a country from a Chinese name. */
+function OwnerFigureFields({
+  nameEn,
+  setNameEn,
+  countryCode,
+  setCountryCode,
+  roleEn,
+  setRoleEn,
+  disabled,
+}: {
+  nameEn: string;
+  setNameEn: (v: string) => void;
+  countryCode: string;
+  setCountryCode: (v: string) => void;
+  roleEn: string;
+  setRoleEn: (v: string) => void;
+  disabled: boolean;
+}) {
+  const { t } = useApp();
+  return (
+    <div style={{ marginTop: 10, background: "#fffbeb", borderRadius: 8, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ fontSize: 13, color: "#92400e" }}>{t("adminSparseNote")}</div>
+      <label style={{ fontSize: 13, fontWeight: 700 }}>
+        {t("adminEnglishName")}
+        <input
+          value={nameEn}
+          onChange={(e) => setNameEn(e.target.value)}
+          disabled={disabled}
+          placeholder="Yao Huaming"
+          style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: 4, padding: "8px 12px", border: "1px solid #d1d5db", borderRadius: 8, fontSize: 14, fontWeight: 400 }}
+        />
+      </label>
+      <label style={{ fontSize: 13, fontWeight: 700 }}>
+        {t("adminCountry")}
+        <select
+          value={countryCode}
+          onChange={(e) => setCountryCode(e.target.value)}
+          disabled={disabled}
+          style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: 4, padding: "8px 12px", border: "1px solid #d1d5db", borderRadius: 8, fontSize: 14, fontWeight: 400 }}
+        >
+          <option value="">—</option>
+          {ROSTER_COUNTRIES.map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.en}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label style={{ fontSize: 13, fontWeight: 700 }}>
+        {t("adminRole")}
+        <input
+          value={roleEn}
+          onChange={(e) => setRoleEn(e.target.value)}
+          disabled={disabled}
+          placeholder="Mayor of Dalian"
+          style={{ display: "block", width: "100%", boxSizing: "border-box", marginTop: 4, padding: "8px 12px", border: "1px solid #d1d5db", borderRadius: 8, fontSize: 14, fontWeight: 400 }}
+        />
+      </label>
+    </div>
+  );
+}
+
 /** Colored status pill — shown on every queue card so an item's state
  * is always visible, whatever filter is active. */
 function StatusBadge({ status }: { status: string }) {
@@ -282,6 +361,20 @@ function NominationCard({ n, onDone }: { n: Nomination; onDone: (msg: string) =>
   const [detailsError, setDetailsError] = useState("");
   const [err, setErr] = useState("");
   const [addedSlug, setAddedSlug] = useState("");
+  // Owner overrides for sparse figures (Li, 2026-12-07 — Yao
+  // Huaming): pre-filled from Wikidata when present, editable when
+  // missing. Synced once when details load; the owner's edits win.
+  const [ovNameEn, setOvNameEn] = useState("");
+  const [ovCountry, setOvCountry] = useState("");
+  const [ovRoleEn, setOvRoleEn] = useState("");
+  const [ovSynced, setOvSynced] = useState(false);
+  useEffect(() => {
+    if (!details || ovSynced) return;
+    setOvNameEn(details.nameEn || "");
+    setOvCountry(details.country?.code || "");
+    setOvRoleEn(details.roleEn || "");
+    setOvSynced(true);
+  }, [details, ovSynced]);
 
   // Wikidata-derived fields for the approve-and-add preview (Li,
   // 2026-12-07): country / role / Chinese name, so Approve adds the
@@ -320,25 +413,37 @@ function NominationCard({ n, onDone }: { n: Nomination; onDone: (msg: string) =>
       setErr(detailsError || "Wikidata details are still loading — try again in a moment.");
       return;
     }
-    if (!details.isHuman) {
+    // Only a PRESENT P31 without Q5 proves "not a person". A missing
+    // P31 (sparse item) is unknown — the owner confirms it by
+    // approving, after checking the linked Wikipedia article.
+    if (details.p31Present && !details.isHuman) {
       setErr("Wikidata says this is not a person — please reject with a reason.");
       return;
     }
-    if (!details.country || !details.roleEn) {
-      setErr("Wikidata could not determine this figure's country or role — please reject with a reason, or add them from the Add figure form.");
+    const nameEn = ovNameEn.trim();
+    const country = ROSTER_COUNTRIES.find((c) => c.code === ovCountry) || null;
+    const roleEn = ovRoleEn.trim();
+    if (!nameEn || !country || !roleEn) {
+      setErr(t("adminFillMissing"));
+      return;
+    }
+    const slug = slugify(nameEn);
+    if (slug === "figure") {
+      setErr(t("adminSlugNeedsLatin"));
       return;
     }
     setBusy(true);
     const res = await approveNominationAndAdd({
       nominationId: n.id,
-      slug: slugify(details.nameEn || n.name),
-      nameZh: details.nameZh || details.nameEn || n.name,
-      countryCode: details.country.code,
-      countryEn: details.country.en,
-      countryZh: details.country.zh,
-      continent: details.country.continent,
-      roleEn: details.roleEn,
-      roleZh: details.roleZh,
+      slug,
+      nameEn,
+      nameZh: details.nameZh || n.name,
+      countryCode: country.code,
+      countryEn: country.en,
+      countryZh: country.zh,
+      continent: country.continent,
+      roleEn,
+      roleZh: details.roleZh || roleEn,
     });
     setBusy(false);
     if (!res.ok) { setErr(res.error); return; }
@@ -348,14 +453,16 @@ function NominationCard({ n, onDone }: { n: Nomination; onDone: (msg: string) =>
       setErr(
         res.data.error === "Already in the directory."
           ? `${t("adminAlreadyInDirectory")} ${t("reviewReject")} — ${t("adminRejectReason")}`
-          : res.data.error,
+          : /Could not find the function|PGRST202|approve_nomination_and_add/i.test(res.data.error)
+            ? "Run migration 0017 first — execute supabase/migrations/0017-sparse-figure-name.sql in the Supabase SQL Editor, then reload this page."
+            : res.data.error,
       );
       return;
     }
-    const slug = res.data?.slug || slugify(details.nameEn || n.name);
-    setAddedSlug(slug);
+    const added = res.data?.slug || slug;
+    setAddedSlug(added);
     void loadDbLeaders(); // refresh the merged roster so the new leader shows at once
-    onDone(`${t("adminAddedLive")} ${details.nameEn || n.name}`);
+    onDone(`${t("adminAddedLive")} ${nameEn}`);
   };
 
   return (
@@ -404,6 +511,22 @@ function NominationCard({ n, onDone }: { n: Nomination; onDone: (msg: string) =>
           )}
         </div>
       )}
+      {details && details.humanUnknown && (
+        <div style={{ fontSize: 13, marginTop: 8, background: "#fef3c7", borderRadius: 8, padding: "8px 10px" }}>
+          {t("adminSparseHumanUnknown")}
+        </div>
+      )}
+      {details && (!details.nameEn || !details.country || !details.roleEn || details.humanUnknown) && (
+        <OwnerFigureFields
+          nameEn={ovNameEn}
+          setNameEn={setOvNameEn}
+          countryCode={ovCountry}
+          setCountryCode={setOvCountry}
+          roleEn={ovRoleEn}
+          setRoleEn={setOvRoleEn}
+          disabled={busy}
+        />
+      )}
       {err && (
         <div style={{ fontSize: 13, marginTop: 8, background: "#fee2e2", borderRadius: 8, padding: "8px 10px" }}>{err}</div>
       )}
@@ -411,7 +534,7 @@ function NominationCard({ n, onDone }: { n: Nomination; onDone: (msg: string) =>
         <div style={{ fontSize: 13, marginTop: 8, background: "#dcfce7", borderRadius: 8, padding: "8px 10px" }}>
           {t("adminAddedLive")}{" "}
           <Link href={`/leader/${addedSlug}`} style={{ color: "#15803d", fontWeight: 700 }}>
-            {details?.nameEn || n.name}
+            {ovNameEn || details?.nameEn || n.name}
           </Link>
         </div>
       )}
@@ -453,6 +576,11 @@ function AddFigureForm({ onDone }: { onDone: (msg: string) => void }) {
   const [details, setDetails] = useState<FigureDetails | null>(null);
   const [err, setErr] = useState("");
   const [addedSlug, setAddedSlug] = useState("");
+  // Owner overrides for sparse figures — same fields as the
+  // nomination card, pre-filled from Wikidata when present.
+  const [ovNameEn, setOvNameEn] = useState("");
+  const [ovCountry, setOvCountry] = useState("");
+  const [ovRoleEn, setOvRoleEn] = useState("");
 
   const verify = async () => {
     setErr("");
@@ -466,39 +594,51 @@ function AddFigureForm({ onDone }: { onDone: (msg: string) => void }) {
     setBusy(false);
     if (!res.data) { setErr(res.error || "Verification failed."); return; }
     setDetails(res.data);
+    setOvNameEn(res.data.nameEn || "");
+    setOvCountry(res.data.country?.code || "");
+    setOvRoleEn(res.data.roleEn || "");
   };
 
   const add = async () => {
     setErr("");
     if (!details) return;
-    if (!details.isHuman) {
+    // Only a PRESENT P31 without Q5 proves "not a person".
+    if (details.p31Present && !details.isHuman) {
       setErr("Wikidata says this is not a person — it cannot be added as a leader.");
       return;
     }
-    if (!details.nameEn || !details.country || !details.roleEn) {
-      setErr("Wikidata could not determine this figure's name, country or role — the figure cannot be added yet.");
+    const nameEn = ovNameEn.trim();
+    const country = ROSTER_COUNTRIES.find((c) => c.code === ovCountry) || null;
+    const roleEn = ovRoleEn.trim();
+    if (!nameEn || !country || !roleEn) {
+      setErr(t("adminFillMissing"));
+      return;
+    }
+    const slug = slugify(nameEn);
+    if (slug === "figure") {
+      setErr(t("adminSlugNeedsLatin"));
       return;
     }
     setBusy(true);
     const res = await addLeader({
-      slug: slugify(details.nameEn),
-      nameEn: details.nameEn,
-      nameZh: details.nameZh || details.nameEn,
-      countryCode: details.country.code,
-      countryEn: details.country.en,
-      countryZh: details.country.zh,
-      continent: details.country.continent,
-      roleEn: details.roleEn,
-      roleZh: details.roleZh,
+      slug,
+      nameEn,
+      nameZh: details.nameZh || nameEn,
+      countryCode: country.code,
+      countryEn: country.en,
+      countryZh: country.zh,
+      continent: country.continent,
+      roleEn,
+      roleZh: details.roleZh || roleEn,
       wikidataId: details.qid,
     });
     setBusy(false);
     if (!res.ok) { setErr(res.error); return; }
     if (res.data?.error) { setErr(res.data.error); return; }
-    const slug = res.data?.slug || slugify(details.nameEn);
-    setAddedSlug(slug);
+    const added = res.data?.slug || slug;
+    setAddedSlug(added);
     void loadDbLeaders(); // refresh the merged roster so the new leader shows at once
-    onDone(`${t("adminAddedLive")} ${details.nameEn}`);
+    onDone(`${t("adminAddedLive")} ${nameEn}`);
   };
 
   return (
@@ -508,7 +648,7 @@ function AddFigureForm({ onDone }: { onDone: (msg: string) => void }) {
         <input
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="Name or https://en.wikipedia.org/wiki/…"
+          placeholder="Name or Wikipedia link, any language…"
           style={{ flex: 1, minWidth: 220, padding: "8px 12px", border: "1px solid #d1d5db", borderRadius: 8, fontSize: 14 }}
         />
         <button
@@ -521,20 +661,34 @@ function AddFigureForm({ onDone }: { onDone: (msg: string) => void }) {
       </div>
       {details && (
         <div style={{ fontSize: 13, marginTop: 10, background: "#fff", borderRadius: 8, padding: "10px 12px", lineHeight: 1.6 }}>
-          <div style={{ fontWeight: 700 }}>{details.nameEn}{details.nameZh ? ` · ${details.nameZh}` : ""}</div>
+          <div style={{ fontWeight: 700 }}>{details.nameEn || details.nameZh || details.qid}{details.nameZh && details.nameEn ? ` · ${details.nameZh}` : ""}</div>
           <div style={{ color: "#6b7280" }}>
-            {details.roleEn}
+            {details.roleEn || "—"}
             {details.country ? ` · ${details.country.en}` : " · ?"}
             {" · "}
             {details.qid}
           </div>
-          {!details.isHuman && (
+          {details.p31Present && !details.isHuman && (
             <div style={{ color: "#b91c1c", marginTop: 4 }}>Wikidata says this is not a person — it cannot be added as a leader.</div>
+          )}
+          {details.humanUnknown && (
+            <div style={{ color: "#92400e", marginTop: 4 }}>{t("adminSparseHumanUnknown")}</div>
           )}
           {!details.nameZh && (
             <div style={{ color: "#6b7280", marginTop: 4 }}>{t("adminNoZhName")}</div>
           )}
-          {details.country && details.roleEn && details.isHuman && (
+          {(!details.nameEn || !details.country || !details.roleEn || details.humanUnknown) && (
+            <OwnerFigureFields
+              nameEn={ovNameEn}
+              setNameEn={setOvNameEn}
+              countryCode={ovCountry}
+              setCountryCode={setOvCountry}
+              roleEn={ovRoleEn}
+              setRoleEn={setOvRoleEn}
+              disabled={busy}
+            />
+          )}
+          {!(details.p31Present && !details.isHuman) && ovNameEn.trim() && ovCountry && ovRoleEn.trim() && (
             <button
               onClick={() => void add()}
               disabled={busy}
@@ -552,7 +706,7 @@ function AddFigureForm({ onDone }: { onDone: (msg: string) => void }) {
         <div style={{ fontSize: 13, marginTop: 10, background: "#dcfce7", borderRadius: 8, padding: "8px 10px" }}>
           {t("adminAddedLive")}{" "}
           <Link href={`/leader/${addedSlug}`} style={{ color: "#15803d", fontWeight: 700 }}>
-            {details.nameEn}
+            {ovNameEn || details.nameEn}
           </Link>
         </div>
       )}
@@ -801,6 +955,12 @@ function UnderlightTab() {
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [withUnder, setWithUnder] = useState<{ slug: string; url: string }[]>([]);
+  // Alignment check (Li, 2026-12-07 — the three uploaded pairs do not
+  // line up because the originals were not all 1200×1600): when a
+  // candidate underlight file is chosen, overlay it on the normal
+  // portrait with a drag slider, so the owner can see misalignment
+  // BEFORE uploading instead of after.
+  const [blend, setBlend] = useState(50);
 
   const loadWithUnder = useCallback(async () => {
     if (!supabase) return;
@@ -823,6 +983,17 @@ function UnderlightTab() {
   const leader = slug ? leaders.find((l) => l.slug === slug) : undefined;
   const current = slug ? leaderPhotos[slug]?.underlightUrl ?? null : null;
   const hasPortrait = !!leader && !!((slug && leaderPhotos[slug]?.photoUrl) || leader.photoFile);
+  // Normal portrait at full width for the alignment overlay: the DB
+  // portrait URL when there is one, else the Commons original at
+  // width 1200 (the same file the underlight must be cropped from).
+  const normalUrl = slug
+    ? leaderPhotos[slug]?.photoUrl ||
+      (leader?.photoFile
+        ? leader.photoFile.startsWith("http")
+          ? leader.photoFile
+          : `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(leader.photoFile)}?width=1200`
+        : null)
+    : null;
   const qq = q.trim().toLowerCase();
   const matches = qq
     ? leaders
@@ -1003,6 +1174,29 @@ function UnderlightTab() {
           />
           {preview && (
             <img src={preview} alt="" style={{ width: 150, aspectRatio: "3 / 4", objectFit: "cover", borderRadius: 8, display: "block", marginBottom: 12 }} />
+          )}
+          {preview && normalUrl && (
+            <div style={{ marginBottom: 12 }}>
+              <div style={{ fontSize: 13, color: "#374151", lineHeight: 1.5, marginBottom: 8 }}>{t("underlightAlign")}</div>
+              <div style={{ position: "relative", width: 240, aspectRatio: "3 / 4", borderRadius: 8, overflow: "hidden", background: "#111827" }}>
+                <img src={normalUrl} alt={t("underlightAlignNormal")} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "fill" }} />
+                <img src={preview} alt={t("underlightAlignUnder")} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "fill", opacity: blend / 100 }} />
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={blend}
+                onChange={(e) => setBlend(Number(e.target.value))}
+                aria-label={t("underlightAlign")}
+                style={{ width: 240, marginTop: 8 }}
+              />
+              <div style={{ display: "flex", justifyContent: "space-between", width: 240, fontSize: 12, color: "#6b7280" }}>
+                <span>{t("underlightAlignNormal")}</span>
+                <span>{blend}%</span>
+                <span>{t("underlightAlignUnder")}</span>
+              </div>
+            </div>
           )}
           {fileName && <p style={{ fontSize: 13, color: "#6b7280", margin: "0 0 12px" }}>{fileName}{dims ? ` · ${dims.w}×${dims.h}` : ""}</p>}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

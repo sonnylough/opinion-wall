@@ -12,7 +12,11 @@
 // Steps:
 //   (a) Fetch the nomination row; if it is not pending, stop.
 //   (b) Fetch Wikidata EntityData for the QID and require ALL of:
-//       - P31 includes Q5 (human)
+//       - P31 present and includes Q5 (human); a missing P31 holds
+//         for human review, it never auto-approves (Yao Huaming,
+//         Li 2026-12-07)
+//       - an English label (no English name -> the slug would be
+//         "figure" -> hold for the owner to supply one in /admin)
 //       - P27 country resolves to an ISO code present in the leaders
 //         table (validated against the distinct country_code values)
 //       - a current position: P39 present AND an AI check
@@ -149,8 +153,21 @@ Deno.serve(async (req) => {
     const nameZh = entity.labels?.zh?.value || null;
     const descriptionEn = entity.descriptions?.en?.value || "";
 
-    if (!claimIds(claims, "P31").includes("Q5")) {
+    // P31: only a PRESENT P31 without Q5 proves "not a person". A
+    // missing P31 (sparse item, e.g. Yao Huaming Q141442663) is
+    // unknown — hold for the owner, with a reason that says so.
+    const p31 = claimIds(claims, "P31");
+    if (p31.length > 0 && !p31.includes("Q5")) {
       return await hold("Wikidata says this is not a person (P31 is not human).");
+    }
+    if (p31.length === 0) {
+      return await hold("Wikidata has no type info for this figure (P31 missing) — needs human review.");
+    }
+    // No English name, no safe slug: slugify() would produce
+    // "figure". Never auto-approve a sparse figure — the owner
+    // supplies the English name in /admin.
+    if (!entity.labels?.en?.value || slugify(nameEn) === "figure") {
+      return await hold("No English name on Wikidata — the owner needs to supply one in /admin.");
     }
     // Chinese name (ENG->CHN rule, Li 2026-12-07): only from the
     // Wikidata zh label. Never guess from pinyin — if there is no zh

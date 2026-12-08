@@ -22,6 +22,13 @@ export type FigureDetails = {
   descriptionEn: string;
   descriptionZh: string;
   isHuman: boolean;
+  /** True when P31 is absent entirely (sparse item) — NOT the same as
+   * "not a person". Only a present P31 without Q5 proves non-human.
+   * (Li, 2026-12-07 — Yao Huaming, Dalian mayor: no enwiki article,
+   * no P31, no P27, no P39.) */
+  p31Present: boolean;
+  /** True when P31 is absent, so human-ness is unknown, not disproven. */
+  humanUnknown: boolean;
 };
 
 async function fetchJson(url: string) {
@@ -61,14 +68,55 @@ function claimIds(claims: Record<string, unknown>, prop: string): string[] {
     .map((v) => v.id);
 }
 
+/** Language subdomain of a pasted Wikipedia URL, e.g. "zh" for
+ * zh.wikipedia.org. Defaults to "en" for bare names / other inputs.
+ * (Li, 2026-12-07 — figures without an English article, e.g. Dalian
+ * mayor Yao Huaming, must resolve through their own language edition.) */
+export function wikiLangFromUrl(value: string): string {
+  const m = value.match(/([a-z]{2,3}(?:-[a-z]+)?)\.wikipedia\.org\/wiki\//i)?.[1];
+  return (m || "en").toLowerCase();
+}
+
+/** Does the text look like CJK (Chinese/Japanese/Korean)? Used to pick
+ * the first search language for a plain name. */
+export function looksCjk(value: string): boolean {
+  return /[\u3400-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]/.test(value);
+}
+
 /**
- * Resolve a name / Wikipedia link / Wikidata link / bare QID to its
- * Wikidata item (same logic as the submit page: REST summary first,
- * Action-API wikibase_item fallback — Wang Xinwei, 2026-12-07 — then
- * wbsearchentities for a plain name). Returns the display name, the
- * canonical wiki URL and the QID. No Q5 check here — the caller does
- * that via resolveFigureDetails.
- */
+ * Resolve a Wikipedia article title to its Wikidata QID through that
+ * edition (not English-only): REST summary first, Action-API
+ * wikibase_item fallback — Wang Xinwei, 2026-12-07. */
+export async function resolveWikiTitleToQid(
+  lang: string,
+  title: string,
+): Promise<{ qid?: string; name?: string; wikiUrl?: string; error?: string }> {
+  try {
+    const summary = await fetchJson(
+      `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
+    );
+    if (summary.type === "disambiguation") {
+      return { error: "That Wikipedia page is a disambiguation page — please paste the link of the specific person." };
+    }
+    let qid = summary.pageprops?.wikibase_item || "";
+    if (!qid) {
+      const q = await fetchJson(
+        `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&titles=${encodeURIComponent(title)}&prop=pageprops&ppprop=wikibase_item&origin=*`,
+      );
+      const pages = (q?.query?.pages || {}) as Record<string, { pageprops?: { wikibase_item?: string } }>;
+      const first = Object.values(pages)[0];
+      qid = first?.pageprops?.wikibase_item || "";
+    }
+    if (!qid) return { error: "Could not find a Wikidata entry for this figure." };
+    return {
+      qid,
+      name: summary.title || title,
+      wikiUrl: summary.content_urls?.desktop?.page || `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title)}`,
+    };
+  } catch (e) {
+    return { error: `Could not reach Wikipedia / Wikidata right now (${String(e)}). Please try again in a moment.` };
+  }
+}
 export async function resolveInputToQid(
   value: string,
 ): Promise<{ data?: { name: string; wikiUrl: string; qid: string }; error?: string }> {
@@ -81,34 +129,27 @@ export async function resolveInputToQid(
     let wikiUrl = "";
     if (wikiTitle) {
       const title = decodeURIComponent(wikiTitle.replace(/_/g, " "));
-      const summary = await fetchJson(
-        `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
-      );
-      if (summary.type === "disambiguation") {
-        return { error: "That Wikipedia page is a disambiguation page — please paste the link of the specific person." };
-      }
-      qid = summary.pageprops?.wikibase_item || "";
-      // Fallback (Li, 2026-12-07 — Wang Xinwei): the REST summary
-      // returns pageprops: null for some real articles even though
-      // they have a Wikidata item. Ask the Action API directly.
-      if (!qid) {
-        const q = await fetchJson(
-          `https://en.wikipedia.org/w/api.php?action=query&format=json&titles=${encodeURIComponent(title)}&prop=pageprops&ppprop=wikibase_item&origin=*`,
-        );
-        const pages = (q?.query?.pages || {}) as Record<string, { pageprops?: { wikibase_item?: string } }>;
-        const first = Object.values(pages)[0];
-        qid = first?.pageprops?.wikibase_item || "";
-      }
-      name = summary.title || title;
-      wikiUrl = summary.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${encodeURIComponent(title)}`;
+      const lang = wikiLangFromUrl(v);
+      const r = await resolveWikiTitleToQid(lang, title);
+      if (r.error || !r.qid) return { error: r.error || "Could not find a Wikidata entry for this figure." };
+      qid = r.qid;
+      name = r.name || title;
+      wikiUrl = r.wikiUrl || "";
     } else if (qid) {
       wikiUrl = `https://www.wikidata.org/wiki/${qid}`;
     } else {
-      // Plain name: search Wikidata, take the best human match.
-      const search = await fetchJson(
-        `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(v)}&language=en&type=item&limit=5&format=json&origin=*`,
-      );
-      const hit = (search.search || [])[0];
+      // Plain name: search Wikidata in the input's likely language
+      // first (CJK input -> zh, otherwise en), then the other
+      // language — a figure with no English label is still findable.
+      const langs = looksCjk(v) ? ["zh", "en"] : ["en", "zh"];
+      let hit: { id?: string; label?: string } | undefined;
+      for (const lang of langs) {
+        const search = await fetchJson(
+          `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(v)}&language=${lang}&type=item&limit=5&format=json&origin=*`,
+        );
+        hit = (search.search || [])[0];
+        if (hit) break;
+      }
       if (!hit) return { error: "No matching figure found on Wikidata. Check the spelling, or paste a Wikipedia link." };
       qid = hit.id as string;
       name = (hit.label as string) || v;
@@ -142,7 +183,12 @@ export async function resolveFigureDetails(
       | undefined;
     if (!entity) return { error: "Could not find a Wikidata entry for this figure." };
     const claims = entity.claims || {};
-    const isHuman = claimIds(claims, "P31").includes("Q5");
+    const p31 = claimIds(claims, "P31");
+    const p31Present = p31.length > 0;
+    const isHuman = p31.includes("Q5");
+    // Missing P31 is unknown, not "not a person" — sparse items
+    // (Yao Huaming: no P31 at all) must reach human review, not a
+    // hard rejection. Only a present P31 without Q5 proves non-human.
     const nameEn = entity.labels?.en?.value || "";
     const nameZh = entity.labels?.zh?.value || null;
     const descriptionEn = entity.descriptions?.en?.value || "";
@@ -199,7 +245,7 @@ export async function resolveFigureDetails(
     }
 
     return {
-      data: { qid, nameEn, nameZh, country, roleEn, roleZh, descriptionEn, descriptionZh, isHuman },
+      data: { qid, nameEn, nameZh, country, roleEn, roleZh, descriptionEn, descriptionZh, isHuman, p31Present, humanUnknown: !p31Present },
     };
   } catch (e) {
     return { error: `Could not reach Wikipedia / Wikidata right now (${String(e)}). Please try again in a moment.` };
