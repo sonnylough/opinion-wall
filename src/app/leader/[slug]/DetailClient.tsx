@@ -31,7 +31,15 @@ import { SHOW_PAID_SURFACES } from "@/lib/payments";
 const WALL_PAGE = 10;
 
 export default function DetailClient({ leader }: { leader: Leader }) {
-  const { t, lang, posts, vote, loadLeaderData, leaderPhotos, user, translatePostText, translations, reportPost, backendConfigured, editPost, deletePost } = useApp();
+  const { t, lang, posts, vote, loadLeaderData, leaderPhotos, user, translatePostText, translations, reportPost, backendConfigured, editPost, deletePost, allLeaders } = useApp();
+  // Role edits from /admin (migration 0019) live in the DB; the static
+  // prop still carries the roster role, so prefer the merged store
+  // leader (DB role wins) for the title. Identical to the prop unless
+  // an admin role edit exists for this slug.
+  const displayLeader = useMemo(
+    () => allLeaders.find((l) => l.slug === leader.slug) || leader,
+    [allLeaders, leader],
+  );
   const router = useRouter();
   const [translated, setTranslated] = useState<Record<string, boolean>>({});
   const [translateMsg, setTranslateMsg] = useState("");
@@ -181,8 +189,8 @@ export default function DetailClient({ leader }: { leader: Leader }) {
   const doTranslateTitle = async () => {
     setTitleTransError("");
     if (titleTransText[titleTransKey]) return;
-    const source = titleName(leader, lang);
-    const sourceLang = leader.roleEn ? "en" : "zh-CN";
+    const source = titleName(displayLeader, lang);
+    const sourceLang = displayLeader.roleEn ? "en" : "zh-CN";
     const res = await translateRole(leader.slug, source, sourceLang, lang);
     if (!res.ok) { setTitleTransError(res.error); return; }
     if (res.data?.error || !res.data?.text) {
@@ -610,7 +618,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
               (found 2026-12-07). The flags never shrink (flexShrink 0)
               and the row never wraps the flags away from the title. */}
           <p style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap", margin: "6px 0", color: "#374151", fontSize: 14 }}>
-            <span>{titleTransText[titleTransKey] || titleName(leader, lang)}</span>
+            <span>{titleTransText[titleTransKey] || titleName(displayLeader, lang)}</span>
             {/* Flags are filter buttons (Li, 2026-12-06): national flag ->
                 that country's politicians; state/city flag -> that
                 state/city's politicians. */}

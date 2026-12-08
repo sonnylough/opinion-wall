@@ -418,6 +418,22 @@ export function adminSetUser(
 }
 
 /**
+ * Owner-only: change a leader's title/role (migration 0019).
+ * Used from /admin when a Wikidata-derived role is wrong (e.g.
+ * Huang Kunming came in as "member of the Politburo" instead of
+ * "Party Secretary of Guangdong"). The RPC clears cached role
+ * translations for the slug server-side, so other languages
+ * re-translate from the new role instead of serving the old text.
+ */
+export function adminSetLeaderRole(slug: string, roleEn: string, roleZh: string) {
+  return callRpc<{ ok?: boolean; changed?: boolean; error?: string }>("admin_set_leader_role", {
+    p_slug: slug,
+    p_role_en: roleEn,
+    p_role_zh: roleZh,
+  });
+}
+
+/**
  * Owner-only: community reports, one row per reported reason
  * (migration 0011). Already-hidden reasons are excluded server-side.
  * The RPC returns a JSONB array on success, or { error } when the

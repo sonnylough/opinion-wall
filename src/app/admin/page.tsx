@@ -47,6 +47,7 @@
 // (accounts.is_owner), and the page also gates on user.isOwner.
 // The queue lists need migration 0010, the reports/bans lists need
 // migration 0011, the add-leader / activity RPCs need migration 0012,
+// the role-edit RPC needs migration 0019,
 // all run in the Supabase SQL Editor first; until then the page
 // explains that instead of failing silently.
 // /review-portraits now redirects here.
@@ -56,7 +57,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useApp, leaderName } from "@/lib/store";
-import { LEADERS } from "@/data/leaders";
+import { LEADERS, type Leader } from "@/data/leaders";
 import {
   listPortraitSuggestions,
   approvePortrait,
@@ -64,6 +65,7 @@ import {
   setUnderlight,
   listUsers,
   adminSetUser,
+  adminSetLeaderRole,
   type AdminUser,
   translateRole,
   supabase,
@@ -735,6 +737,127 @@ function AddFigureForm({ onDone }: { onDone: (msg: string) => void }) {
             {ovNameEn || details.nameEn}
           </Link>
         </div>
+      )}
+    </div>
+  );
+}
+
+/** Edit a leader's title/role (Li, 2026-12-08, migration 0019): the
+ * owner fixes a wrong Wikidata-derived role (e.g. Huang Kunming came
+ * in as "member of the Politburo" instead of "Party Secretary of
+ * Guangdong") from /admin, without SQL. The RPC updates the DB role
+ * and clears cached role translations for the slug; the roster merge
+ * (store allLeaders) lets the DB role win, so the new title shows on
+ * the homepage and the detail page at once. */
+function EditRoleForm({ onDone }: { onDone: (msg: string) => void }) {
+  const { t, allLeaders, loadDbLeaders } = useApp();
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<Leader | null>(null);
+  const [roleEn, setRoleEn] = useState("");
+  const [roleZh, setRoleZh] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [saved, setSaved] = useState("");
+
+  const matches = query.trim().length < 2 ? [] : allLeaders.filter((l) => {
+    const q = query.trim().toLowerCase();
+    return l.nameEn.toLowerCase().includes(q) || l.nameZh.includes(query.trim());
+  }).slice(0, 8);
+
+  const pick = (l: Leader) => {
+    setSelected(l);
+    setRoleEn(l.roleEn);
+    setRoleZh(l.roleZh);
+    setQuery(`${l.nameEn}${l.nameZh && l.nameZh !== l.nameEn ? ` · ${l.nameZh}` : ""}`);
+    setErr("");
+    setSaved("");
+  };
+
+  const save = async () => {
+    setErr("");
+    setSaved("");
+    if (!selected) return;
+    if (!roleEn.trim() || !roleZh.trim()) { setErr(t("adminFillMissing")); return; }
+    setBusy(true);
+    const res = await adminSetLeaderRole(selected.slug, roleEn.trim(), roleZh.trim());
+    setBusy(false);
+    if (!res.ok) {
+      setErr(/Could not find the function|PGRST202|admin_set_leader_role/i.test(res.error) ? t("adminRoleNeedMigration") : res.error);
+      return;
+    }
+    if (res.data?.error) { setErr(res.data.error); return; }
+    if (res.data && res.data.changed === false) { setSaved(t("adminRoleUnchanged")); return; }
+    void loadDbLeaders(); // refresh the merged roster so the new role shows at once
+    setSaved(`${t("adminRoleUpdated")} ${roleEn.trim()} / ${roleZh.trim()}`);
+    onDone(`${t("adminRoleUpdated")} ${selected.nameEn}: ${roleEn.trim()} / ${roleZh.trim()}`);
+  };
+
+  const isStatic = selected ? LEADERS.some((l) => l.slug === selected.slug) : false;
+
+  return (
+    <div style={{ background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 12, padding: 16, marginBottom: 12 }}>
+      <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8 }}>{t("adminEditRole")}</div>
+      <input
+        value={query}
+        onChange={(e) => { setQuery(e.target.value); setSelected(null); setSaved(""); }}
+        placeholder={t("adminEditRoleSearch")}
+        style={{ display: "block", width: "100%", boxSizing: "border-box", padding: "8px 12px", border: "1px solid #d1d5db", borderRadius: 8, fontSize: 14 }}
+      />
+      {matches.length > 0 && !selected && (
+        <div style={{ marginTop: 8, background: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, overflow: "hidden" }}>
+          {matches.map((l) => (
+            <button
+              key={l.slug}
+              onClick={() => pick(l)}
+              style={{ display: "block", width: "100%", textAlign: "left", padding: "8px 12px", border: "none", borderBottom: "1px solid #f3f4f6", background: "#fff", cursor: "pointer", fontSize: 14 }}
+            >
+              {l.nameEn}{l.nameZh && l.nameZh !== l.nameEn ? ` · ${l.nameZh}` : ""} — {l.roleEn}
+            </button>
+          ))}
+        </div>
+      )}
+      {query.trim().length >= 2 && matches.length === 0 && !selected && (
+        <div style={{ fontSize: 13, color: "#6b7280", marginTop: 8 }}>{t("adminEditRoleNotFound")}</div>
+      )}
+      {selected && (
+        <div style={{ marginTop: 12 }}>
+          <div style={{ fontSize: 13, color: "#6b7280", marginBottom: 8 }}>
+            {selected.nameEn}{selected.nameZh && selected.nameZh !== selected.nameEn ? ` · ${selected.nameZh}` : ""} · {selected.countryEn}
+          </div>
+          <label style={{ display: "block", fontSize: 13, fontWeight: 700, marginBottom: 4 }}>{t("adminRole")}</label>
+          <input
+            value={roleEn}
+            onChange={(e) => setRoleEn(e.target.value)}
+            disabled={busy}
+            style={{ display: "block", width: "100%", boxSizing: "border-box", padding: "8px 12px", border: "1px solid #d1d5db", borderRadius: 8, fontSize: 14, marginBottom: 8 }}
+          />
+          <label style={{ display: "block", fontSize: 13, fontWeight: 700, marginBottom: 4 }}>{t("adminRoleZh")}</label>
+          <input
+            value={roleZh}
+            onChange={(e) => setRoleZh(e.target.value)}
+            disabled={busy}
+            style={{ display: "block", width: "100%", boxSizing: "border-box", padding: "8px 12px", border: "1px solid #d1d5db", borderRadius: 8, fontSize: 14 }}
+          />
+          {isStatic && (
+            <div style={{ fontSize: 13, color: "#92400e", marginTop: 8 }}>{t("adminRoleStaticNote")}</div>
+          )}
+          <button
+            onClick={() => void save()}
+            disabled={busy}
+            style={{ marginTop: 10, padding: "8px 16px", borderRadius: 8, border: "none", background: "#111827", color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 14 }}
+          >
+            {t("adminEditRole")}
+          </button>
+        </div>
+      )}
+      {!selected && (
+        <div style={{ fontSize: 13, color: "#6b7280", marginTop: 8 }}>{t("adminEditRolePick")}</div>
+      )}
+      {err && (
+        <div style={{ fontSize: 13, marginTop: 10, background: "#fee2e2", borderRadius: 8, padding: "8px 10px" }}>{err}</div>
+      )}
+      {saved && (
+        <div style={{ fontSize: 13, marginTop: 10, background: "#dcfce7", borderRadius: 8, padding: "8px 10px" }}>{saved}</div>
       )}
     </div>
   );
@@ -1746,6 +1869,7 @@ export default function AdminPage() {
             {tab === "nominations" && (
               <>
                 <AddFigureForm onDone={onDone} />
+                <EditRoleForm onDone={onDone} />
                 {visibleNominations.map((n) => <NominationCard key={n.id} n={n} onDone={onDone} />)}
               </>
             )}

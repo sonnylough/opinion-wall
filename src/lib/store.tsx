@@ -583,9 +583,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     if (!rows || rows.length === 0) return; // fallback: static only
-    const staticSlugs = new Set(LEADERS.map((l) => l.slug));
+    // Keep ALL DB rows, including ones for static-roster slugs. The
+    // DB is seeded from the static roster, so roles match unless an
+    // admin edit (migration 0019) changed one — allLeaders below lets
+    // the DB role win for those slugs, so /admin role edits show live.
     setDbLeaders(rows
-      .filter((r) => !staticSlugs.has(r.slug as string))
       .map((r) => leaderFromDbRow({
         slug: r.slug as string,
         name_en: r.name_en as string,
@@ -601,7 +603,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       })));
   }, []);
 
-  const allLeaders = useMemo<Leader[]>(() => [...LEADERS, ...dbLeaders], [dbLeaders]);
+  // DB rows override ONLY the role fields of a static leader (an
+  // /admin role edit, migration 0019). Everything else — seed
+  // pros/cons, photo, country — stays from the static roster, and
+  // DB-only leaders are appended as before. Without an edit the DB
+  // role equals the static role (seeded from the same file), so this
+  // is a no-op for unedited leaders.
+  const allLeaders = useMemo<Leader[]>(() => {
+    const dbBySlug = new Map(dbLeaders.map((l) => [l.slug, l]));
+    const staticSlugs = new Set(LEADERS.map((l) => l.slug));
+    const merged = LEADERS.map((l) => {
+      const db = dbBySlug.get(l.slug);
+      return db ? { ...l, roleEn: db.roleEn, roleZh: db.roleZh } : l;
+    });
+    return [...merged, ...dbLeaders.filter((l) => !staticSlugs.has(l.slug))];
+  }, [dbLeaders]);
 
   useEffect(() => {
     if (dbLeadersLoaded.current) return;
