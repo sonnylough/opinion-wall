@@ -18,6 +18,7 @@ import { LangCode, getDict, Dict } from "./i18n";
 import { Leader, displayTitleEn, displayTitleZh, LEADERS, leaderFromDbRow } from "@/data/leaders";
 import { LEADER_ROSTER_FIELDS } from "@/lib/roster-fields";
 import { toTraditional } from "@/lib/zh-tw";
+import { TW_NAMES } from "@/data/nameZhTW";
 import {
   supabase, isBackendConfigured, BACKEND_NOT_CONFIGURED,
   startAdWatch as rpcStartAdWatch, issueAdToken as rpcIssueAdToken,
@@ -1258,7 +1259,11 @@ export function useApp(): Ctx {
 // zh-TW shows Traditional Chinese (converted from the Simplified stored
 // form via toTraditional); zh-CN shows Simplified as stored.
 export function leaderName(l: Leader, lang: LangCode): string {
-  if (lang === "zh-TW") return toTraditional(l.nameZh);
+  // Taiwan uses different transliterations for foreign names (Li,
+  // 2026-12-08: Trump is 川普 in Taiwan, 特朗普 on the mainland) —
+  // a Traditional-character conversion of the mainland name is not
+  // enough. TW_NAMES holds the Taiwan rendering where it differs.
+  if (lang === "zh-TW") return TW_NAMES[l.slug] ?? toTraditional(l.nameZh);
   if (lang === "zh-CN") return l.nameZh;
   return l.nameEn;
 }
