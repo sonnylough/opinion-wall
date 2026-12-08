@@ -733,7 +733,12 @@ export async function moderateReason(args: {
   leaderSlug?: string | null;
 }): Promise<ModerateResult> {
   const client = requireBackend();
-  const { data, error } = await client.functions.invoke("moderate", {
+  // 20s timeout (Li, 2026-12-07 — submit hung on "Posting…" 13+s):
+  // functions.invoke has no timeout, so a stalled moderate call hung
+  // the composer forever. On timeout, fail OPEN to the client screen
+  // (same as a missing key — it never blocks a post); the late
+  // response, if any, is ignored.
+  const call = client.functions.invoke("moderate", {
     body: {
       action: "moderate",
       text: args.text,
@@ -743,6 +748,12 @@ export async function moderateReason(args: {
       leader_slug: args.leaderSlug ?? null,
     },
   });
+  const res = await Promise.race([
+    call.then((r) => ({ done: true as const, r })),
+    new Promise<{ done: false }>((resolve) => setTimeout(() => resolve({ done: false }), 20000)),
+  ]);
+  if (!res.done) return { unavailable: true };
+  const { data, error } = res.r;
   if (error || !data || typeof data !== "object") return { unavailable: true };
   const d = data as { decision?: unknown; level?: unknown; message?: unknown; collapse?: unknown; detected_stance?: unknown; dimensions?: unknown };
   // NOTE (Li, 2026-12-06): "mismatch" MUST be in this allowlist — an

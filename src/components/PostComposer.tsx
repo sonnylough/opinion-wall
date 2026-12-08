@@ -196,13 +196,30 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
   const readyToPost = missing.length === 0;
 
   const watchAd = async () => {
+    setError("");
+    // Fail fast (Li, 2026-12-07 — ad unlock flakiness): if the server
+    // watch session cannot start, no token can ever be issued for this
+    // ad, so playing the 15s video is pointless — the player would
+    // show ✓ while Post stays disabled. Tell the user immediately and
+    // let them tap Watch again instead of wasting 15s + 10 retries.
+    const watchId = await startAdWatch(leader.slug);
+    if (!watchId) {
+      setError("The ad check couldn't start — please tap Watch the ad again.");
+      return;
+    }
+    watchIdRef.current = watchId;
     setAdKind(pickAd());
     setShowAd(true);
-    // Server watch session starts at the tap (server timestamp).
-    watchIdRef.current = await startAdWatch(leader.slug);
   };
 
   const onAdFinished = async () => {
+    // No watch session (start failed after the player was already
+    // showing, e.g. a transient RPC error): no token can arrive, so
+    // say so at once instead of burning 10 retries on a null id.
+    if (!watchIdRef.current) {
+      setError("The ad check didn't complete. Please tap Watch the ad again.");
+      return;
+    }
     // The server only issues a token once ITS 15s have elapsed, measured
     // from when start_ad_watch ran on the server — which lags the Watch
     // tap by the RPC round-trip. The countdown fires at exactly 15.0s

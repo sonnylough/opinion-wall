@@ -31,17 +31,32 @@ function randomId(): string {
   return "d-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
 }
 
+// In-memory cache (Li, 2026-12-07 — ad unlock flakiness): when
+// localStorage writes fail (private mode), every getDeviceRecord()
+// call minted a NEW random id, so the ad-watch start and the token
+// fetch used different device hashes and the server never issued a
+// token. Caching the id for the page lifetime makes start/finish
+// agree even when persistence is unavailable. (Across reloads in
+// private mode the id still changes — that is expected; the id only
+// has to be stable within one page load.)
+let cachedRec: DeviceRecord | null = null;
+
 export function getDeviceRecord(): DeviceRecord {
+  if (cachedRec) return cachedRec;
   if (typeof window === "undefined") return { id: "server" };
   try {
     const raw = localStorage.getItem(DEVICE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as DeviceRecord;
-      if (parsed && typeof parsed.id === "string" && parsed.id) return parsed;
+      if (parsed && typeof parsed.id === "string" && parsed.id) {
+        cachedRec = parsed;
+        return parsed;
+      }
     }
   } catch { /* corrupted entry — recreate below */ }
   const rec: DeviceRecord = { id: randomId() };
   try { localStorage.setItem(DEVICE_KEY, JSON.stringify(rec)); } catch { /* private mode */ }
+  cachedRec = rec;
   return rec;
 }
 

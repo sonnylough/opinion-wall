@@ -11,11 +11,13 @@
 // - Default WITH SOUND: muted=false, volume=1, play() inside the tap
 //   gesture. If a strict browser still refuses sound autoplay, the video
 //   stays unmuted and a "Tap to play with sound" button retries on tap.
-// - When the 15s ends, a small X appears; closing unlocks the post button.
-//   The countdown here is display only. The server enforces the 15s:
-//   PostComposer calls start_ad_watch when Watch is tapped and
-//   issue_ad_token when the countdown ends (see lib/supabase.ts);
-//   the post RPC only accepts a server-issued, unused, unexpired token.
+// - When the 15s ends, a small X appears; closing only dismisses the
+//   player — the POST button unlocks only when the server issues the
+//   token (PostComposer.onAdFinished). The countdown here is display
+//   only. The server enforces the 15s: PostComposer calls
+//   start_ad_watch when Watch is tapped and issue_ad_token when the
+//   countdown ends (see lib/supabase.ts); the post RPC only accepts a
+//   server-issued, unused, unexpired token.
 
 "use client";
 
