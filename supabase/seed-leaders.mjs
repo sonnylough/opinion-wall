@@ -106,15 +106,28 @@ console.log(`OK: upserted ${unique.length} leaders by slug (${count ?? "?"} rows
 // below would delete them on the next seed run. admin_added = true
 // rows are always excluded from the stale set.
 const rosterSlugs = new Set(unique.map((p) => p.slug));
-const { data: existing, error: listError } = await supabase.from("leaders").select("slug, admin_added");
+const { data: existing, error: listError } = await supabase.from("leaders").select("slug, admin_added, photo_url");
 if (listError) {
   console.error("Seed cleanup failed (could not list leaders):", listError.message);
   process.exit(1);
 }
+// SAFETY (Li, 2026-12-08): the 2026-12-08 run deleted Yao Huaming, a
+// site-added leader whose admin_added flag was not set (his row came
+// back through a path that did not set it). Never delete a leader that
+// holds an approved portrait (photo_url) — that is independent proof
+// the row is site-managed — even if admin_added is false. Only a
+// leader with no portrait AND no admin_added flag AND not in the
+// roster is treated as stale.
 const stale = (existing ?? [])
-  .filter((r) => !r.admin_added)
+  .filter((r) => !r.admin_added && !r.photo_url)
   .map((r) => r.slug)
   .filter((s) => !rosterSlugs.has(s));
+const protectedSite = (existing ?? [])
+  .filter((r) => !rosterSlugs.has(r.slug) && (r.admin_added || r.photo_url))
+  .map((r) => r.slug);
+if (protectedSite.length) {
+  console.log(`OK: kept ${protectedSite.length} site-managed leader(s) not in the static roster: ${protectedSite.join(", ")}.`);
+}
 if (stale.length) {
   const { error: delError } = await supabase.from("leaders").delete().in("slug", stale);
   if (delError) {
