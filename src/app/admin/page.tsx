@@ -61,6 +61,8 @@ import {
   listPortraitSuggestions,
   approvePortrait,
   revokePortrait,
+  setUnderlight,
+  supabase,
   reviewPortrait,
   listNominations,
   reviewNomination,
@@ -84,8 +86,9 @@ import {
   type CollapsedReason,
 } from "@/lib/supabase";
 import { resolveFigureDetails, resolveInputToQid, slugify, type FigureDetails } from "@/lib/wikidata";
+import { getDeviceHash } from "@/lib/device";
 
-type Tab = "portraits" | "nominations" | "reports" | "bans" | "activity" | "reviews";
+type Tab = "portraits" | "nominations" | "reports" | "bans" | "activity" | "reviews" | "underlight";
 type StatusFilter = "all" | "pending" | "approved" | "rejected";
 
 function photoSrc(photoFile: string): string {
@@ -774,6 +777,276 @@ function RevokedAccountRow({ a, onDone }: { a: RevokedAccount; onDone: (msg: str
 
 /** Unwrap a list-RPC result: array on success, error string otherwise.
  * The RPC itself may return { error } (e.g. not the owner) inside data. */
+// Underlight tab (Li, 2026-12-07): the owner uploads a leader's
+// bottom-lit "negative" portrait himself — no more sending images to
+// the assistant for a code push. The file goes to the "portraits"
+// bucket (path underlight/<slug>/...) and set_underlight (migration
+// 0015, owner-only) points the leaders row at it; the detail page and
+// homepage cards then cross-fade to it as the share goes negative.
+// Only the owner ever sees /admin, and the RPC enforces owner too.
+const UNDERLIGHT_MAX_BYTES = 5 * 1024 * 1024;
+
+function UnderlightTab() {
+  const { t, lang, allLeaders, leaderPhotos, refreshLeaderPhoto } = useApp();
+  const [q, setQ] = useState("");
+  const [slug, setSlug] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [fileName, setFileName] = useState("");
+  const [preview, setPreview] = useState("");
+  const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const [withUnder, setWithUnder] = useState<{ slug: string; url: string }[]>([]);
+
+  const loadWithUnder = useCallback(async () => {
+    if (!supabase) return;
+    const { data } = await supabase
+      .from("leaders")
+      .select("slug, underlight_url")
+      .not("underlight_url", "is", null);
+    if (data) {
+      setWithUnder(
+        (data as { slug: string; underlight_url: string }[]).map((r) => ({ slug: r.slug, url: r.underlight_url })),
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadWithUnder();
+  }, [loadWithUnder]);
+
+  const leaders = allLeaders;
+  const leader = slug ? leaders.find((l) => l.slug === slug) : undefined;
+  const current = slug ? leaderPhotos[slug]?.underlightUrl ?? null : null;
+  const hasPortrait = !!leader && !!((slug && leaderPhotos[slug]?.photoUrl) || leader.photoFile);
+  const qq = q.trim().toLowerCase();
+  const matches = qq
+    ? leaders
+        .filter(
+          (l) =>
+            l.nameEn.toLowerCase().includes(qq) ||
+            (l.nameZh || "").toLowerCase().includes(qq) ||
+            l.slug.toLowerCase().includes(qq),
+        )
+        .slice(0, 8)
+    : [];
+
+  const pick = (s: string) => {
+    setSlug(s);
+    setMsg("");
+    setErr("");
+    setFile(null);
+    setFileName("");
+    if (preview) URL.revokeObjectURL(preview);
+    setPreview("");
+    setDims(null);
+    void refreshLeaderPhoto(s);
+  };
+
+  const clearFile = () => {
+    setFile(null);
+    setFileName("");
+    if (preview) URL.revokeObjectURL(preview);
+    setPreview("");
+    setDims(null);
+  };
+
+  const onFile = (f: File | null) => {
+    setMsg("");
+    setErr("");
+    if (!f) return;
+    const isJpeg = f.type === "image/jpeg" || (f.type === "" && /\.jpe?g$/i.test(f.name));
+    if (!isJpeg) {
+      clearFile();
+      setErr(t("uploadErrorType"));
+      return;
+    }
+    if (f.size > UNDERLIGHT_MAX_BYTES) {
+      clearFile();
+      setErr(t("uploadErrorTooBig"));
+      return;
+    }
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.onload = () => {
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      if (w !== 1200 || h !== 1600) {
+        URL.revokeObjectURL(url);
+        clearFile();
+        setErr(t("uploadErrorDimensions").replace("{w}", String(w)).replace("{h}", String(h)));
+        return;
+      }
+      if (preview) URL.revokeObjectURL(preview);
+      setFile(f);
+      setFileName(f.name);
+      setPreview(url);
+      setDims({ w, h });
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      clearFile();
+      setErr(t("uploadErrorType"));
+    };
+    img.src = url;
+  };
+
+  const doUpload = async () => {
+    setMsg("");
+    setErr("");
+    if (!leader || !file || !dims) {
+      setErr(t("uploadErrorNoFile"));
+      return;
+    }
+    if (!supabase) {
+      setErr(t("backendNotConfigured"));
+      return;
+    }
+    setBusy(true);
+    const path = `underlight/${leader.slug}/${getDeviceHash()}-${Date.now()}.jpg`;
+    const { error: upErr } = await supabase.storage
+      .from("portraits")
+      .upload(path, file, { contentType: "image/jpeg", upsert: false });
+    if (upErr) {
+      setBusy(false);
+      setErr(t("uploadErrorUploadFailed").replace("{detail}", upErr.message));
+      return;
+    }
+    const { data } = supabase.storage.from("portraits").getPublicUrl(path);
+    const res = await setUnderlight(leader.slug, data.publicUrl);
+    setBusy(false);
+    if (!res.ok) {
+      setErr(res.error);
+      return;
+    }
+    if (res.data?.error) {
+      const e = res.data.error as string;
+      setErr(/Could not find the function|PGRST202|set_underlight/i.test(e) ? t("underlightNeedMigration") : e);
+      return;
+    }
+    clearFile();
+    await refreshLeaderPhoto(leader.slug);
+    await loadWithUnder();
+    setMsg(t("underlightUploaded"));
+  };
+
+  const doRemove = async () => {
+    setMsg("");
+    setErr("");
+    if (!leader) return;
+    setBusy(true);
+    const res = await setUnderlight(leader.slug, null);
+    setBusy(false);
+    if (!res.ok) {
+      setErr(res.error);
+      return;
+    }
+    if (res.data?.error) {
+      const e = res.data.error as string;
+      setErr(/Could not find the function|PGRST202|set_underlight/i.test(e) ? t("underlightNeedMigration") : e);
+      return;
+    }
+    await refreshLeaderPhoto(leader.slug);
+    await loadWithUnder();
+    setMsg(t("underlightRemoved"));
+  };
+
+  return (
+    <div>
+      <p style={{ fontSize: 14, color: "#374151", lineHeight: 1.6, margin: "0 0 12px" }}>{t("underlightIntro")}</p>
+      <input
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder={t("underlightSearch")}
+        style={{ display: "block", width: "100%", boxSizing: "border-box", marginBottom: 8, padding: "8px 12px", border: "1px solid #d1d5db", borderRadius: 8, fontSize: 14 }}
+      />
+      {matches.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 12 }}>
+          {matches.map((l) => (
+            <button
+              key={l.slug}
+              onClick={() => pick(l.slug)}
+              style={{ textAlign: "left", padding: "8px 12px", borderRadius: 8, border: slug === l.slug ? "2px solid #111827" : "1px solid #e5e7eb", background: slug === l.slug ? "#f9fafb" : "#fff", cursor: "pointer", fontSize: 14 }}
+            >
+              {leaderName(l, lang)} · {l.roleEn}
+            </button>
+          ))}
+        </div>
+      )}
+      {!leader && <p style={{ fontSize: 14, color: "#6b7280" }}>{t("underlightPickLeader")}</p>}
+      {leader && (
+        <div style={{ border: "1px solid #e5e7eb", borderRadius: 12, padding: 16 }}>
+          <div style={{ fontSize: 16, fontWeight: 700, color: "#10233f", marginBottom: 4 }}>
+            {leaderName(leader, lang)} · {leader.roleEn}
+          </div>
+          {!hasPortrait && (
+            <p style={{ fontSize: 13, color: "#92400e", background: "#fef3c7", borderRadius: 8, padding: "8px 12px", margin: "8px 0" }}>
+              {t("underlightNoPortrait")}
+            </p>
+          )}
+          <div style={{ fontSize: 13, color: "#6b7280", marginBottom: 8 }}>{t("underlightCurrent")}</div>
+          {current ? (
+            <img src={current} alt="" style={{ width: 150, aspectRatio: "3 / 4", objectFit: "cover", borderRadius: 8, display: "block", marginBottom: 12 }} />
+          ) : (
+            <p style={{ fontSize: 14, color: "#6b7280", margin: "0 0 12px" }}>{t("underlightNone")}</p>
+          )}
+          <label style={{ display: "block", fontSize: 14, fontWeight: 600, marginBottom: 6 }}>{t("underlightChooseFile")}</label>
+          <input
+            type="file"
+            accept="image/jpeg,.jpg,.jpeg"
+            onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+            style={{ display: "block", marginBottom: 8, fontSize: 14 }}
+          />
+          {preview && (
+            <img src={preview} alt="" style={{ width: 150, aspectRatio: "3 / 4", objectFit: "cover", borderRadius: 8, display: "block", marginBottom: 12 }} />
+          )}
+          {fileName && <p style={{ fontSize: 13, color: "#6b7280", margin: "0 0 12px" }}>{fileName}{dims ? ` · ${dims.w}×${dims.h}` : ""}</p>}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              onClick={doUpload}
+              disabled={busy || !file}
+              style={{ padding: "10px 22px", borderRadius: 999, border: "none", background: busy || !file ? "#9ca3af" : "#111827", color: "#fff", fontWeight: 700, fontSize: 14, cursor: busy || !file ? "default" : "pointer" }}
+            >
+              {t("underlightUpload")}
+            </button>
+            {current && (
+              <button
+                onClick={doRemove}
+                disabled={busy}
+                style={{ padding: "10px 22px", borderRadius: 999, border: "1px solid #dc2626", background: "#fff", color: "#dc2626", fontWeight: 700, fontSize: 14, cursor: "pointer" }}
+              >
+                {t("underlightRemove")}
+              </button>
+            )}
+          </div>
+          {err && <p style={{ fontSize: 14, color: "#dc2626", margin: "12px 0 0" }}>{err}</p>}
+          {msg && <p style={{ fontSize: 14, color: "#15803d", margin: "12px 0 0" }}>✓ {msg}</p>}
+        </div>
+      )}
+      {withUnder.length > 0 && (
+        <div style={{ marginTop: 16 }}>
+          <h2 style={{ fontSize: 14, fontWeight: 700, color: "#10233f", margin: "0 0 8px" }}>{t("underlightHasList")} ({withUnder.length})</h2>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {withUnder.map((w) => {
+              const l = leaders.find((x) => x.slug === w.slug);
+              return (
+                <button
+                  key={w.slug}
+                  onClick={() => pick(w.slug)}
+                  style={{ padding: "6px 12px", borderRadius: 999, border: "1px solid #e5e7eb", background: slug === w.slug ? "#111827" : "#fff", color: slug === w.slug ? "#fff" : "#111827", cursor: "pointer", fontSize: 13 }}
+                >
+                  {l ? leaderName(l, lang) : w.slug}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function unwrapList<T>(res: { ok: boolean; data?: unknown; error?: string }): { items: T[]; error: string | null } {
   if (!res.ok) return { items: [], error: res.error ?? "Request failed." };
   const d = res.data as unknown;
@@ -788,7 +1061,7 @@ const MIGRATION_ERROR =
   /list_portrait_suggestions|list_figure_nominations|list_reports|list_banned_devices|list_revoked_accounts|list_activity|list_collapsed_reasons|does not exist|Could not find the function|PGRST202/i;
 
 export default function AdminPage() {
-  const { t, user, loadDbLeaders } = useApp();
+  const { t, user, loadDbLeaders, allLeaders, leaderPhotos, refreshLeaderPhoto } = useApp();
   const [tab, setTab] = useState<Tab>("portraits");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
@@ -887,7 +1160,7 @@ export default function AdminPage() {
   const queueItems = tab === "portraits" ? portraits : nominations;
 
   const tabLabel = (tb: Tab) =>
-    tb === "portraits" ? t("adminPortraits") : tb === "nominations" ? t("adminNominations") : tb === "reports" ? t("adminReports") : tb === "bans" ? t("adminBans") : tb === "reviews" ? t("adminReviews") : t("adminActivity");
+    tb === "portraits" ? t("adminPortraits") : tb === "nominations" ? t("adminNominations") : tb === "reports" ? t("adminReports") : tb === "bans" ? t("adminBans") : tb === "reviews" ? t("adminReviews") : tb === "underlight" ? t("adminUnderlight") : t("adminActivity");
   const statusLabel = (st: StatusFilter) =>
     st === "all" ? t("adminAll") : st === "pending" ? t("reviewPending") : st === "approved" ? t("reviewApproved") : t("reviewRejected");
 
@@ -924,7 +1197,7 @@ export default function AdminPage() {
             ))}
           </div>
           <div style={{ display: "flex", gap: 6, marginBottom: 12, flexWrap: "wrap" }}>
-            {(["portraits", "nominations", "reports", "bans", "activity", "reviews"] as const).map((tb) => (
+            {(["portraits", "nominations", "reports", "bans", "activity", "reviews", "underlight"] as const).map((tb) => (
               <button
                 key={tb}
                 onClick={() => setTab(tb)}
@@ -1053,6 +1326,7 @@ export default function AdminPage() {
                 )}
               </>
             )}
+            {tab === "underlight" && <UnderlightTab />}
           </div>
         </>
       )}

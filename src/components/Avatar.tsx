@@ -333,11 +333,16 @@ function StageLight({ posShare, totalVotes, hideCyan }: { posShare?: number; tot
 
 export function LeaderPhoto({
   name, nameZh, lang, photoFile, grade, posShare, totalVotes, imgWidth = 250,
-  contributeTip, onContribute, slug,
+  contributeTip, onContribute, slug, underlightUrl,
 }: {
   name: string; nameZh: string; lang: string; photoFile?: string;
   grade?: string; posShare?: number; totalVotes?: number; imgWidth?: number;
   contributeTip?: string; onContribute?: () => void; slug?: string;
+  /** Owner-uploaded underlight URL from the leaders row (migration 0015).
+      When set, it is the under layer and the normal portrait is the top
+      layer — same cross-fade as the static pairs, no code change needed
+      to add a new leader. */
+  underlightUrl?: string | null;
 }) {
   // Vertical portrait card photo (Muse v74 homepage / detail left
   // column): 3:4 portrait, full card width, Wikimedia thumb,
@@ -351,13 +356,20 @@ export function LeaderPhoto({
   // the more negative the share, the more the underlight photo shows
   // through. At a positive share the normal portrait is fully opaque
   // and the underlight photo is invisible.
-  const pair = slug ? UNDERLIGHT[slug] : undefined;
-  const cyan = pair ? Math.max(0, -lightLean(posShare, totalVotes)) : 0;
+  // Pair source (Li, 2026-12-07): the static map first (Warren,
+  // Sanders, Omar — shipped as files); otherwise the owner-uploaded URL
+  // from the leaders row, paired with the leader's normal portrait.
+  // Without a normal portrait there is nothing to cross-fade from, so
+  // an underlight alone never renders.
   const src = photoFile
     ? photoFile.startsWith("http")
       ? photoFile // Supabase Storage URL for a locally uploaded portrait (Li, 2026-12-06)
       : `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(photoFile)}?width=${imgWidth}`
     : undefined;
+  const pair = slug
+    ? UNDERLIGHT[slug] ?? (underlightUrl && src ? { normal: src, under: underlightUrl } : undefined)
+    : undefined;
+  const cyan = pair ? Math.max(0, -lightLean(posShare, totalVotes)) : 0;
   const gradeColor: Record<string, string> = { S: "#d4af37", A: "#c0c0c0", B: "#cd7f32", C: "#9ca3af", "?": "#9ca3af" };
   return (
     <span style={{ position: "relative", display: "block", width: "100%", aspectRatio: "3 / 4", borderRadius: 8, overflow: "hidden", background: "#e5e7eb" }}>

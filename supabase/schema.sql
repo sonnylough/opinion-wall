@@ -31,6 +31,7 @@ create table if not exists leaders (
   photo_url text,
   photo_license text,                       -- Public domain | CC0 | CC BY | CC BY-SA | AI-generated
   photo_contributor text,                   -- display name of the portrait contributor (AI portraits: shown on the leader page)
+  underlight_url text,                      -- owner-uploaded bottom-lit "negative" portrait (migration 0015); NULL = CSS underlight instead
   org boolean not null default false,
   created_at timestamptz not null default now()
 );
@@ -1060,6 +1061,25 @@ begin
 end;
 $$;
 
+-- RPC: set_underlight — owner-only (migration 0015). Set or clear a
+-- leader's bottom-lit "negative" portrait URL (NULL/empty clears it).
+-- No AI review: the owner uploads it himself.
+create or replace function public.set_underlight(p_leader_slug text, p_underlight_url text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_uid uuid; v_leader uuid;
+begin
+  v_uid := auth.uid();
+  if v_uid is null or not is_owner(v_uid) then
+    return jsonb_build_object('error', 'Only the site owner can set underlight photos.');
+  end if;
+  select id into v_leader from leaders where slug = p_leader_slug;
+  if v_leader is null then return jsonb_build_object('error', 'Leader not found.'); end if;
+  update leaders set underlight_url = nullif(trim(coalesce(p_underlight_url, '')), '')
+  where id = v_leader;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
 -- ============================================================================
 -- RPC: redeem_pro — 100 points = 30 days of Pro. Points are spent
 -- (a -100 ledger entry), pro_until extends 30 days from now or from the
@@ -1110,6 +1130,7 @@ grant execute on function public.review_nomination(uuid, boolean, text) to authe
 grant execute on function public.suggest_portrait(text, text, text, text) to authenticated;
 grant execute on function public.approve_portrait(uuid, boolean) to authenticated;
 grant execute on function public.revoke_portrait(text) to authenticated;
+grant execute on function public.set_underlight(text, text) to authenticated;
 grant execute on function public.redeem_pro() to authenticated;
 
 -- Table grants (fix 2026-12-06: without these, PostgREST returns

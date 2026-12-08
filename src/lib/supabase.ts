@@ -377,6 +377,18 @@ export function revokePortrait(leaderSlug: string) {
 }
 
 /**
+ * Owner-only: set or clear a leader's underlight ("negative" portrait)
+ * URL (migration 0015). Pass null/empty to clear it. The /admin
+ * Underlight tab is the only caller; the RPC enforces owner server-side.
+ */
+export function setUnderlight(leaderSlug: string, underlightUrl: string | null) {
+  return callRpc<{ ok?: boolean; error?: string }>("set_underlight", {
+    p_leader_slug: leaderSlug,
+    p_underlight_url: underlightUrl ?? null,
+  });
+}
+
+/**
  * Owner-only: community reports, one row per reported reason
  * (migration 0011). Already-hidden reasons are excluded server-side.
  * The RPC returns a JSONB array on success, or { error } when the

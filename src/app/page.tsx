@@ -57,7 +57,7 @@ function LeaderCard({ leader, pos, neg, sort }: { leader: Leader; pos: number; n
       href={`/leader/${leader.slug}/`}
       style={{ textDecoration: "none", color: "inherit", background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, overflow: "hidden", display: "block" }}
     >
-      <LeaderPhoto slug={leader.slug} name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={photoFile} grade={grade} posShare={share} totalVotes={total} contributeTip={t("contributePortraitTip")} />
+      <LeaderPhoto slug={leader.slug} name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={photoFile} underlightUrl={db?.underlightUrl ?? null} grade={grade} posShare={share} totalVotes={total} contributeTip={t("contributePortraitTip")} />
       <div style={{ padding: "8px 8px 10px" }}>
         <div
           className="ow-serif"

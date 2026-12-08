@@ -202,8 +202,8 @@ type Ctx = {
   pointsEvents: PointsEvent[];
   loadLeaderData: (slug: string) => Promise<void>;
   leaderDbReady: Record<string, boolean>;
-  /** DB portrait per leader slug (photo_url / photo_license / photo_contributor from the leaders row). Only AI-generated portraits are displayed from it. */
-  leaderPhotos: Record<string, { photoUrl: string | null; photoLicense: string | null; photoContributor: string | null }>;
+  /** DB portrait per leader slug (photo_url / photo_license / photo_contributor from the leaders row). Only AI-generated portraits are displayed from it. underlightUrl is the owner-uploaded bottom-lit "negative" portrait (migration 0015); NULL = CSS underlight instead. */
+  leaderPhotos: Record<string, { photoUrl: string | null; photoLicense: string | null; photoContributor: string | null; underlightUrl: string | null }>;
   /** Live vote units per leader slug (homepage board). Empty = no votes. */
   boardCounts: Record<string, BoardCount>;
   loadBoardCounts: () => Promise<void>;
@@ -213,6 +213,8 @@ type Ctx = {
       pages (Li, 2026-12-07: approved Metsola portrait was missing from
       the homepage). Slugs already fetched are skipped. */
   loadLeaderPhotos: (slugs: string[]) => Promise<void>;
+  /** Re-fetch one leader's photo record after the owner changes it in /admin. */
+  refreshLeaderPhoto: (slug: string) => Promise<void>;
   /**
    * Merged roster (Li, 2026-12-07): the static seed roster PLUS any
    * leaders added from the site (admin add / approve-and-add /
@@ -277,7 +279,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [pointsEvents, setPointsEvents] = useState<PointsEvent[]>([]);
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const [leaderDbReady, setLeaderDbReady] = useState<Record<string, boolean>>({});
-  const [leaderPhotos, setLeaderPhotos] = useState<Record<string, { photoUrl: string | null; photoLicense: string | null; photoContributor: string | null }>>({});
+  const [leaderPhotos, setLeaderPhotos] = useState<Record<string, { photoUrl: string | null; photoLicense: string | null; photoContributor: string | null; underlightUrl: string | null }>>({});
   /** DB leaders table, fetched once on app init (Li, 2026-12-07:
    * the directory no longer lives only in leaders.ts — leaders
    * added from /admin or by auto-review live in the DB). Empty /
@@ -539,7 +541,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     missing.forEach((s) => leaderPhotosFetched.current.add(s));
     const { data: rows } = await supabase
       .from("leaders")
-      .select("slug, photo_url, photo_license, photo_contributor")
+      .select("slug, photo_url, photo_license, photo_contributor, underlight_url")
       .in("slug", missing);
     if (!rows) return;
     setLeaderPhotos((m) => {
@@ -549,11 +551,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           photoUrl: (r.photo_url as string | null) ?? null,
           photoLicense: (r.photo_license as string | null) ?? null,
           photoContributor: (r.photo_contributor as string | null) ?? null,
+          underlightUrl: (r.underlight_url as string | null) ?? null,
         };
       }
       return next;
     });
   }, []);
+
+  /** Re-fetch one leader's photo record (photo + underlight) after the
+      owner changes it in /admin: loadLeaderPhotos skips already-fetched
+      slugs, so clear the flag first. */
+  const refreshLeaderPhoto = useCallback(async (slug: string) => {
+    leaderPhotosFetched.current.delete(slug);
+    await loadLeaderPhotos([slug]);
+  }, [loadLeaderPhotos]);
 
   /** DB-driven roster (Li, 2026-12-07): fetch the whole leaders
    * table once; static rows are seeded into it too, so the merged
@@ -604,7 +615,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     loadedLeaders.current.add(slug);
     const deviceHash = getDeviceHash();
     const { data: leaderRow } = await supabase
-      .from("leaders").select("id, photo_url, photo_license, photo_contributor").eq("slug", slug).maybeSingle();
+      .from("leaders").select("id, photo_url, photo_license, photo_contributor, underlight_url").eq("slug", slug).maybeSingle();
     if (!leaderRow) {
       // Seed not run yet for this leader: wall stays empty, honestly.
       setLeaderDbReady((m) => ({ ...m, [slug]: false }));
@@ -617,6 +628,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         photoUrl: (leaderRow.photo_url as string | null) ?? null,
         photoLicense: (leaderRow.photo_license as string | null) ?? null,
         photoContributor: (leaderRow.photo_contributor as string | null) ?? null,
+        underlightUrl: (leaderRow.underlight_url as string | null) ?? null,
       },
     }));
     setLeaderDbReady((m) => ({ ...m, [slug]: true }));
@@ -1223,7 +1235,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     register, login, logout,
     posts, myPosts, rebuttals, tags, pointsEvents,
     loadLeaderData, leaderDbReady, leaderPhotos,
-    boardCounts, loadBoardCounts, loadLeaderPhotos,
+    boardCounts, loadBoardCounts, loadLeaderPhotos, refreshLeaderPhoto,
     allLeaders, loadDbLeaders,
     submitPost, vote, addRebuttalTo, reportPost,
     editPost, deletePost,
