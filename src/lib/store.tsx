@@ -290,7 +290,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [boardCounts, setBoardCounts] = useState<Record<string, BoardCount>>({});
   const boardCountsInflight = useRef<Promise<void> | null>(null);
   const leaderIds = useRef<Record<string, string>>({});
-  const loadedLeaders = useRef<Set<string>>(new Set());
+  // In-flight dedup only (Li, 2026-12-08): leader wall data is re-fetched
+  // on every detail-page mount, never cached for the session. The old
+  // loadedLeaders Set froze a leader's votes at first visit, so the
+  // detail page could show 0 votes (no lighting) while the homepage
+  // board — re-fetched on every mount — showed the current negative
+  // filter (Metsola, 2026-12-08).
+  const leaderDataInflight = useRef<Map<string, Promise<void>>>(new Map());
 
   // --- language -----------------------------------------------------------
   useEffect(() => {
@@ -612,164 +618,169 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [loadDbLeaders]);
 
   const loadLeaderData = useCallback(async (slug: string) => {
-    if (!supabase || loadedLeaders.current.has(slug)) return;
-    loadedLeaders.current.add(slug);
-    const deviceHash = getDeviceHash();
-    const { data: leaderRow } = await supabase
-      .from("leaders").select("id, photo_url, photo_license, photo_contributor, underlight_url").eq("slug", slug).maybeSingle();
-    if (!leaderRow) {
-      // Seed not run yet for this leader: wall stays empty, honestly.
-      setLeaderDbReady((m) => ({ ...m, [slug]: false }));
-      return;
-    }
-    leaderIds.current[slug] = leaderRow.id;
-    setLeaderPhotos((m) => ({
-      ...m,
-      [slug]: {
-        photoUrl: (leaderRow.photo_url as string | null) ?? null,
-        photoLicense: (leaderRow.photo_license as string | null) ?? null,
-        photoContributor: (leaderRow.photo_contributor as string | null) ?? null,
-        underlightUrl: (leaderRow.underlight_url as string | null) ?? null,
-      },
-    }));
-    setLeaderDbReady((m) => ({ ...m, [slug]: true }));
-    const leaderId = leaderRow.id as string;
-
-    // Wall query (Li, 2026-12-07): NO accounts() embed here. The anon
-    // role has no SELECT grant on accounts, so embedding it 403s the
-    // WHOLE query (42501) and the wall shows 0 posts to every logged-out
-    // visitor — while the posts sit in the DB as published. Display
-    // names are resolved below from the local session instead (own
-    // posts show your name, everyone else's shows "Member" — the embed
-    // never resolved other users' names anyway, accounts RLS is
-    // self-read only). Same for the rebuttals query below.
-    const { data: reasons } = await supabase
-      .from("reasons")
-      .select("*")
-      .eq("leader_id", leaderId)
-      .eq("status", "published")
-      .order("created_at", { ascending: false });
-    // Trojan Horse (Li, 2026-12-06): hidden posts (Wrong Stance
-    // re-review) are excluded here, client-side — filtering in the
-    // query would break on a DB that has not run migration 0006 yet.
-    const list = (reasons || []).filter((r) => !(r as { hidden?: boolean }).hidden);
-    const reasonIds = list.map((r) => r.id as string);
-
-    let endorseMap: Record<string, { likes: number; dislikes: number; myVote: 0 | 1 | -1 }> = {};
-    let rebuttalList: Rebuttal[] = [];
-    let tagList: TagItem[] = [];
-    if (reasonIds.length) {
-      const { data: ends } = await supabase
-        .from("endorsements")
-        .select("reason_id, dir, account_id, device_hash")
-        .in("reason_id", reasonIds);
-      for (const e of ends || []) {
-        const m = endorseMap[e.reason_id as string] ?? { likes: 0, dislikes: 0, myVote: 0 as 0 | 1 | -1 };
-        if (e.dir === 1) m.likes += 1; else m.dislikes += 1;
-        if ((user && e.account_id === user.id) || (!user && e.device_hash === deviceHash)) {
-          m.myVote = e.dir as 1 | -1;
-        }
-        endorseMap[e.reason_id as string] = m;
+    if (!supabase) return;
+    const inflight = leaderDataInflight.current.get(slug);
+    if (inflight) return inflight;
+    const p = (async () => {
+      const deviceHash = getDeviceHash();
+      const { data: leaderRow } = await supabase
+        .from("leaders").select("id, photo_url, photo_license, photo_contributor, underlight_url").eq("slug", slug).maybeSingle();
+      if (!leaderRow) {
+        // Seed not run yet for this leader: wall stays empty, honestly.
+        setLeaderDbReady((m) => ({ ...m, [slug]: false }));
+        return;
       }
-      const { data: rebs } = await supabase
-        .from("rebuttals")
-        .select("*")
-        .in("reason_id", reasonIds)
-        .order("created_at", { ascending: true });
-      rebuttalList = (rebs || []).map((r) => ({
-        id: r.id as string,
-        reasonId: r.reason_id as string,
-        kind: r.kind as "support" | "rebuttal",
-        text: r.text as string,
-        author: r.account_id
-          ? (user && r.account_id === user.id ? user.name : "Member")
-          : `Anonymous #${String(r.device_hash || "").replace(/[^a-zA-Z0-9]/g, "").slice(-4) || "0000"}`,
-        anonymous: !r.account_id,
-        createdAt: new Date(r.created_at as string).getTime(),
+      leaderIds.current[slug] = leaderRow.id;
+      setLeaderPhotos((m) => ({
+        ...m,
+        [slug]: {
+          photoUrl: (leaderRow.photo_url as string | null) ?? null,
+          photoLicense: (leaderRow.photo_license as string | null) ?? null,
+          photoContributor: (leaderRow.photo_contributor as string | null) ?? null,
+          underlightUrl: (leaderRow.underlight_url as string | null) ?? null,
+        },
       }));
-    }
-    const { data: tagRows } = await supabase
-      .from("tags")
-      .select("*")
-      .eq("leader_id", leaderId)
-      .order("created_at", { ascending: false });
-    if (tagRows?.length) {
-      const tagIds = tagRows.map((tg) => tg.id as string);
-      const { data: tvotes } = await supabase
-        .from("tag_votes")
-        .select("tag_id, account_id, device_hash")
-        .in("tag_id", tagIds);
-      const counts: Record<string, { votes: number; mine: boolean }> = {};
-      for (const v of tvotes || []) {
-        const c = counts[v.tag_id as string] ?? { votes: 0, mine: false };
-        c.votes += 1;
-        if ((user && v.account_id === user.id) || (!user && v.device_hash === deviceHash)) c.mine = true;
-        counts[v.tag_id as string] = c;
-      }
-      // Top 3 by votes earn the gold badge (and a tag needs 3 votes to light up).
-      tagList = [...tagRows]
-        .sort((a, b) => (counts[b.id as string]?.votes || 0) - (counts[a.id as string]?.votes || 0))
-        .map((tg, i) => {
-          const c = counts[tg.id as string] ?? { votes: 0, mine: false };
-          const label =
-            (tg.labels as Record<string, string>)?.[lang] ||
-            (tg.original_label as string);
-          return {
-            id: tg.id as string,
-            leaderSlug: slug,
-            label,
-            lang: tg.original_lang as string,
-            votes: c.votes,
-            votedByMe: c.mine,
-            gold: i < 3 && c.votes >= 3,
-          };
-        });
-    }
+      setLeaderDbReady((m) => ({ ...m, [slug]: true }));
+      const leaderId = leaderRow.id as string;
 
-    const mapped: Post[] = list.map((r) => {
-      const m = endorseMap[r.id as string] ?? { likes: 0, dislikes: 0, myVote: 0 as 0 | 1 | -1 };
-      // Anonymous author label: a display name typed in the composer is
-      // shown on this device's own posts only (device-local, see
-      // lib/device.ts); everyone else sees "Anonymous #tail".
-      const anonAuthor = (() => {
-        const tail = String(r.device_hash || "").replace(/[^a-zA-Z0-9]/g, "").slice(-4) || "0000";
-        if (!r.account_id && r.device_hash === deviceHash) {
-          const mine = getDisplayName();
-          if (mine) return mine;
+      // Wall query (Li, 2026-12-07): NO accounts() embed here. The anon
+      // role has no SELECT grant on accounts, so embedding it 403s the
+      // WHOLE query (42501) and the wall shows 0 posts to every logged-out
+      // visitor — while the posts sit in the DB as published. Display
+      // names are resolved below from the local session instead (own
+      // posts show your name, everyone else's shows "Member" — the embed
+      // never resolved other users' names anyway, accounts RLS is
+      // self-read only). Same for the rebuttals query below.
+      const { data: reasons } = await supabase
+        .from("reasons")
+        .select("*")
+        .eq("leader_id", leaderId)
+        .eq("status", "published")
+        .order("created_at", { ascending: false });
+      // Trojan Horse (Li, 2026-12-06): hidden posts (Wrong Stance
+      // re-review) are excluded here, client-side — filtering in the
+      // query would break on a DB that has not run migration 0006 yet.
+      const list = (reasons || []).filter((r) => !(r as { hidden?: boolean }).hidden);
+      const reasonIds = list.map((r) => r.id as string);
+
+      let endorseMap: Record<string, { likes: number; dislikes: number; myVote: 0 | 1 | -1 }> = {};
+      let rebuttalList: Rebuttal[] = [];
+      let tagList: TagItem[] = [];
+      if (reasonIds.length) {
+        const { data: ends } = await supabase
+          .from("endorsements")
+          .select("reason_id, dir, account_id, device_hash")
+          .in("reason_id", reasonIds);
+        for (const e of ends || []) {
+          const m = endorseMap[e.reason_id as string] ?? { likes: 0, dislikes: 0, myVote: 0 as 0 | 1 | -1 };
+          if (e.dir === 1) m.likes += 1; else m.dislikes += 1;
+          if ((user && e.account_id === user.id) || (!user && e.device_hash === deviceHash)) {
+            m.myVote = e.dir as 1 | -1;
+          }
+          endorseMap[e.reason_id as string] = m;
         }
-        return `Anonymous #${tail}`;
-      })();
-      return {
-        id: r.id as string,
-        leaderSlug: slug,
-        stance: r.stance as "positive" | "negative",
-        text: r.text as string,
-        author: r.account_id
-          ? (user && r.account_id === user.id ? user.name : "Member")
-          : anonAuthor,
-        anonymous: !r.account_id,
-        likes: m.likes,
-        dislikes: m.dislikes,
-        myVote: m.myVote,
-        createdAt: new Date(r.created_at as string).getTime(),
-        sourceUrl: (r.source_url as string) || undefined,
-        sourceRequested: !!(r as { source_requested?: boolean }).source_requested,
-        dims: Array.isArray((r as { dimensions?: unknown }).dimensions) && ((r as { dimensions: string[] }).dimensions.length > 0)
-          ? (r as { dimensions: string[] }).dimensions.filter((d): d is string => typeof d === "string")
-          : undefined,
-        rebuttingId: (r.rebutting_id as string) || undefined,
-        collapsed: !!(r as { collapsed?: boolean }).collapsed,
-        collapseLabel: ((r as { collapse_label?: string | null }).collapse_label ?? null) as CollapseLabel | null,
-        hidden: !!(r as { hidden?: boolean }).hidden,
-        editedAt: (r as { edited_at?: string | null }).edited_at ? new Date((r as { edited_at: string }).edited_at).getTime() : undefined,
-        isMine: (user && (r as { account_id?: string | null }).account_id === user.id) ||
-          (!user && !(r as { account_id?: string | null }).account_id && (r as { device_hash?: string | null }).device_hash === deviceHash),
-        rebuttingDeleted: !!(r as { rebutting_deleted?: boolean }).rebutting_deleted,
-      };
-    });
+        const { data: rebs } = await supabase
+          .from("rebuttals")
+          .select("*")
+          .in("reason_id", reasonIds)
+          .order("created_at", { ascending: true });
+        rebuttalList = (rebs || []).map((r) => ({
+          id: r.id as string,
+          reasonId: r.reason_id as string,
+          kind: r.kind as "support" | "rebuttal",
+          text: r.text as string,
+          author: r.account_id
+            ? (user && r.account_id === user.id ? user.name : "Member")
+            : `Anonymous #${String(r.device_hash || "").replace(/[^a-zA-Z0-9]/g, "").slice(-4) || "0000"}`,
+          anonymous: !r.account_id,
+          createdAt: new Date(r.created_at as string).getTime(),
+        }));
+      }
+      const { data: tagRows } = await supabase
+        .from("tags")
+        .select("*")
+        .eq("leader_id", leaderId)
+        .order("created_at", { ascending: false });
+      if (tagRows?.length) {
+        const tagIds = tagRows.map((tg) => tg.id as string);
+        const { data: tvotes } = await supabase
+          .from("tag_votes")
+          .select("tag_id, account_id, device_hash")
+          .in("tag_id", tagIds);
+        const counts: Record<string, { votes: number; mine: boolean }> = {};
+        for (const v of tvotes || []) {
+          const c = counts[v.tag_id as string] ?? { votes: 0, mine: false };
+          c.votes += 1;
+          if ((user && v.account_id === user.id) || (!user && v.device_hash === deviceHash)) c.mine = true;
+          counts[v.tag_id as string] = c;
+        }
+        // Top 3 by votes earn the gold badge (and a tag needs 3 votes to light up).
+        tagList = [...tagRows]
+          .sort((a, b) => (counts[b.id as string]?.votes || 0) - (counts[a.id as string]?.votes || 0))
+          .map((tg, i) => {
+            const c = counts[tg.id as string] ?? { votes: 0, mine: false };
+            const label =
+              (tg.labels as Record<string, string>)?.[lang] ||
+              (tg.original_label as string);
+            return {
+              id: tg.id as string,
+              leaderSlug: slug,
+              label,
+              lang: tg.original_lang as string,
+              votes: c.votes,
+              votedByMe: c.mine,
+              gold: i < 3 && c.votes >= 3,
+            };
+          });
+      }
+
+      const mapped: Post[] = list.map((r) => {
+        const m = endorseMap[r.id as string] ?? { likes: 0, dislikes: 0, myVote: 0 as 0 | 1 | -1 };
+        // Anonymous author label: a display name typed in the composer is
+        // shown on this device's own posts only (device-local, see
+        // lib/device.ts); everyone else sees "Anonymous #tail".
+        const anonAuthor = (() => {
+          const tail = String(r.device_hash || "").replace(/[^a-zA-Z0-9]/g, "").slice(-4) || "0000";
+          if (!r.account_id && r.device_hash === deviceHash) {
+            const mine = getDisplayName();
+            if (mine) return mine;
+          }
+          return `Anonymous #${tail}`;
+        })();
+        return {
+          id: r.id as string,
+          leaderSlug: slug,
+          stance: r.stance as "positive" | "negative",
+          text: r.text as string,
+          author: r.account_id
+            ? (user && r.account_id === user.id ? user.name : "Member")
+            : anonAuthor,
+          anonymous: !r.account_id,
+          likes: m.likes,
+          dislikes: m.dislikes,
+          myVote: m.myVote,
+          createdAt: new Date(r.created_at as string).getTime(),
+          sourceUrl: (r.source_url as string) || undefined,
+          sourceRequested: !!(r as { source_requested?: boolean }).source_requested,
+          dims: Array.isArray((r as { dimensions?: unknown }).dimensions) && ((r as { dimensions: string[] }).dimensions.length > 0)
+            ? (r as { dimensions: string[] }).dimensions.filter((d): d is string => typeof d === "string")
+            : undefined,
+          rebuttingId: (r.rebutting_id as string) || undefined,
+          collapsed: !!(r as { collapsed?: boolean }).collapsed,
+          collapseLabel: ((r as { collapse_label?: string | null }).collapse_label ?? null) as CollapseLabel | null,
+          hidden: !!(r as { hidden?: boolean }).hidden,
+          editedAt: (r as { edited_at?: string | null }).edited_at ? new Date((r as { edited_at: string }).edited_at).getTime() : undefined,
+          isMine: (user && (r as { account_id?: string | null }).account_id === user.id) ||
+            (!user && !(r as { account_id?: string | null }).account_id && (r as { device_hash?: string | null }).device_hash === deviceHash),
+          rebuttingDeleted: !!(r as { rebutting_deleted?: boolean }).rebutting_deleted,
+        };
+      });
     setPosts((prev) => [...prev.filter((p) => p.leaderSlug !== slug), ...mapped]);
     setRebuttals((prev) => [...prev.filter((r) => !reasonIds.includes(r.reasonId)), ...rebuttalList]);
     setTags((prev) => [...prev.filter((tg) => tg.leaderSlug !== slug), ...tagList]);
+    })();
+    leaderDataInflight.current.set(slug, p);
+    try { await p; } finally { leaderDataInflight.current.delete(slug); }
   }, [lang, user]);
 
   const loadMyPosts = useCallback(async () => {
