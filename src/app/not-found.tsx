@@ -22,7 +22,15 @@ export default function NotFound() {
   }, []);
 
   if (!checked) return null;
-  if (leaderSlug) return <DbLeaderFallback slug={leaderSlug} />;
+  // Same 1600px centered container as the static detail page
+  // (page.tsx). Without it, a DB-only leader's page renders
+  // full-width — the header/footer have their own caps, so the page
+  // looks broken (Li, 2026-12-07: Yao Huaming's page was very wide).
+  if (leaderSlug) return (
+    <div style={{ maxWidth: 1600, margin: "0 auto", padding: "24px 16px" }}>
+      <DbLeaderFallback slug={leaderSlug} />
+    </div>
+  );
   return (
     <div style={{ maxWidth: 1600, margin: "0 auto", padding: "60px 16px", textAlign: "center" }}>
       <h1 style={{ fontSize: 28, marginBottom: 8 }}>Page not found</h1>

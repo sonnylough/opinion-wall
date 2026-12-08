@@ -17,7 +17,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Leader, gradeFromVotes, shareFromVotes, scoreFromVotes, subdivisionOf, subdivName } from "@/data/leaders";
 import { useApp, leaderName, countryName, titleName, votesFromPosts, dimVotesFromPosts } from "@/lib/store";
-import { removeLeader } from "@/lib/supabase";
+import { removeLeader, translateRole } from "@/lib/supabase";
 import { LeaderPhoto, UserAvatar, GhostAvatar, FlagImg, DirectFlagImg } from "@/components/Avatar";
 import PostComposer, { RebuttalTarget } from "@/components/PostComposer";
 import PostEditForm from "@/components/PostEditForm";
@@ -34,6 +34,17 @@ export default function DetailClient({ leader }: { leader: Leader }) {
   const router = useRouter();
   const [translated, setTranslated] = useState<Record<string, boolean>>({});
   const [translateMsg, setTranslateMsg] = useState("");
+  // Bio (title line) translation (Li, 2026-12-07): the title is
+  // English for every non-Chinese UI language, so other languages get
+  // a 🌐 button that translates it into the current language (cached
+  // per leader per language, like post translation). Text map keyed
+  // `${slug}:${lang}`; the toggle flips back to the original.
+  const [titleTransText, setTitleTransText] = useState<Record<string, string>>({});
+  const [titleShowOrig, setTitleShowOrig] = useState(false);
+  const [titleTranslating, setTitleTranslating] = useState(false);
+  const [titleTransError, setTitleTransError] = useState("");
+  const titleTransKey = `${leader.slug}:${lang}`;
+  const titleNeedsTranslate = lang !== "en" && lang !== "zh-CN" && lang !== "zh-TW";
   const [reportMsg, setReportMsg] = useState("");
   const [voteMsg, setVoteMsg] = useState("");
   // Debate Plaza view (Muse v74): the View All button opens the plaza
@@ -159,6 +170,28 @@ export default function DetailClient({ leader }: { leader: Leader }) {
     const res = await translatePostText(postId);
     if (res.error) { setTranslateMsg(res.error); return; }
     setTranslated((m) => ({ ...m, [key]: true }));
+  };
+
+  // Bio (title line) translation (Li, 2026-12-07): translate the
+  // title as displayed into the current UI language. The source is
+  // the English title, or the original-language role when no English
+  // role exists yet (sparse figure — titleName already falls back to
+  // it). On failure the original stays and the error is shown once.
+  const doTranslateTitle = async () => {
+    setTitleTransError("");
+    if (titleTransText[titleTransKey]) { setTitleShowOrig((v) => !v); return; }
+    setTitleTranslating(true);
+    const source = titleName(leader, lang);
+    const sourceLang = leader.roleEn ? "en" : "zh-CN";
+    const res = await translateRole(leader.slug, source, sourceLang, lang);
+    setTitleTranslating(false);
+    if (!res.ok) { setTitleTransError(res.error); return; }
+    if (res.data?.error || !res.data?.text) {
+      setTitleTransError(res.data?.error || "Translation failed.");
+      return;
+    }
+    setTitleTransText((m) => ({ ...m, [titleTransKey]: res.data!.text! }));
+    setTitleShowOrig(false);
   };
 
   const doReport = async (postId: string) => {
@@ -579,7 +612,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
               wraps — the US flag + state/city flag stay on ONE line with
               the title (Li, 2026-12-06). */}
           <p style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "nowrap", margin: "6px 0", color: "#374151", fontSize: 14 }}>
-            <span style={{ whiteSpace: "nowrap" }}>{titleName(leader, lang)}</span>
+            <span style={{ whiteSpace: "nowrap" }}>{titleShowOrig || !titleTransText[titleTransKey] ? titleName(leader, lang) : titleTransText[titleTransKey]}</span>
             {/* Flags are filter buttons (Li, 2026-12-06): national flag ->
                 that country's politicians; state/city flag -> that
                 state/city's politicians. */}
@@ -598,7 +631,20 @@ export default function DetailClient({ leader }: { leader: Leader }) {
                 <DirectFlagImg src={subdiv.src} alt={subdiv.name} />
               </Link>
             ) : null}
+            {/* Bio translation (Li, 2026-12-07): the title is English
+                for every non-Chinese UI language — a 🌐 button
+                translates it into the current language (same
+                machinery as post translation). Chinese/English UI
+                already show the title in their own language. */}
+            {titleNeedsTranslate && (
+              <button onClick={() => void doTranslateTitle()} disabled={titleTranslating} style={{ ...miniBtn, flexShrink: 0 }}>
+                🌐 {titleTransText[titleTransKey] && !titleShowOrig ? t("showOriginal") : titleTranslating ? `${t("translate")}…` : t("translate")}
+              </button>
+            )}
           </p>
+          {titleTransError && (
+            <p style={{ fontSize: 12, color: "#b91c1c", margin: "0 0 6px" }}>{titleTransError}</p>
+          )}
           <a
             href={xHref}
             target="_blank"

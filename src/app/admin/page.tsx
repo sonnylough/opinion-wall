@@ -65,6 +65,7 @@ import {
   listUsers,
   adminSetUser,
   type AdminUser,
+  translateRole,
   supabase,
   reviewPortrait,
   listNominations,
@@ -376,6 +377,18 @@ function NominationCard({ n, onDone }: { n: Nomination; onDone: (msg: string) =>
     setOvCountry(details.country?.code || "");
     setOvRoleEn(details.roleEn || "");
     setOvSynced(true);
+    // Bio auto-translation (Li, 2026-12-07): a non-English figure
+    // whose role has no English version yet gets its role translated
+    // to English by the system — the owner still sees it in the
+    // editable field and can correct it before approving. Only fills
+    // the field if it is still empty when the translation lands.
+    if (!details.roleEn && details.roleZh && n.wikidata_id) {
+      void translateRole(n.wikidata_id, details.roleZh, "zh-CN", "en").then((res) => {
+        if (res.ok && res.data?.text) {
+          setOvRoleEn((cur) => (cur.trim() ? cur : res.data!.text!));
+        }
+      });
+    }
   }, [details, ovSynced]);
 
   // Wikidata-derived fields for the approve-and-add preview (Li,
@@ -599,6 +612,17 @@ function AddFigureForm({ onDone }: { onDone: (msg: string) => void }) {
     setOvNameEn(res.data.nameEn || "");
     setOvCountry(res.data.country?.code || "");
     setOvRoleEn(res.data.roleEn || "");
+    // Bio auto-translation (Li, 2026-12-07): same as the nomination
+    // card — a missing English role is translated by the system from
+    // the original-language role; the owner can correct it in the
+    // field before adding. Only fills if still empty on arrival.
+    if (!res.data.roleEn && res.data.roleZh) {
+      void translateRole(found.data.qid, res.data.roleZh, "zh-CN", "en").then((r) => {
+        if (r.ok && r.data?.text) {
+          setOvRoleEn((cur) => (cur.trim() ? cur : r.data!.text!));
+        }
+      });
+    }
   };
 
   const add = async () => {

@@ -154,8 +154,8 @@ create table if not exists reports (
 
 create table if not exists translations (
   id uuid primary key default gen_random_uuid(),
-  target_type text not null, -- 'reason' | 'rebuttal'
-  target_id uuid not null,
+  target_type text not null, -- 'reason' | 'rebuttal' | 'role'
+  target_id text not null, -- reason id (uuid text) | leader slug / QID for roles
   lang text not null,
   text text not null,
   created_at timestamptz not null default now(),

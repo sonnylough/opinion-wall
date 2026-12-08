@@ -652,6 +652,45 @@ export async function translateReason(
 }
 
 /**
+ * On-demand translation of a leader's bio (title line under the
+ * portrait), cached in the translations table (target_type 'role').
+ * targetId is the leader slug for display, or the Wikidata QID for
+ * the intake auto-translation (admin approve/add fills a missing
+ * English role). Same honest failure as translateReason: when the
+ * function is not deployed or has no key, the caller keeps the
+ * original text — translations are never invented client-side.
+ */
+export async function translateRole(
+  targetId: string,
+  text: string,
+  sourceLang: string,
+  lang: string,
+): Promise<RpcResult<{ text?: string; error?: string }>> {
+  const client = requireBackend();
+  // 1) Served from cache when a previous user already translated it.
+  const { data: cached } = await client
+    .from("translations")
+    .select("text")
+    .eq("target_type", "role")
+    .eq("target_id", targetId)
+    .eq("lang", lang)
+    .maybeSingle();
+  if (cached?.text) return { ok: true, data: { text: cached.text } };
+  // 2) Otherwise ask the translate Edge Function.
+  const { data, error } = await client.functions.invoke("translate", {
+    body: { target_type: "role", target_id: targetId, lang, text, source_lang: sourceLang },
+  });
+  if (error) {
+    return {
+      ok: false,
+      error:
+        "Translation service is not configured yet — the original text is shown above. No translation was invented.",
+    };
+  }
+  return { ok: true, data: data as { text?: string; error?: string } };
+}
+
+/**
  * AI moderation screen for a reason (layer 2, after the client keyword
  * screen in lib/moderation). Calls the `moderate` Edge Function
  * (see supabase/functions/moderate).

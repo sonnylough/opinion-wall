@@ -1274,7 +1274,12 @@ export function roleName(l: Leader, lang: LangCode): string {
 }
 // Detail-page title line (Muse v74): short office label + country,
 // e.g. "Head of state · United States" — never the full role string.
+// Sparse figure with no English role yet (Li, 2026-12-07 — Yao
+// Huaming): show the original-language role instead of the broken
+// " · Country" that displayTitleEn builds from an empty role; the
+// detail page's translate button translates it from there.
 export function titleName(l: Leader, lang: LangCode): string {
+  if (!l.roleEn && l.roleZh) return l.roleZh;
   if (lang === "zh-TW") return toTraditional(displayTitleZh(l));
   if (lang === "zh-CN") return displayTitleZh(l);
   return displayTitleEn(l);

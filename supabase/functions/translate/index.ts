@@ -1,8 +1,22 @@
 // Opinion Wall — translate Edge Function (Deno, Supabase).
-// On-demand translation of a reason into one of the 18 UI languages,
-// cached in the public.translations table so the same post is only
-// translated once. The original text is always kept and always shown
-// first; the translation is an extra, clearly-marked layer.
+// On-demand translation into one of the 18 UI languages, cached in
+// the public.translations table so the same text is only translated
+// once. The original text is always kept and always shown first; the
+// translation is an extra, clearly-marked layer.
+//
+// target_type "reason": a user post, fetched from the reasons table
+//   by target_id (reason uuid). Called from the browser via
+//   supabase.functions.invoke("translate",
+//   { body: { target_type: "reason", target_id, lang } }).
+// target_type "role": a leader's bio (title line under the portrait),
+//   translated from client-supplied text (the title as displayed — the
+//   English title, or the original-language role when no English role
+//   exists). Body: { target_type: "role", target_id (leader slug, or
+//   the Wikidata QID for the intake auto-translation), lang, text,
+//   source_lang }. Cached the same way, so each leader is translated
+//   once per language. (Li, 2026-12-07: non-English input must be
+//   auto-translated, and other UI languages show the bio translated
+//   into the current language.)
 //
 // NOT deployed by default and NOT connected in the static build.
 // Deploy (needs a Supabase project + an OpenAI key):
@@ -25,9 +39,9 @@ const cors = {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
-    const { target_type, target_id, lang } = await req.json();
-    if (target_type !== "reason" || !target_id || !lang) {
-      return json({ error: "target_type must be 'reason', with target_id and lang." }, 400);
+    const { target_type, target_id, lang, text, source_lang } = await req.json();
+    if ((target_type !== "reason" && target_type !== "role") || !target_id || !lang) {
+      return json({ error: "target_type must be 'reason' or 'role', with target_id and lang." }, 400);
     }
     const key = Deno.env.get("OPENAI_API_KEY") || "";
     if (!key) {
@@ -50,14 +64,31 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (cached?.text) return json({ text: cached.text });
 
-    const { data: reason, error } = await supabase
-      .from("reasons")
-      .select("text, original_lang")
-      .eq("id", target_id)
-      .single();
-    if (error || !reason) return json({ error: "Reason not found." }, 404);
-    if (reason.original_lang === lang) return json({ text: reason.text });
+    // Source text: reasons come from the DB; roles arrive with the
+    // request (the title as displayed — leaders may be static-only
+    // rows with no DB row to fetch).
+    let sourceText: string;
+    let sourceLang: string;
+    if (target_type === "reason") {
+      const { data: reason, error } = await supabase
+        .from("reasons")
+        .select("text, original_lang")
+        .eq("id", target_id)
+        .single();
+      if (error || !reason) return json({ error: "Reason not found." }, 404);
+      sourceText = reason.text;
+      sourceLang = reason.original_lang;
+    } else {
+      sourceText = String(text || "").trim();
+      sourceLang = String(source_lang || "en");
+      if (!sourceText) return json({ error: "A source text is required to translate a role." }, 400);
+    }
+    if (sourceLang === lang) return json({ text: sourceText });
 
+    const systemPrompt =
+      target_type === "role"
+        ? `Translate the following official job title into ${lang}. Keep proper names (person and place names) as-is, translate faithfully and briefly, return only the translation.`
+        : `Translate the following user post into ${lang}. Translate faithfully, keep names as-is, do not add commentary, do not soften or strengthen opinions. Return only the translation.`;
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -66,22 +97,21 @@ Deno.serve(async (req) => {
         messages: [
           {
             role: "system",
-            content:
-              `Translate the following user post into ${lang}. Translate faithfully, keep names as-is, do not add commentary, do not soften or strengthen opinions. Return only the translation.`,
+            content: systemPrompt,
           },
-          { role: "user", content: reason.text },
+          { role: "user", content: sourceText },
         ],
         temperature: 0,
       }),
     });
     if (!res.ok) return json({ error: "Translation provider failed." }, 502);
     const out = await res.json();
-    const text = (out.choices?.[0]?.message?.content || "").trim();
-    if (!text) return json({ error: "Empty translation." }, 502);
+    const outText = (out.choices?.[0]?.message?.content || "").trim();
+    if (!outText) return json({ error: "Empty translation." }, 502);
     await supabase.from("translations").upsert({
-      target_type, target_id, lang, text,
+      target_type, target_id, lang, text: outText,
     });
-    return json({ text });
+    return json({ text: outText });
   } catch (e) {
     return json({ error: String(e?.message || e) }, 500);
   }
