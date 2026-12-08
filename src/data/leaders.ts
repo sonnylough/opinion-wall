@@ -66,11 +66,12 @@ export function leaderFromDbRow(r: {
   };
 }
 
-export function gradeOf(l: Leader): "S" | "A" | "B" | "C" {
+export function gradeOf(l: Leader): "S" | "A+" | "A" | "B" | "C" {
   const total = l.pros + l.cons;
   if (total === 0) return "C";
   const share = l.pros / total;
-  if (share >= 0.8) return "S";
+  if (share >= 0.9) return "S";
+  if (share >= 0.8) return "A+";
   if (share >= 0.65) return "A";
   if (share >= 0.5) return "B";
   return "C";
@@ -97,7 +98,8 @@ export function gradeFromVotes(pos: number, neg: number): string {
   const total = pos + neg;
   if (total === 0) return "?";
   const share = pos / total;
-  if (share >= 0.8) return "S";
+  if (share >= 0.9) return "S";
+  if (share >= 0.8) return "A+";
   if (share >= 0.65) return "A";
   if (share >= 0.5) return "B";
   return "C";
