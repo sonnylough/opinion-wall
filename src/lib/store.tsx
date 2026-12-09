@@ -315,10 +315,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const t = useCallback((k: keyof Dict) => dict[k], [dict]);
 
   // --- profile ------------------------------------------------------------
+  // Guard against a stale async profile load restoring the user after
+  // logout: the DB fetch is async, so by the time it returns the user
+  // may have logged out. Only set state when the live session still
+  // belongs to this user.
   const loadProfile = useCallback(async (userId: string, email: string, displayName: string) => {
     if (!supabase) return null;
-    const { data } = await supabase.from("accounts").select("*").eq("id", userId).maybeSingle();
+    const client = supabase;
+    const sessionStillThisUser = async () => {
+      const { data: { session } } = await client.auth.getSession();
+      return !!session?.user && session.user.id === userId;
+    };
+    const { data } = await client.from("accounts").select("*").eq("id", userId).maybeSingle();
     if (data) {
+      if (!(await sessionStillThisUser())) return null;
       const acc: Account = {
         id: data.id, name: data.display_name, email: data.email,
         points: data.points ?? 0, nominations: data.nominations ?? 0,
@@ -331,11 +341,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return acc;
     }
     // First login after signup: create the profile row (id = auth user id).
-    const { data: inserted, error } = await supabase.from("accounts").upsert({
+    const { data: inserted, error } = await client.from("accounts").upsert({
       id: userId, email, display_name: displayName || email.split("@")[0],
       points: 0, nominations: 0, certified: false, xp: 0,
     }).select("*").single();
     if (error || !inserted) return null;
+    if (!(await sessionStillThisUser())) return null;
     const acc: Account = {
       id: inserted.id, name: inserted.display_name, email: inserted.email,
       points: 0, nominations: 0, certified: false, xp: 0,
