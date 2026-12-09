@@ -179,6 +179,10 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
   // button. The checkbox stays visible; "View rules" toggles the box
   // open. Nothing else in the composer order changes.
   const [showRules, setShowRules] = useState(false);
+  // Missing-items checklist is hidden by default (Li feedback,
+  // 2026-12-09, item 9): it only appears when the user taps the
+  // primary button while required items are incomplete.
+  const [showChecklist, setShowChecklist] = useState(false);
   // Source-type picker is hidden once a type was auto-detected from
   // the pasted link (Li feedback, 2026-12-09): the dropdown looked
   // like a required step. "change" reveals it again for manual
@@ -223,7 +227,6 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
 
   const isMember = !!user;
   const limit = charLimit();
-  const canPost = isMember || unlocked;
   const overLimit = text.length > limit;
 
   // Post-button gating (Li, 2026-12-06): the button stays grey and
@@ -577,57 +580,49 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
       {error && <p style={{ color: "#dc2626", fontSize: 13 }}>{error}</p>}
       {done && <p style={{ color: "#15803d", fontSize: 13 }}>{t("postedThanks")}</p>}
 
-      {!isMember && !canPost && (
-        <button
-          onClick={() => void watchAd()}
-          style={{ display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none", background: "#d97706", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 14 }}
-        >
-          {t("watchAdAnon")}
-        </button>
-      )}
-
-      {/* ONE post button for everyone (Li, 2026-12-06 — the green/red
-          pair was a logic bug: the stance is already picked by the
-          👍/👎 radio above, so two buttons that also pick the stance
-          are redundant and confusing — which one posts? The Muse v74
-          version has ONE button and this now matches it. The button
-          just posts with the stance in state: picked by the radio, or
-          forced to the opposite camp during a rebuttal.
-          Button color (Li, 2026-12-06): black #111827, always — the
-          green/red coloring is gone, the stance is shown by the radio
-          and the button text, not by the button color.
-          Anonymous users get the same single button — grey and locked
-          until the 15s ad is watched, then black and clickable. */}
+      {/* ONE primary button (Li feedback, 2026-12-09, item 8): anonymous
+          users get a single button that changes by state — orange
+          "Watch 15s Ad to Post Anonymously" before the ad (first click
+          starts the ad watch), green "Ad Watched — Post Your Opinion"
+          after it (click submits). Logged-in users keep the existing
+          single Post button. The button stays clickable when items are
+          incomplete so a tap reveals the checklist (item 9); the actual
+          submit is still gated on stance + reason + rules (+ ad for
+          anonymous), and submitWithStance refuses incomplete posts too,
+          so nothing can post early. */}
       {isMember ? (
         <button
-          onClick={() => void submit()}
-          disabled={!readyToPost || posting}
+          onClick={() => { if (!readyToPost) { setShowChecklist(true); return; } void submit(); }}
+          disabled={posting}
           aria-disabled={!readyToPost || posting}
           style={{ display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none", background: posting ? "#6b7280" : readyToPost ? "#111827" : "#9ca3af", color: "#fff", fontSize: 15, fontWeight: 700, cursor: posting ? "wait" : readyToPost ? "pointer" : "not-allowed", marginTop: 14 }}
         >
           {posting ? t("posting") : stance === null ? t("postNeutral") : stance === "positive" ? t("postPositive") : t("postNegative")}
         </button>
+      ) : !unlocked ? (
+        <button
+          onClick={() => { if (missing.length > 0) setShowChecklist(true); void watchAd(); }}
+          disabled={posting}
+          style={{ display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none", background: "#d97706", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 14 }}
+        >
+          {t("watchAdToPostBtn")}
+        </button>
       ) : (
         <button
-          onClick={() => void submit()}
-          disabled={!readyToPost || posting}
+          onClick={() => { if (!readyToPost) { setShowChecklist(true); return; } void submit(); }}
+          disabled={posting}
           aria-disabled={!readyToPost || posting}
-          style={{
-            display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none",
-            background: posting ? "#6b7280" : !readyToPost ? "#9ca3af" : "#111827",
-            color: "#fff", fontSize: 15, fontWeight: 700,
-            cursor: posting ? "wait" : readyToPost ? "pointer" : "not-allowed", marginTop: 14,
-          }}
+          style={{ display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none", background: posting ? "#6b7280" : readyToPost ? "#16a34a" : "#9ca3af", color: "#fff", fontSize: 15, fontWeight: 700, cursor: posting ? "wait" : readyToPost ? "pointer" : "not-allowed", marginTop: 14 }}
         >
-          <div>{posting ? t("posting") : stance === null ? t("postNeutral") : stance === "positive" ? t("postPositiveLocked") : t("postNegativeLocked")}</div>
-          {!canPost && <div style={{ fontSize: 12, fontWeight: 400, marginTop: 2 }}>{t("watchSubtext")}</div>}
+          {posting ? t("posting") : t("adWatchedPost")}
         </button>
       )}
 
-      {/* Missing-items checklist (Li, 2026-12-06): while anything is
-          missing, name each missing item clearly, one per line, so the
-          user knows exactly what to complete. Disappears when ready. */}
-      {missing.length > 0 && (
+      {/* Missing-items checklist (Li, 2026-12-06; hidden by default
+          Li feedback 2026-12-09, item 9): only shown after the user
+          taps the primary button while required items are incomplete.
+          Disappears once everything is complete. */}
+      {showChecklist && missing.length > 0 && (
         <div style={{ marginTop: 10, border: "1px solid #fde68a", background: "#fffbeb", borderRadius: 8, padding: "10px 12px", fontSize: 13, lineHeight: 1.7 }}>
           <div style={{ fontWeight: 700, marginBottom: 2 }}>{t("missingTitle")}</div>
           <ul style={{ margin: 0, paddingLeft: 18, color: "#374151" }}>
