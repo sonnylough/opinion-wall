@@ -400,11 +400,17 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
         rows={4}
         style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 8, border: stance === null ? "1px solid #d1d5db" : `2px solid ${stance === "positive" ? "#059669" : "#dc2626"}`, fontSize: 15, resize: "vertical" }}
       />
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12, color: "#6b7280", marginTop: 4 }}>
-        <span>{t("writeAnyLanguage")}</span>
-        <span style={{ color: overLimit ? "#dc2626" : "#6b7280", whiteSpace: "nowrap" }}>
+      {/* Hint + character count, stacked (Li, 2026-12-08 — on mobile the
+          old flex row squeezed the hint into a narrow column because the
+          nowrap character count took ~300px, so the paragraph wrapped to
+          1–2 words per line and ate a whole screen of scrolling. Now the
+          hint is a full-width paragraph and the count sits on its own
+          line, right-aligned. */}
+      <div style={{ fontSize: 12, color: "#6b7280", marginTop: 4 }}>
+        <div>{t("writeAnyLanguage")}</div>
+        <div style={{ textAlign: "right", color: overLimit ? "#dc2626" : "#6b7280", marginTop: 2 }}>
           {t("charsLeft").replace("{n}", String(limit - text.length))} · {(isMember ? t("memberLimit") : t("anonLimit")).replace("{n}", String(limit))}
-        </span>
+        </div>
       </div>
 
       <div style={{ marginTop: 12 }}>

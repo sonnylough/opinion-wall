@@ -210,8 +210,19 @@ export default function HomePage() {
   }, []);
 
   // Homepage title sizing (Muse v74): titleUnits counts capitals 0.66,
-  // other letters 0.49, spaces 0.27; size = clamp(9px, 96/units vw, 44px),
-  // with a one-time shrink guard if the loaded font overflows the column.
+  // other letters 0.49, spaces 0.27. The title must auto-fit the phone
+  // width (Li, 2026-12-08 — it overflowed the frame on mobile).
+  // Two causes fixed here:
+  //  1. The old formula sized from the VIEWPORT (96/units vw) but the
+  //     title sits in a container with 16px side padding, so on a phone
+  //     the base size was already wider than the container.
+  //  2. The shrink guard ran only once on mount / fonts.ready. Noto
+  //     Serif SC is a Google webfont that can finish AFTER fonts.ready
+  //     resolves, widening the text with no re-check.
+  // Now the size is computed from the actual container width
+  // (el.clientWidth) and the shrink measurement runs on mount, on
+  // fonts.ready, on every font load finishing, and on resize — so the
+  // title always fits its frame.
   const titleText = t("rankingTitle");
   const titleRef = useRef<HTMLHeadingElement | null>(null);
   const titleUnits = useMemo(() => {
@@ -227,23 +238,30 @@ export default function HomePage() {
   useLayoutEffect(() => {
     const el = titleRef.current;
     if (!el) return;
-    const compute = (shrink: boolean) => {
-      const vwPx = (96 / titleUnits) * window.innerWidth / 100;
-      const base = Math.min(44, Math.max(9, vwPx));
+    const fit = () => {
+      // Fit to the container (not the viewport): 96% of the available
+      // width divided by the estimated text width in em.
+      const base = Math.min(44, Math.max(9, (el.clientWidth * 0.96) / titleUnits));
       el.style.fontSize = `${base}px`;
-      if (shrink) {
-        const ratio = el.scrollWidth / el.clientWidth;
-        setTitlePx(ratio > 1 ? base / ratio : base);
-      } else {
-        setTitlePx(base);
-      }
+      // Measure the real rendered width (webfont metrics) and shrink
+      // if it still overflows. scrollWidth > clientWidth means overflow.
+      const ratio = el.scrollWidth / el.clientWidth;
+      const px = ratio > 1 ? Math.max(9, base / ratio) : base;
+      el.style.fontSize = `${px}px`;
+      setTitlePx(px);
     };
-    compute(true);
-    const onResize = () => compute(false);
+    fit();
+    const onResize = () => fit();
     window.addEventListener("resize", onResize);
     let cancelled = false;
-    document.fonts?.ready?.then(() => { if (!cancelled) compute(true); });
-    return () => { cancelled = true; window.removeEventListener("resize", onResize); };
+    document.fonts?.ready?.then(() => { if (!cancelled) fit(); });
+    const onFontsDone = () => { if (!cancelled) fit(); };
+    document.fonts?.addEventListener?.("loadingdone", onFontsDone);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("resize", onResize);
+      document.fonts?.removeEventListener?.("loadingdone", onFontsDone);
+    };
   }, [titleText, titleUnits]);
 
   // Merged roster (Li, 2026-12-07): static seed + DB-added leaders.
