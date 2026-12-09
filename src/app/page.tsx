@@ -20,13 +20,18 @@ import { CONTINENTS, CONTINENT_ZH } from "@/lib/i18n";
 import { LeaderPhoto, FlagImg } from "@/components/Avatar";
 import LeaderName from "@/components/LeaderName";
 import StanceIcon from "@/components/StanceIcon";
+import { taiwanBlackoutNow, isTaiwanLeader } from "@/lib/blackout";
 
 const PAGE = 20;
 
 type SortMode = "heat" | "positive" | "default";
 
-function LeaderCard({ leader, pos, neg, sort }: { leader: Leader; pos: number; neg: number; sort: SortMode }) {
+function LeaderCard({ leader, pos, neg, sort, blackout }: { leader: Leader; pos: number; neg: number; sort: SortMode; blackout: boolean }) {
   const { t, lang, leaderPhotos } = useApp();
+  // Taiwan election blackout (Li, 2026-12-09): during the blackout the
+  // aggregated ratings for Republic of China (Taiwan) leaders are hidden
+  // — no positive share, score, grade or vote counts anywhere on the card.
+  const ratingHidden = blackout && isTaiwanLeader(leader.countryCode);
   // Approved DB portrait from the DB wins over the static seed photo —
   // any license, not only AI-generated (Li, 2026-12-07: an approved
   // PD/CC upload must show after approval, same rule as the detail page).
@@ -39,9 +44,13 @@ function LeaderCard({ leader, pos, neg, sort }: { leader: Leader; pos: number; n
   const signed = score > 0 ? `+${score}` : `${score}`;
   // Card metric follows the sort mode (Li, 2026-12-06): Heat highlights
   // total interactions, Positive share highlights the positive rate,
-  // Default shows the net Score.
-  const metric =
-    sort === "heat" ? (
+  // Default shows the net Score. During a Taiwan election blackout the
+  // metric is replaced by the blackout note (no numbers at all).
+  const metric = ratingHidden ? (
+    <div style={{ fontSize: 12, color: "#6b7280", fontWeight: 600, marginTop: 4 }}>
+      {t("blackoutNote")}
+    </div>
+  ) : sort === "heat" ? (
       <div style={{ fontSize: 13, color: "#dc2626", fontWeight: 600, marginTop: 4 }}>
         {t("heatValue").replace("{n}", String(total))}
       </div>
@@ -59,7 +68,7 @@ function LeaderCard({ leader, pos, neg, sort }: { leader: Leader; pos: number; n
       href={`/leader/${leader.slug}/`}
       style={{ textDecoration: "none", color: "inherit", background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, overflow: "hidden", display: "block" }}
     >
-      <LeaderPhoto slug={leader.slug} name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={photoFile} underlightUrl={db?.underlightUrl ?? null} grade={grade} posShare={share} totalVotes={total} contributeTip={t("contributePortraitTip")} />
+      <LeaderPhoto slug={leader.slug} name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={photoFile} underlightUrl={db?.underlightUrl ?? null} grade={grade} posShare={share} totalVotes={total} hideRating={ratingHidden} contributeTip={t("contributePortraitTip")} />
       <div style={{ padding: "8px 8px 10px" }}>
         <div
           className="ow-serif"
@@ -75,9 +84,11 @@ function LeaderCard({ leader, pos, neg, sort }: { leader: Leader; pos: number; n
           <span title={countryName(leader, lang)} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{countryName(leader, lang)}</span>
         </div>
         {metric}
-        <div style={{ fontSize: 12, color: "#9ca3af", marginTop: 2 }}>
-          {total === 0 ? t("noVotesYet") : `PROS ${share}% / CONS ${100 - share}% · ${total} ${t("votes")}`}
-        </div>
+        {!ratingHidden && (
+          <div style={{ fontSize: 12, color: "#9ca3af", marginTop: 2 }}>
+            {total === 0 ? t("noVotesYet") : `PROS ${share}% / CONS ${100 - share}% · ${total} ${t("votes")}`}
+          </div>
+        )}
       </div>
     </Link>
   );
@@ -160,6 +171,10 @@ function OrgEmblem({ code }: { code: string }) {
 
 export default function HomePage() {
   const { t, lang, boardCounts, loadBoardCounts, leaderPhotos, loadLeaderPhotos, allLeaders } = useApp();
+  // Taiwan election blackout (Li, 2026-12-09): computed once per render
+  // from the Taipei date (plus the ?tw-blackout=1 test override) and
+  // passed to every card + the sort, so no Taiwan ranking number leaks.
+  const blackout = taiwanBlackoutNow();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<{ type: "all" | "continent" | "country" | "org" | "state"; value: string } | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -332,11 +347,17 @@ export default function HomePage() {
     }
     const counts = boardCounts;
     const z = { pos: 0, neg: 0 };
+    // Taiwan election blackout (Li, 2026-12-09): a Taiwan leader's votes
+    // must not order the list either — in vote-based sorts their counts
+    // read as zero, so they keep their static board order instead of a
+    // ranking. Default (A–Z / Newest) never uses votes.
+    const countsFor = (l: Leader) =>
+      blackout && isTaiwanLeader(l.countryCode) ? z : (counts[l.slug] ?? z);
     if (sort === "heat") {
       // Heat = total interactions desc (pos + neg), then board order.
       return [...filtered].sort((a, b) => {
-        const ca = counts[a.slug] ?? z;
-        const cb = counts[b.slug] ?? z;
+        const ca = countsFor(a);
+        const cb = countsFor(b);
         return (cb.pos + cb.neg) - (ca.pos + ca.neg);
       });
     }
@@ -344,8 +365,8 @@ export default function HomePage() {
     // (share desc). No votes = 0 share, sinks last.
     const MIN_VOTES = 5;
     return [...filtered].sort((a, b) => {
-      const ca = counts[a.slug] ?? z;
-      const cb = counts[b.slug] ?? z;
+      const ca = countsFor(a);
+      const cb = countsFor(b);
       const ta = ca.pos + ca.neg;
       const tb = cb.pos + cb.neg;
       const ga = ta >= MIN_VOTES ? 0 : 1;
@@ -353,7 +374,7 @@ export default function HomePage() {
       if (ga !== gb) return ga - gb;
       return shareFromVotes(cb.pos, cb.neg) - shareFromVotes(ca.pos, ca.neg);
     });
-  }, [filtered, sort, boardCounts, defaultMode, leaderPhotos]);
+  }, [filtered, sort, boardCounts, defaultMode, leaderPhotos, blackout]);
 
   const visible = sorted.slice(0, shown);
 
@@ -522,7 +543,7 @@ export default function HomePage() {
       <div className="ow-board">
         {visible.map((l) => {
           const c = boardCounts[l.slug] ?? { pos: 0, neg: 0 };
-          return <LeaderCard key={l.slug} leader={l} pos={c.pos} neg={c.neg} sort={sort} />;
+          return <LeaderCard key={l.slug} leader={l} pos={c.pos} neg={c.neg} sort={sort} blackout={blackout} />;
         })}
         {filter?.type === "country" && sorted.length <= shown && (
           <NominateTile countryCode={filter.value} />

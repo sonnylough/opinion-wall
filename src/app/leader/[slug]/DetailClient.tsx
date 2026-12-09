@@ -27,6 +27,7 @@ import Tags from "@/components/Tags";
 import StanceIcon from "@/components/StanceIcon";
 import RebuttalThread from "@/components/RebuttalThread";
 import { SHOW_PAID_SURFACES } from "@/lib/payments";
+import { taiwanBlackoutNow, isTaiwanLeader } from "@/lib/blackout";
 
 const WALL_PAGE = 10;
 
@@ -107,6 +108,11 @@ export default function DetailClient({ leader }: { leader: Leader }) {
       ? `/?org=${encodeURIComponent(leader.countryEn)}`
       : `/?country=${leader.countryCode}`;
   const score = scoreFromVotes(pos, neg);
+  // Taiwan election blackout (Li, 2026-12-09): during the blackout the
+  // aggregated ratings for Republic of China (Taiwan) leaders are hidden
+  // — PROS/CONS bar, grade, radar, wall counts. Individual posts stay.
+  const blackout = taiwanBlackoutNow();
+  const ratingHidden = blackout && isTaiwanLeader(leader.countryCode);
   // Posts are ordered by like count, most-liked first (Li, 2026-12-06) —
   // ties fall back to newest first. Applies to both the detail walls and
   // the Debate Plaza, which share these lists.
@@ -471,8 +477,8 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           borderBottom: "1px solid #e5e7eb",
         }}>
           {side === "positive"
-            ? (<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><StanceIcon stance="positive" size={28} /> {t("wallPositive").replace("{n}", String(pros.length))}</span>)
-            : (<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><StanceIcon stance="negative" size={28} /> {t("wallNegative").replace("{n}", String(cons.length))}</span>)}
+            ? (<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><StanceIcon stance="positive" size={28} /> {ratingHidden ? t("pros") : t("wallPositive").replace("{n}", String(pros.length))}</span>)
+            : (<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><StanceIcon stance="negative" size={28} /> {ratingHidden ? t("cons") : t("wallNegative").replace("{n}", String(cons.length))}</span>)}
         </div>
         {filterActive && (
           <button
@@ -533,6 +539,15 @@ export default function DetailClient({ leader }: { leader: Leader }) {
     </div>
   );
 
+  // Taiwan election blackout banner (Li, 2026-12-09): replaces the
+  // PROS/CONS bar (detail + Debate Plaza) for Taiwan leaders during the
+  // blackout. The walls and composer below stay usable.
+  const blackoutBannerEl = (
+    <div style={{ border: "1px solid #e5e7eb", borderRadius: 12, overflow: "hidden", background: "#fff", padding: "14px 16px", fontSize: 13, lineHeight: 1.6, color: "#4b5563" }}>
+      {t("blackoutBanner")}
+    </div>
+  );
+
   // Debate Plaza (Muse v74, in-place state, no route): opened by the
   // View All button. Green/red bar + center rating on top, then the
   // two-column arena — supporters left, opponents right — with a red
@@ -556,7 +571,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           <h1 style={{ fontFamily: "'Noto Serif SC', 'Songti SC', 'SimSun', serif", fontSize: 24, fontWeight: 900, margin: 0, color: "#10233f" }}>{t("debatePlaza")}</h1>
           <span style={{ fontSize: 13, color: "#6b7280" }}>{t("postsInTotal").replace("{n}", String(totalPosts))}</span>
         </div>
-        <div style={{ marginTop: 16 }}>{prosConsBar}</div>
+        <div style={{ marginTop: 16 }}>{ratingHidden ? blackoutBannerEl : prosConsBar}</div>
         {deleteMsg && (
           <p style={{ fontSize: 14, color: "#15803d", background: "#dcfce7", borderRadius: 8, padding: "8px 12px", margin: "12px 0 0" }}>
             ✓ {deleteMsg}
@@ -600,7 +615,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
       <div style={{ display: "flex", gap: 24, alignItems: "flex-start", flexWrap: "wrap" }}>
         {/* LEFT column: photo, identity, radar, tags */}
         <div style={{ flex: "0 1 300px", minWidth: 260, maxWidth: "100%" }}>
-          <LeaderPhoto slug={leader.slug} name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={displayPhotoFile} underlightUrl={dbPhoto?.underlightUrl ?? null} grade={grade} posShare={share} totalVotes={total} imgWidth={960} contributeTip={t("contributePortraitTip")} onContribute={() => router.push(`/upload-portrait?leader=${leader.slug}`)} />
+          <LeaderPhoto slug={leader.slug} name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={displayPhotoFile} underlightUrl={dbPhoto?.underlightUrl ?? null} grade={grade} posShare={share} totalVotes={total} hideRating={ratingHidden} imgWidth={960} contributeTip={t("contributePortraitTip")} onContribute={() => router.push(`/upload-portrait?leader=${leader.slug}`)} />
           {showDbPhoto && dbPhoto!.photoContributor && (
             <p style={{ fontSize: 13, color: "#6b7280", margin: "8px 0 0" }}>
               {(dbPhoto!.photoLicense === "AI-generated" ? t("aiPortraitBy") : t("portraitBy")).replace("{name}", dbPhoto!.photoContributor)}
@@ -704,13 +719,15 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           )}
 
 
-          <div style={{ border: "1px solid #e5e7eb", borderRadius: 12, background: "#fff", padding: 12, marginTop: 16 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 4, flexWrap: "wrap" }}>
-              <b style={{ color: "#10233f", fontSize: 14, whiteSpace: "nowrap" }}>{t("radarTitle")}</b>
-              <span style={{ fontSize: 11, color: "#6b7280", whiteSpace: "nowrap" }}>{t("radarNeutral")}</span>
+          {!ratingHidden && (
+            <div style={{ border: "1px solid #e5e7eb", borderRadius: 12, background: "#fff", padding: 12, marginTop: 16 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 4, flexWrap: "wrap" }}>
+                <b style={{ color: "#10233f", fontSize: 14, whiteSpace: "nowrap" }}>{t("radarTitle")}</b>
+                <span style={{ fontSize: 11, color: "#6b7280", whiteSpace: "nowrap" }}>{t("radarNeutral")}</span>
+              </div>
+              <RadarChart positive={pos} negative={neg} dimVotes={dimVotes} />
             </div>
-            <RadarChart positive={pos} negative={neg} dimVotes={dimVotes} />
-          </div>
+          )}
 
           <div style={{ border: "1px solid #e5e7eb", borderRadius: 12, background: "#fff", padding: 12, marginTop: 16 }}>
             <Tags leaderSlug={leader.slug} />
@@ -719,7 +736,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
 
         {/* RIGHT column: PROS/CONS bar, walls, View All, composer */}
         <div style={{ flex: "1 1 420px", minWidth: 0 }}>
-          {prosConsBar}
+          {ratingHidden ? blackoutBannerEl : prosConsBar}
 
           {SHOW_PAID_SURFACES && (
             <div style={{ marginTop: 16, border: "1px solid #e5e7eb", borderRadius: 10, padding: 14, background: "#f9fafb" }}>

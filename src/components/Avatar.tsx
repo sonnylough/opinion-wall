@@ -347,7 +347,7 @@ export function gradeBadgeSize(grade?: string): { size: number; fontSize: number
 
 export function LeaderPhoto({
   name, nameZh, lang, photoFile, grade, posShare, totalVotes, imgWidth = 250,
-  contributeTip, onContribute, slug, underlightUrl,
+  contributeTip, onContribute, slug, underlightUrl, hideRating,
 }: {
   name: string; nameZh: string; lang: string; photoFile?: string;
   grade?: string; posShare?: number; totalVotes?: number; imgWidth?: number;
@@ -357,7 +357,15 @@ export function LeaderPhoto({
       layer — same cross-fade as the static pairs, no code change needed
       to add a new leader. */
   underlightUrl?: string | null;
+  /** Taiwan election blackout (Li, 2026-12-09): when true, hide the
+      grade badge and neutralize the stage lighting (no positive/negative
+      lean), so the photo reveals no aggregated rating. */
+  hideRating?: boolean;
 }) {
+  // Effective rating values: during a blackout the photo is neutral
+  // (50% share, 0 votes => lean 0, no gold/cyan tint).
+  const effPosShare = hideRating ? 50 : posShare;
+  const effTotalVotes = hideRating ? 0 : totalVotes;
   // Vertical portrait card photo (Muse v74 homepage / detail left
   // column): 3:4 portrait, full card width, Wikimedia thumb,
   // initials fallback on failure, grade badge ("?" when no live votes)
@@ -423,7 +431,7 @@ export function LeaderPhoto({
   // A failed underlight drops the pair (plain photo + CSS underlight
   // instead) rather than blanking the portrait at a negative share.
   const effectivePair = pair && !underFailed ? pair : undefined;
-  const cyan = effectivePair ? Math.max(0, -lightLean(posShare, totalVotes)) : 0;
+  const cyan = effectivePair ? Math.max(0, -lightLean(effPosShare, effTotalVotes)) : 0;
   const bs = gradeBadgeSize(grade);
   useEffect(() => {
     setFailed(false);
@@ -480,7 +488,7 @@ export function LeaderPhoto({
             loading={eager ? "eager" : "lazy"}
             decoding="async"
             onError={handlePhotoError}
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(posShare, totalVotes), opacity: 1 - cyan, transition: "filter 0.7s, opacity 0.7s" }}
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(effPosShare, effTotalVotes), opacity: 1 - cyan, transition: "filter 0.7s, opacity 0.7s" }}
           />
         </>
       ) : src && !failed ? (
@@ -493,11 +501,11 @@ export function LeaderPhoto({
           loading={eager ? "eager" : "lazy"}
           decoding="async"
           onError={handlePhotoError}
-          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(posShare, totalVotes), transition: "filter 0.7s" }}
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(effPosShare, effTotalVotes), transition: "filter 0.7s" }}
         />
       ) : null}
-      <StageLight posShare={posShare} totalVotes={totalVotes} hideCyan={!!effectivePair} />
-      {grade && (
+      <StageLight posShare={effPosShare} totalVotes={effTotalVotes} hideCyan={!!effectivePair} />
+      {grade && !hideRating && (
         <span
           style={{
             position: "absolute", top: 6, left: 6, width: bs.size, height: bs.size, zIndex: 2,
