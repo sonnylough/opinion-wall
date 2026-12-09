@@ -334,9 +334,16 @@ export function subdivisionOf(l: Leader): SubdivFlagInfo | null {
       if (role.includes(name)) return { kind: "state", code: `us-${US_STATE_CODES[name]}` };
     }
   }
-  // 3) US FEDERAL LEGISLATOR (Senator / Representative) — the state sits
-  // after " · " (e.g. "U.S. Representative · Minnesota").
-  if (/senator|representative/i.test(role)) {
+  // 3) LEGISLATOR (Senator / Senate / Representative / Assembly) —
+  // the state sits after " · " (e.g. "U.S. Representative ·
+  // Minnesota") or inside the role (e.g. "Member of the New York
+  // State Senate from the 17th district"). "Senate" matters: a state
+  // senator's role says "State Senate", not "Senator" — matching only
+  // "senator" left NY State Senator Steve Chan / 陳學理 with no flag
+  // (Li, 2026-12-09). "Assembly" covers state assembly members the
+  // same way. If no US state name is in the role, no flag is returned
+  // (so e.g. a UN General Assembly role is unaffected).
+  if (/senator|senate|representative|assembly/i.test(role)) {
     const m = / · (.+)$/.exec(role);
     if (m && US_STATE_CODES[m[1]]) return { kind: "state", code: `us-${US_STATE_CODES[m[1]]}` };
     for (const name of longestFirst(Object.keys(US_STATE_CODES))) {
