@@ -1,26 +1,23 @@
-// Opinion Wall — 15-second ad player, full-screen overlay.
-// Spec (Li, 2026-12-05/06; layout revised Li feedback 2026-12-09):
-// - Full-screen semi-transparent black overlay (rgba(0,0,0,0.7)); the
-//   card is centred horizontally and vertically, 16px side margins on
-//   mobile. The old bottom-right corner position and the "enlarge to
-//   center" control are gone (the card is always centred now).
+// Opinion Wall — 15-second ad corner player.
+// Spec (Li, 2026-12-05/06):
+// - Appears in the BOTTOM-RIGHT corner, never fullscreen.
 // - Countdown 15 -> 0 in the TOP-LEFT, wall-clock from the moment the user
 //   taps Watch (100ms ticks, Date.now diff) — buffering never stretches it.
-// - Speaker (mute/unmute) BOTTOM-RIGHT.
+// - Speaker (mute/unmute) BOTTOM-RIGHT. Enlarge TOP-RIGHT: moves the player
+//   to the CENTER, larger; tap again to shrink back. NOT fullscreen.
 // - Top line: "Please bear with the ads for 15 seconds, it helps keep the
 //   site running."  One advertiser link only: a single full-width button
 //   under the video (Civio -> civiolearn.com, Bosstich -> bosstich.com).
 // - Default WITH SOUND: muted=false, volume=1, play() inside the tap
 //   gesture. If a strict browser still refuses sound autoplay, the video
 //   stays unmuted and a "Tap to play with sound" button retries on tap.
-// - When the 15s ends, a full-width "Close & Post" button appears; it
-//   only dismisses the player — the POST button unlocks only when the
-//   server issues the token (PostComposer.onAdFinished). It does NOT
-//   submit the post. The countdown here is display only. The server
-//   enforces the 15s: PostComposer calls start_ad_watch when Watch is
-//   tapped and issue_ad_token when the countdown ends (see
-//   lib/supabase.ts); the post RPC only accepts a server-issued,
-//   unused, unexpired token.
+// - When the 15s ends, a small X appears; closing only dismisses the
+//   player — the POST button unlocks only when the server issues the
+//   token (PostComposer.onAdFinished). The countdown here is display
+//   only. The server enforces the 15s: PostComposer calls
+//   start_ad_watch when Watch is tapped and issue_ad_token when the
+//   countdown ends (see lib/supabase.ts); the post RPC only accepts a
+//   server-issued, unused, unexpired token.
 
 "use client";
 
@@ -79,6 +76,7 @@ export default function AdPlayer({
   const [remaining, setRemaining] = useState(15);
   const [finished, setFinished] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [enlarged, setEnlarged] = useState(false);
   const [needsTap, setNeedsTap] = useState(false);
   const [playing, setPlaying] = useState(false);
 
@@ -131,24 +129,21 @@ export default function AdPlayer({
     v.play().then(() => { setPlaying(true); setNeedsTap(false); }).catch(() => { /* still blocked; user can retry */ });
   };
 
-  // Full-screen overlay (Li feedback, 2026-12-09): the card is centred
-  // horizontally and vertically over a semi-transparent black backdrop,
-  // with 16px side margins on mobile — instead of the old bottom-right
-  // corner position. The "enlarge to center" control is redundant now
-  // (the card is always centred) and is removed. Countdown, mute,
-  // advertiser link and the 15s server enforcement are unchanged.
+  const box: React.CSSProperties = enlarged
+    ? {
+        position: "fixed", left: "50%", top: "50%",
+        transform: "translate(-50%, -50%)",
+        width: "min(92vw, 720px)", zIndex: 90,
+      }
+    : {
+        position: "fixed", right: 16, bottom: 16,
+        width: "min(92vw, 360px)", zIndex: 90,
+      };
+
   return (
-    <div
-      style={{
-        position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)",
-        zIndex: 90, display: "flex", alignItems: "center", justifyContent: "center",
-        padding: 16,
-      }}
-      role="dialog" aria-label="Advertisement player"
-    >
+    <div style={box} role="dialog" aria-label="Advertisement player">
       <div
         style={{
-          width: "100%", maxWidth: 560,
           background: "#10233f", color: "#fff", borderRadius: 12,
           overflow: "hidden", boxShadow: "0 12px 40px rgba(0,0,0,.45)",
           border: "1px solid #1e3a5f",
@@ -179,6 +174,18 @@ export default function AdPlayer({
           >
             {finished ? "✓" : remaining}
           </div>
+          {/* Enlarge / shrink — top-right */}
+          <button
+            onClick={() => setEnlarged((e) => !e)}
+            aria-label={enlarged ? t("shrink") : t("enlarge")}
+            style={{
+              position: "absolute", top: 8, right: 8, width: 32, height: 32,
+              borderRadius: "50%", border: "none", background: "rgba(0,0,0,.65)",
+              color: "#fff", fontSize: 15, cursor: "pointer",
+            }}
+          >
+            {enlarged ? "⤡" : "⤢"}
+          </button>
           {/* Speaker — bottom-right */}
           <button
             onClick={toggleMute}
@@ -191,6 +198,20 @@ export default function AdPlayer({
           >
             {muted ? "🔇" : "🔊"}
           </button>
+          {/* Close X — only after the 15s finish */}
+          {finished && (
+            <button
+              onClick={onClose}
+              aria-label={t("close")}
+              style={{
+                position: "absolute", top: 8, right: 48, width: 32, height: 32,
+                borderRadius: "50%", border: "none", background: "#fff",
+                color: "#10233f", fontSize: 16, fontWeight: 700, cursor: "pointer",
+              }}
+            >
+              ✕
+            </button>
+          )}
           {needsTap && !playing && (
             <button
               onClick={tapToPlay}
@@ -233,24 +254,6 @@ export default function AdPlayer({
         >
           {t("visitSite")}: {cfg.label} ↗
         </a>
-
-        {/* Close & Post (Li feedback, 2026-12-09 — option b): once the
-            15s finish, the next step is one clear button instead of a
-            small X. Closing only dismisses the player; the Post button
-            unlocks when the server issues the token (PostComposer).
-            It does NOT submit the post. */}
-        {finished && (
-          <button
-            onClick={onClose}
-            style={{
-              display: "block", width: "100%", padding: "12px", border: "none",
-              background: "#111827", color: "#fff", fontWeight: 700,
-              fontSize: 15, cursor: "pointer",
-            }}
-          >
-            {t("adClosePost")}
-          </button>
-        )}
       </div>
     </div>
   );
