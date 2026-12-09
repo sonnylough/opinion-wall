@@ -367,23 +367,29 @@ function NominationCard({ n, onDone }: { n: Nomination; onDone: (msg: string) =>
   const [detailsError, setDetailsError] = useState("");
   const [err, setErr] = useState("");
   const [addedSlug, setAddedSlug] = useState("");
-  // Approved but no leader row (Li, 2026-12-09 — Steve Chan): the
-  // nomination shows Approved, yet the directory has no leader for
-  // it, so search and the role/name forms say "not found". Detect it
-  // by derived slug (Leader carries no wikidata id client-side) and
-  // offer a one-click repair below.
-  const leaderMissing =
-    n.status === "approved" &&
-    !allLeaders.some(
-      (l) => l.slug === slugify(ovNameEn.trim() || details?.nameEn || n.name),
-    );
   // Owner overrides for sparse figures (Li, 2026-12-07 — Yao
   // Huaming): pre-filled from Wikidata when present, editable when
   // missing. Synced once when details load; the owner's edits win.
+  // Declared BEFORE leaderMissing below: the derived-slug check
+  // reads ovNameEn, and a const read before its declaration throws
+  // a ReferenceError that crashes the whole Nominations tab.
   const [ovNameEn, setOvNameEn] = useState("");
   const [ovCountry, setOvCountry] = useState("");
   const [ovRoleEn, setOvRoleEn] = useState("");
   const [ovSynced, setOvSynced] = useState(false);
+  // Approved but no leader row (Li, 2026-12-09 — Steve Chan): the
+  // nomination shows Approved, yet the directory has no leader for
+  // it, so search and the role/name forms say "not found". Detect it
+  // by derived slug (Leader carries no wikidata id client-side) and
+  // offer a one-click repair below. Defensive: a nomination with a
+  // blank name, or a roster that has not loaded yet, must never
+  // crash the whole Nominations tab.
+  const leaderMissing =
+    n.status === "approved" &&
+    Array.isArray(allLeaders) &&
+    !allLeaders.some(
+      (l) => l.slug === slugify(ovNameEn.trim() || details?.nameEn || n.name || ""),
+    );
   useEffect(() => {
     if (!details || ovSynced) return;
     setOvNameEn(details.nameEn || "");

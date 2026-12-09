@@ -45,7 +45,7 @@ async function fetchJson(url: string) {
 
 /** English name -> URL slug: lowercase, spaces to '-', nothing else. */
 export function slugify(nameEn: string): string {
-  const s = nameEn
+  const s = (nameEn || "")
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
