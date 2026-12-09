@@ -134,6 +134,10 @@ export function scoreFromVotes(pos: number, neg: number): number {
 // already contains " · " (Chinese leaders, US senators) are used as-is.
 // The short label is derived from the stored role + country, so no
 // data rows need to change.
+// Detail-page title (Muse v74): short office label, e.g. "Head of
+// state" — never the full role string. NO "· Country" suffix (Li,
+// 2026-12-09): the national flag is shown right next to the title on
+// the detail page, so the country name is redundant.
 export function displayTitleEn(l: Leader): string {
   const role = l.roleEn;
   const country = l.countryEn;
@@ -141,9 +145,9 @@ export function displayTitleEn(l: Leader): string {
   // EU institution presidencies: the "of X" is the institution, and the
   // office is a head-of-government role (Commission/Council) or a
   // parliamentary office (Parliament) — never "Head of state".
-  if (role === "President of the European Commission") return `Head of government · ${country}`;
-  if (role === "President of the European Council") return `Head of government · ${country}`;
-  if (role === "President of the European Parliament") return `President of the European Parliament · ${country}`;
+  if (role === "President of the European Commission") return "Head of government";
+  if (role === "President of the European Council") return "Head of government";
+  if (role === "President of the European Parliament") return "President of the European Parliament";
   let r = role;
   if (l.continent === "Global" || l.continent === "Regional" || role.startsWith("Former ")) {
     // Org heads and former office-holders: drop the trailing " of <org/place>"
@@ -165,16 +169,14 @@ export function displayTitleEn(l: Leader): string {
       }
     }
   }
-  if (r === "President") return `Head of state · ${country}`;
-  if (r === "Prime Minister" || r === "Chancellor" || r === "Premier" || r === "Taoiseach") return `Head of government · ${country}`;
+  if (r === "President") return "Head of state";
+  if (r === "Prime Minister" || r === "Chancellor" || r === "Premier" || r === "Taoiseach") return "Head of government";
   // Monarchs and the Supreme Leader keep their specific title (Li,
   // 2026-12-08: Naruhito is 天皇/Emperor, not the generic "Head of
-  // state"/国家元首). They fall through to `${r} · ${country}` below.
-  // Governors and mayors keep the role as-is — NO country suffix. The
-  // Muse version shows "Governor of Florida" + US flag + state flag,
-  // never "Governor of Florida · United States".
+  // state"/国家元首). They fall through to just `r` below.
+  // Governors and mayors keep the role as-is.
   if (r.startsWith("Governor") || r.startsWith("Mayor")) return r;
-  return `${r} · ${country}`;
+  return r;
 }
 
 const ZH_LABEL: Record<string, string> = {
@@ -221,13 +223,14 @@ export function displayTitleZh(l: Leader): string {
   // Governors/mayors keep the stored zh role as-is ("佛罗里达州州长"),
   // no country suffix — same rule as the English title.
   if (l.roleEn.startsWith("Governor") || l.roleEn.startsWith("Mayor")) return l.roleZh;
+  // No "· Country" suffix (Li, 2026-12-09): the national flag is shown
+  // right next to the title. displayTitleEn now returns the bare label,
+  // so look it up directly; unknown labels fall back to the stored zh
+  // role as-is (no country appended).
   const en = displayTitleEn(l);
-  const label = en.slice(0, en.lastIndexOf(" · "));
-  const zh = ZH_LABEL[label];
-  // Governors/mayors keep their place in the stored zh role
-  // ("佛罗里达州州长 · 美国"); unknown labels fall back the same way.
-  if (!zh) return `${l.roleZh} · ${l.countryZh}`;
-  return `${zh} · ${l.countryZh}`;
+  const zh = ZH_LABEL[en];
+  if (!zh) return l.roleZh;
+  return zh;
 }
 
 // US state / territory name -> flagcdn subdivision code. flagcdn serves
@@ -348,6 +351,21 @@ export function subdivisionOf(l: Leader): SubdivFlagInfo | null {
       if (role.includes(name)) {
         const f = REGION_FLAGS[name];
         return { kind: "region", code: f.code, src: f.src, name };
+      }
+    }
+  }
+  // 5) CITY COUNCIL — a city council member's city flag, not the state
+  //    flag (Li, 2026-12-09: the NYC Council member gets the NYC flag,
+  //    like the NYC mayor). Only fires when the role names a city in
+  //    CITY_FLAGS, so national/regional councils (European Council,
+  //    Federation Council, Security Council, Legislative Council,
+  //    Federal Councillor) are unaffected — none of them names a city
+  //    in CITY_FLAGS.
+  if (/council/i.test(role) || l.roleZh.includes("市議會") || l.roleZh.includes("市议会") || l.roleZh.includes("市議員") || l.roleZh.includes("市议员")) {
+    for (const name of longestFirst(Object.keys(CITY_FLAGS))) {
+      if (role.includes(name)) {
+        const f = CITY_FLAGS[name];
+        return { kind: "city", code: f.code, src: f.src, name };
       }
     }
   }

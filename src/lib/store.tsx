@@ -1264,8 +1264,10 @@ export function roleName(l: Leader, lang: LangCode): string {
   if (lang === "zh-CN") return l.roleZh;
   return l.roleEn;
 }
-// Detail-page title line (Muse v74): short office label + country,
-// e.g. "Head of state · United States" — never the full role string.
+// Detail-page title line (Muse v74): short office label, e.g. "Head of
+// state" — never the full role string. No country suffix (Li,
+// 2026-12-09): the national flag sits right next to the title, so the
+// country name is redundant.
 // Sparse figure with no English role yet (Li, 2026-12-07 — Yao
 // Huaming): show the original-language role instead of the broken
 // " · Country" that displayTitleEn builds from an empty role; the
