@@ -33,7 +33,14 @@ export const authInput: React.CSSProperties = {
 };
 
 export function OAuthButtons({ onNote }: { onNote: (msg: string) => void }) {
-  async function oauth(provider: "google" | "twitter") {
+  // X login must use provider "x", NOT "twitter" (Li, 2026-12-08).
+  // Supabase has two Twitter entries: "twitter" is the legacy OAuth 1.0a
+  // provider (deprecated, disabled in this project), while the
+  // X / Twitter (OAuth 2.0) provider is keyed "x". Sending "twitter"
+  // hit the disabled legacy provider and Supabase returned 400
+  // "Unsupported provider: provider is not enabled" even though the
+  // OAuth 2.0 entry was enabled with correct credentials.
+  async function oauth(provider: "google" | "x") {
     if (!supabase) {
       onNote("Sign-in is not available right now — the backend is not connected yet.");
       return;
@@ -56,7 +63,7 @@ export function OAuthButtons({ onNote }: { onNote: (msg: string) => void }) {
         <GoogleG /> Continue with Google
       </button>
       <button
-        onClick={() => oauth("twitter")}
+        onClick={() => oauth("x")}
         style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, padding: "11px", borderRadius: 8, border: "none", background: "#000", color: "#fff", cursor: "pointer", fontSize: 15, fontWeight: 600 }}
       >
         <XLogo /> Continue with X
