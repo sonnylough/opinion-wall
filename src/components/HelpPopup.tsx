@@ -1,7 +1,11 @@
 // Opinion Wall — "We need your help" popup.
-// Auto-pops ONCE on first homepage open (seen mark lives on the device
-// record, lib/device.ts); a manual Points Rules click reopens it via the
-// "ow:open-help" window event (Header dispatches it). Layout matches the
+// Auto-pops on EVERY homepage visit, but ONLY when logged out
+// (Li, 2026-12-09: "每次都显示" + "只要不在登录状态下就需要显示").
+// Logged-in users never see it — they already registered.
+// Waits for auth to settle (authReady) so a logged-in user never
+// sees the popup flash while the session is still loading.
+// A manual Points Rules click reopens it via the "ow:open-help"
+// window event (Header dispatches it). Layout matches the
 // Muse reference exactly: serif title + ✕ top-right, GREEN box with the
 // bold dark-green brief, GREY box with the safety note, full-width BLACK
 // PILL "More detail →" to /points. No separate Close button, no plain
@@ -10,27 +14,31 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
-import { hasSeenHelp, markHelpSeen } from "@/lib/device";
 
 export default function HelpPopup() {
-  const { t } = useApp();
+  const { t, user, authReady } = useApp();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
     const reopen = () => setOpen(true);
     window.addEventListener("ow:open-help", reopen);
-    // Auto-pop ONCE, on the homepage only (first homepage open). The
-    // manual reopen (Points Rules -> "ow:open-help") works from any page.
-    const isHome = window.location.pathname.replace(/\/$/, "") === "";
-    if (isHome && !hasSeenHelp()) setOpen(true);
     return () => window.removeEventListener("ow:open-help", reopen);
   }, []);
 
+  useEffect(() => {
+    // Auto-pop on every homepage visit, logged-out only. The pathname
+    // dep makes it fire again on client-side navigation back home.
+    if (!authReady) return;
+    const isHome = (pathname || "").replace(/\/$/, "") === "";
+    if (isHome && !user) setOpen(true);
+  }, [authReady, user, pathname]);
+
   if (!open) return null;
   const dismiss = () => {
-    markHelpSeen();
     setOpen(false);
   };
 
