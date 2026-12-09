@@ -45,7 +45,21 @@ export function OAuthButtons({ onNote }: { onNote: (msg: string) => void }) {
       onNote("Sign-in is not available right now — the backend is not connected yet.");
       return;
     }
-    const { error } = await supabase.auth.signInWithOAuth({ provider });
+    // PKCE fix (Li, 2026-12-09): the OAuth code verifier lives in
+    // localStorage, which is per-origin. The site serves both apex and
+    // www, but Supabase's Site URL is www, so a login started on apex
+    // came back on www where the verifier is missing — the first login
+    // never stuck and only the second one (started on www) worked.
+    // Return to the origin the user is already on, so the verifier is
+    // always found and the first login sticks.
+    const origin = window.location.origin;
+    const sameOrigin =
+      /^https:\/\/(www\.)?opinionwall\.net$/.test(origin) ||
+      origin === "https://opinion-wall.pages.dev";
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: sameOrigin ? { redirectTo: origin + "/" } : {},
+    });
     if (error) {
       onNote(
         provider === "google"
