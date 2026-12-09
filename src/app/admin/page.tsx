@@ -1442,8 +1442,9 @@ function UnderlightTab() {
 // Users tab (Li, 2026-12-07): the owner adjusts a registered user's
 // points (= level), Certified Contributor, Pro time, revoked (ban),
 // and owner flag. Levels are computed from points, exactly like the
-// profile page: 100+ Gold Star member, 30+ Silver Star member, else
-// Bronze Star member. Only the owner ever sees /admin, and the RPCs
+// profile page (6-tier ranks, Li 2026-12-09): Diamond 2000+,
+// Platinum 1000+, Gold Star 500+, Silver Star 200+, Bronze Star 50+,
+// else Novice. Only the owner ever sees /admin, and the RPCs
 // enforce owner server-side; emails are shown only here, never to
 // other users. Every change is logged to admin_activity (Activity
 // tab) by the RPC. The owner can never change their own owner flag
@@ -1481,8 +1482,10 @@ function UsersTab() {
     void load();
   }, [load]);
 
+  // 6-tier ranks (Li, 2026-12-09; same thresholds as /points): Diamond 2000+,
+  // Platinum 1000+, Gold Star 500+, Silver Star 200+, Bronze Star 50+, else Novice.
   const levelOf = (points: number) =>
-    points >= 100 ? t("levelGold") : points >= 30 ? t("levelExperienced") : t("noviceReviewer");
+    points >= 2000 ? t("rankDiamond") : points >= 1000 ? t("rankPlatinum") : points >= 500 ? t("levelGold") : points >= 200 ? t("levelExperienced") : points >= 50 ? t("noviceReviewer") : t("rankNovice");
   const isPro = (u: AdminUser) => !!u.pro_until && new Date(u.pro_until).getTime() > Date.now();
 
   const qq = q.trim().toLowerCase();

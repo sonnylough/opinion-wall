@@ -142,7 +142,9 @@ export default function ProfilePage() {
     );
   }
 
-  const level = user.points >= 100 ? t("levelGold") : user.points >= 30 ? t("levelExperienced") : t("noviceReviewer");
+  // 6-tier ranks (Li, 2026-12-09; same thresholds as /points): Diamond 2000+,
+  // Platinum 1000+, Gold Star 500+, Silver Star 200+, Bronze Star 50+, else Novice.
+  const level = user.points >= 2000 ? t("rankDiamond") : user.points >= 1000 ? t("rankPlatinum") : user.points >= 500 ? t("levelGold") : user.points >= 200 ? t("levelExperienced") : user.points >= 50 ? t("noviceReviewer") : t("rankNovice");
   const xp = user.points;
   const certProgress = Math.min(5, user.nominations);
   const proActive = user.proUntil ? new Date(user.proUntil).getTime() > Date.now() : false;
