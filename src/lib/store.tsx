@@ -623,18 +623,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       })));
   }, []);
 
-  // DB rows override ONLY the role fields of a static leader (an
-  // /admin role edit, migration 0019). Everything else — seed
-  // pros/cons, photo, country — stays from the static roster, and
-  // DB-only leaders are appended as before. Without an edit the DB
-  // role equals the static role (seeded from the same file), so this
-  // is a no-op for unedited leaders.
+  // DB rows override the role AND Chinese-name fields of a static
+  // leader (an /admin role edit, migration 0019, or a Chinese-name
+  // edit, migration 0020). Everything else — seed pros/cons, photo,
+  // country — stays from the static roster, and DB-only leaders are
+  // appended as before. Without an edit the DB role/name equal the
+  // static ones (seeded from the same file), so this is a no-op for
+  // unedited leaders.
   const allLeaders = useMemo<Leader[]>(() => {
     const dbBySlug = new Map(dbLeaders.map((l) => [l.slug, l]));
     const staticSlugs = new Set(LEADERS.map((l) => l.slug));
     const merged = LEADERS.map((l) => {
       const db = dbBySlug.get(l.slug);
-      return db ? { ...l, roleEn: db.roleEn, roleZh: db.roleZh } : l;
+      return db ? { ...l, roleEn: db.roleEn, roleZh: db.roleZh, nameZh: db.nameZh } : l;
     });
     return [...merged, ...dbLeaders.filter((l) => !staticSlugs.has(l.slug))];
   }, [dbLeaders]);

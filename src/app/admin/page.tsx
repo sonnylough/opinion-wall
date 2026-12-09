@@ -66,6 +66,7 @@ import {
   listUsers,
   adminSetUser,
   adminSetLeaderRole,
+  adminSetLeaderName,
   type AdminUser,
   translateRole,
   supabase,
@@ -852,6 +853,117 @@ function EditRoleForm({ onDone }: { onDone: (msg: string) => void }) {
       )}
       {!selected && (
         <div style={{ fontSize: 13, color: "#6b7280", marginTop: 8 }}>{t("adminEditRolePick")}</div>
+      )}
+      {err && (
+        <div style={{ fontSize: 13, marginTop: 10, background: "#fee2e2", borderRadius: 8, padding: "8px 10px" }}>{err}</div>
+      )}
+      {saved && (
+        <div style={{ fontSize: 13, marginTop: 10, background: "#dcfce7", borderRadius: 8, padding: "8px 10px" }}>{saved}</div>
+      )}
+    </div>
+  );
+}
+
+/** Owner-only: edit a leader's Chinese name (migration 0020, Li,
+ * 2026-12-09). Mirrors EditRoleForm: search by name, pick a leader,
+ * type the correct Chinese name, save. The DB name_zh wins over the
+ * static roster name (store.tsx allLeaders merge), so the fix shows
+ * live; a future seed re-run would restore the roster name for
+ * static-roster leaders (warned in the UI). */
+function EditNameForm({ onDone }: { onDone: (msg: string) => void }) {
+  const { t, allLeaders, loadDbLeaders } = useApp();
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<Leader | null>(null);
+  const [nameZh, setNameZh] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [saved, setSaved] = useState("");
+
+  const matches = query.trim().length < 2 ? [] : allLeaders.filter((l) => {
+    const q = query.trim().toLowerCase();
+    return l.nameEn.toLowerCase().includes(q) || l.nameZh.includes(query.trim());
+  }).slice(0, 8);
+
+  const pick = (l: Leader) => {
+    setSelected(l);
+    setNameZh(l.nameZh);
+    setQuery(`${l.nameEn}${l.nameZh && l.nameZh !== l.nameEn ? ` · ${l.nameZh}` : ""}`);
+    setErr("");
+    setSaved("");
+  };
+
+  const save = async () => {
+    setErr("");
+    setSaved("");
+    if (!selected) return;
+    if (!nameZh.trim()) { setErr(t("adminFillMissing")); return; }
+    setBusy(true);
+    const res = await adminSetLeaderName(selected.slug, nameZh.trim());
+    setBusy(false);
+    if (!res.ok) {
+      setErr(/Could not find the function|PGRST202|admin_set_leader_name/i.test(res.error) ? t("adminNameNeedMigration") : res.error);
+      return;
+    }
+    if (res.data?.error) { setErr(res.data.error); return; }
+    if (res.data && res.data.changed === false) { setSaved(t("adminNameUnchanged")); return; }
+    void loadDbLeaders(); // refresh the merged roster so the new name shows at once
+    setSaved(`${t("adminNameUpdated")} ${nameZh.trim()}`);
+    onDone(`${t("adminNameUpdated")} ${selected.nameEn}: ${nameZh.trim()}`);
+  };
+
+  const isStatic = selected ? LEADERS.some((l) => l.slug === selected.slug) : false;
+
+  return (
+    <div style={{ background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 12, padding: 16, marginBottom: 12 }}>
+      <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8 }}>{t("adminEditName")}</div>
+      <input
+        value={query}
+        onChange={(e) => { setQuery(e.target.value); setSelected(null); setSaved(""); }}
+        placeholder={t("adminEditNameSearch")}
+        style={{ display: "block", width: "100%", boxSizing: "border-box", padding: "8px 12px", border: "1px solid #d1d5db", borderRadius: 8, fontSize: 14 }}
+      />
+      {matches.length > 0 && !selected && (
+        <div style={{ marginTop: 8, background: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, overflow: "hidden" }}>
+          {matches.map((l) => (
+            <button
+              key={l.slug}
+              onClick={() => pick(l)}
+              style={{ display: "block", width: "100%", textAlign: "left", padding: "8px 12px", border: "none", borderBottom: "1px solid #f3f4f6", background: "#fff", cursor: "pointer", fontSize: 14 }}
+            >
+              {l.nameEn}{l.nameZh && l.nameZh !== l.nameEn ? ` · ${l.nameZh}` : ""} — {l.roleEn}
+            </button>
+          ))}
+        </div>
+      )}
+      {query.trim().length >= 2 && matches.length === 0 && !selected && (
+        <div style={{ fontSize: 13, color: "#6b7280", marginTop: 8 }}>{t("adminEditNameNotFound")}</div>
+      )}
+      {selected && (
+        <div style={{ marginTop: 12 }}>
+          <div style={{ fontSize: 13, color: "#6b7280", marginBottom: 8 }}>
+            {selected.nameEn} · {selected.countryEn}
+          </div>
+          <label style={{ display: "block", fontSize: 13, fontWeight: 700, marginBottom: 4 }}>{t("adminNameZh")}</label>
+          <input
+            value={nameZh}
+            onChange={(e) => setNameZh(e.target.value)}
+            disabled={busy}
+            style={{ display: "block", width: "100%", boxSizing: "border-box", padding: "8px 12px", border: "1px solid #d1d5db", borderRadius: 8, fontSize: 14 }}
+          />
+          {isStatic && (
+            <div style={{ fontSize: 13, color: "#92400e", marginTop: 8 }}>{t("adminNameStaticNote")}</div>
+          )}
+          <button
+            onClick={() => void save()}
+            disabled={busy}
+            style={{ marginTop: 10, padding: "8px 16px", borderRadius: 8, border: "none", background: "#111827", color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 14 }}
+          >
+            {t("adminEditName")}
+          </button>
+        </div>
+      )}
+      {!selected && (
+        <div style={{ fontSize: 13, color: "#6b7280", marginTop: 8 }}>{t("adminEditNamePick")}</div>
       )}
       {err && (
         <div style={{ fontSize: 13, marginTop: 10, background: "#fee2e2", borderRadius: 8, padding: "8px 10px" }}>{err}</div>
@@ -1926,6 +2038,7 @@ export default function AdminPage() {
               <>
                 <AddFigureForm onDone={onDone} />
                 <EditRoleForm onDone={onDone} />
+                <EditNameForm onDone={onDone} />
                 {visibleNominations.map((n) => <NominationCard key={n.id} n={n} onDone={onDone} />)}
               </>
             )}

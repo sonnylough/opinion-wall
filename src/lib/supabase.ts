@@ -433,6 +433,13 @@ export function adminSetLeaderRole(slug: string, roleEn: string, roleZh: string)
   });
 }
 
+export function adminSetLeaderName(slug: string, nameZh: string) {
+  return callRpc<{ ok?: boolean; changed?: boolean; error?: string }>("admin_set_leader_name", {
+    p_slug: slug,
+    p_name_zh: nameZh,
+  });
+}
+
 /**
  * Owner-only: community reports, one row per reported reason
  * (migration 0011). Already-hidden reasons are excluded server-side.

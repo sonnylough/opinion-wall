@@ -142,7 +142,7 @@ async function verifyFigure(value: string, lockedCountry: string | null, lockedS
 }
 
 export default function SubmitPage() {
-  const { t, lang, user, submitNominationTo, backendConfigured } = useApp();
+  const { t, lang, user, authReady, submitNominationTo, backendConfigured } = useApp();
   const [value, setValue] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -223,13 +223,20 @@ export default function SubmitPage() {
             {lockedState.name}
           </p>
         )}
-        {!user && (
+        {/* Wait for auth to settle (authReady) before deciding: while the
+            session is still loading, user is null and the page would
+            wrongly show "log in" — after a Gmail login, clicking 提名
+            looked like an auto logout (Li, 2026-12-09). */}
+        {!authReady && (
+          <p style={{ fontSize: 14, color: "#6b7280", margin: "0 0 12px" }}>{t("loading")}</p>
+        )}
+        {authReady && !user && (
           <div style={{ background: "#f3f4f6", borderRadius: 8, padding: 16, textAlign: "center" }}>
             <p style={{ fontSize: 14, color: "#374151", margin: "0 0 12px" }}>{t("submitLoginOnly")}</p>
             <Link href="/login" style={{ display: "inline-block", padding: "10px 22px", borderRadius: 999, background: "#111827", color: "#fff", textDecoration: "none", fontWeight: 700, fontSize: 14 }}>{t("logInSignUp")}</Link>
           </div>
         )}
-        {user && (
+        {authReady && user && (
           <>
             <p style={{ fontSize: 13, color: "#374151" }}>
               {user.certified
