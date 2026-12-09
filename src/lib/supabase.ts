@@ -514,6 +514,11 @@ export function addLeader(args: {
   roleEn: string;
   roleZh: string;
   wikidataId?: string | null;
+  /** P18 Commons filename + license (migration 0021). When present
+   * the leader shows the free Commons photo at once instead of
+   * initials; when absent the row keeps photo NULL. */
+  photoUrl?: string | null;
+  photoLicense?: string | null;
 }) {
   return callRpc<{ ok?: boolean; slug?: string; error?: string }>("add_leader", {
     p_slug: args.slug,
@@ -526,6 +531,8 @@ export function addLeader(args: {
     p_role_en: args.roleEn,
     p_role_zh: args.roleZh,
     p_wikidata_id: args.wikidataId ?? null,
+    p_photo_url: args.photoUrl ?? null,
+    p_photo_license: args.photoLicense ?? null,
   });
 }
 
@@ -548,6 +555,9 @@ export function approveNominationAndAdd(args: {
   continent: string;
   roleEn: string;
   roleZh: string;
+  /** P18 Commons filename + license (migration 0021). */
+  photoUrl?: string | null;
+  photoLicense?: string | null;
 }) {
   return callRpc<{ ok?: boolean; slug?: string; error?: string }>("approve_nomination_and_add", {
     p_nomination_id: args.nominationId,
@@ -560,6 +570,8 @@ export function approveNominationAndAdd(args: {
     p_continent: args.continent,
     p_role_en: args.roleEn,
     p_role_zh: args.roleZh,
+    p_photo_url: args.photoUrl ?? null,
+    p_photo_license: args.photoLicense ?? null,
   });
 }
 

@@ -16,6 +16,12 @@ export type FigureDetails = {
   nameEn: string;
   /** Wikidata zh label, or null when Wikidata has none (never guessed). */
   nameZh: string | null;
+  /** P18 image filename on Wikimedia Commons, or null when Wikidata
+   * has none. Commons hosts only freely licensed media, so a P18
+   * value is a copyright-free photo by construction (Li, 2026-12-09:
+   * imported leaders showed no photo even when a free Commons photo
+   * existed, because the import never fetched P18). */
+  photoFile: string | null;
   country: WikiCountry | null;
   roleEn: string;
   roleZh: string;
@@ -193,6 +199,11 @@ export async function resolveFigureDetails(
     const nameZh = entity.labels?.zh?.value || null;
     const descriptionEn = entity.descriptions?.en?.value || "";
     const descriptionZh = entity.descriptions?.zh?.value || "";
+    // Photo: P18 image filename on Wikimedia Commons (freely
+    // licensed by construction). Null when Wikidata has none — the
+    // leader then shows initials until an AI portrait is uploaded.
+    const p18 = (claims.P18 as { mainsnak?: { datavalue?: { value?: string } } }[] | undefined) || [];
+    const photoFile = p18[0]?.mainsnak?.datavalue?.value || null;
 
     // Country: P27 citizenship -> that entity's P297 ISO code.
     let country: WikiCountry | null = null;
@@ -245,7 +256,7 @@ export async function resolveFigureDetails(
     }
 
     return {
-      data: { qid, nameEn, nameZh, country, roleEn, roleZh, descriptionEn, descriptionZh, isHuman, p31Present, humanUnknown: !p31Present },
+      data: { qid, nameEn, nameZh, photoFile, country, roleEn, roleZh, descriptionEn, descriptionZh, isHuman, p31Present, humanUnknown: !p31Present },
     };
   } catch (e) {
     return { error: `Could not reach Wikipedia / Wikidata right now (${String(e)}). Please try again in a moment.` };

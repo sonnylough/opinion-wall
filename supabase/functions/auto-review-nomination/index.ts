@@ -152,6 +152,12 @@ Deno.serve(async (req) => {
     const nameEn = entity.labels?.en?.value || nom.name || "";
     const nameZh = entity.labels?.zh?.value || null;
     const descriptionEn = entity.descriptions?.en?.value || "";
+    // Photo: P18 Commons filename (freely licensed by construction).
+    // Without this, auto-approved leaders were created with no photo
+    // even when Commons had one (Li, 2026-12-09). Null = initials
+    // until an AI portrait is uploaded.
+    const p18 = (claims.P18 as { mainsnak?: { datavalue?: { value?: string } } }[] | undefined) || [];
+    const photoFile = p18[0]?.mainsnak?.datavalue?.value || null;
 
     // P31: only a PRESENT P31 without Q5 proves "not a person". A
     // missing P31 (sparse item, e.g. Yao Huaming Q141442663) is
@@ -293,7 +299,9 @@ Deno.serve(async (req) => {
     if (dupNom) return await hold("Another nomination for this figure is already pending or approved.");
 
     // (d) ALL pass: insert the leader + approve + award points.
-    // Same fields as the add_leader RPC (migration 0012).
+    // Same fields as the add_leader RPC (migration 0012). The P18
+    // Commons photo goes in photo_url so the leader shows a real
+    // photo at once (migration 0021 extends add_leader the same way).
     const { error: insertErr } = await supabase.from("leaders").insert({
       slug,
       wikidata_id: qid,
@@ -305,8 +313,8 @@ Deno.serve(async (req) => {
       continent: country.continent,
       role_en: roleEn,
       role_zh: roleZh,
-      photo_url: null,
-      photo_license: null,
+      photo_url: photoFile,
+      photo_license: photoFile ? "Wikimedia Commons" : null,
       org: country.continent === "Global" || country.continent === "Regional",
       admin_added: true,
     });

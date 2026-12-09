@@ -360,13 +360,23 @@ function PortraitCard({ s, onDone }: { s: PortraitSuggestion; onDone: (msg: stri
 }
 
 function NominationCard({ n, onDone }: { n: Nomination; onDone: (msg: string) => void }) {
-  const { t, loadDbLeaders } = useApp();
+  const { t, loadDbLeaders, allLeaders } = useApp();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [details, setDetails] = useState<FigureDetails | null>(null);
   const [detailsError, setDetailsError] = useState("");
   const [err, setErr] = useState("");
   const [addedSlug, setAddedSlug] = useState("");
+  // Approved but no leader row (Li, 2026-12-09 — Steve Chan): the
+  // nomination shows Approved, yet the directory has no leader for
+  // it, so search and the role/name forms say "not found". Detect it
+  // by derived slug (Leader carries no wikidata id client-side) and
+  // offer a one-click repair below.
+  const leaderMissing =
+    n.status === "approved" &&
+    !allLeaders.some(
+      (l) => l.slug === slugify(ovNameEn.trim() || details?.nameEn || n.name),
+    );
   // Owner overrides for sparse figures (Li, 2026-12-07 — Yao
   // Huaming): pre-filled from Wikidata when present, editable when
   // missing. Synced once when details load; the owner's edits win.
@@ -462,6 +472,8 @@ function NominationCard({ n, onDone }: { n: Nomination; onDone: (msg: string) =>
       continent: country.continent,
       roleEn,
       roleZh: details.roleZh || roleEn,
+      photoUrl: details.photoFile,
+      photoLicense: details.photoFile ? "Wikimedia Commons" : null,
     });
     setBusy(false);
     if (!res.ok) { setErr(res.error); return; }
@@ -472,7 +484,7 @@ function NominationCard({ n, onDone }: { n: Nomination; onDone: (msg: string) =>
         res.data.error === "Already in the directory."
           ? `${t("adminAlreadyInDirectory")} ${t("reviewReject")} — ${t("adminRejectReason")}`
           : /Could not find the function|PGRST202|approve_nomination_and_add/i.test(res.data.error)
-            ? "Run migration 0017 first — execute supabase/migrations/0017-sparse-figure-name.sql in the Supabase SQL Editor, then reload this page."
+            ? "Run migration 0021 first — execute supabase/migrations/0021-leader-photo-p18.sql in the Supabase SQL Editor, then reload this page."
             : res.data.error,
       );
       return;
@@ -480,6 +492,52 @@ function NominationCard({ n, onDone }: { n: Nomination; onDone: (msg: string) =>
     const added = res.data?.slug || slug;
     setAddedSlug(added);
     void loadDbLeaders(); // refresh the merged roster so the new leader shows at once
+    onDone(`${t("adminAddedLive")} ${nameEn}`);
+  };
+
+  // Repair an approved nomination whose leader row is missing
+  // (Steve Chan, 2026-12-09): add the leader directly with the same
+  // fields Approve uses. The nomination stays Approved; only the
+  // missing directory row is created, so search and the role/name
+  // forms can find the person afterwards.
+  const reAdd = async () => {
+    setErr("");
+    if (!details) {
+      setErr(detailsError || "Wikidata details are still loading — try again in a moment.");
+      return;
+    }
+    const nameEn = ovNameEn.trim();
+    const country = ROSTER_COUNTRIES.find((c) => c.code === ovCountry) || null;
+    const roleEn = ovRoleEn.trim();
+    if (!nameEn || !country || !roleEn) {
+      setErr(t("adminFillMissing"));
+      return;
+    }
+    const slug = slugify(nameEn);
+    if (slug === "figure") {
+      setErr(t("adminSlugNeedsLatin"));
+      return;
+    }
+    setBusy(true);
+    const res = await addLeader({
+      slug,
+      nameEn,
+      nameZh: details.nameZh || nameEn,
+      countryCode: country.code,
+      countryEn: country.en,
+      countryZh: country.zh,
+      continent: country.continent,
+      roleEn,
+      roleZh: details.roleZh || roleEn,
+      wikidataId: n.wikidata_id,
+      photoUrl: details.photoFile,
+      photoLicense: details.photoFile ? "Wikimedia Commons" : null,
+    });
+    setBusy(false);
+    if (!res.ok) { setErr(res.error); return; }
+    if (res.data?.error) { setErr(res.data.error); return; }
+    setAddedSlug(res.data?.slug || slug);
+    void loadDbLeaders();
     onDone(`${t("adminAddedLive")} ${nameEn}`);
   };
 
@@ -555,6 +613,22 @@ function NominationCard({ n, onDone }: { n: Nomination; onDone: (msg: string) =>
             {ovNameEn || details?.nameEn || n.name}
           </Link>
         </div>
+      )}
+      {n.status === "approved" && leaderMissing && (
+        <>
+          <div style={{ fontSize: 13, marginTop: 8, background: "#fef3c7", borderRadius: 8, padding: "8px 10px" }}>
+            {t("adminApprovedNotInDirectory")}
+          </div>
+          <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+            <button
+              onClick={() => void reAdd()}
+              disabled={busy}
+              style={{ padding: "8px 16px", borderRadius: 8, border: "none", background: "#15803d", color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 14 }}
+            >
+              {t("adminAddToDirectory")}
+            </button>
+          </div>
+        </>
       )}
       {n.status === "pending" && (
         <>
@@ -660,6 +734,8 @@ function AddFigureForm({ onDone }: { onDone: (msg: string) => void }) {
       roleEn,
       roleZh: details.roleZh || roleEn,
       wikidataId: details.qid,
+      photoUrl: details.photoFile,
+      photoLicense: details.photoFile ? "Wikimedia Commons" : null,
     });
     setBusy(false);
     if (!res.ok) { setErr(res.error); return; }
