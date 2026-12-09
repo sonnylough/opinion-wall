@@ -154,7 +154,7 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
   rebutting?: RebuttalTarget | null;
   onClearRebutting?: () => void;
 }) {
-  const { t, user, submitPost, startAdWatch, finishAdWatch, charLimit, backendConfigured } = useApp();
+  const { t, user, submitPost, startAdWatch, finishAdWatch, charLimit, backendConfigured, addTagTo } = useApp();
   const [displayName, setDisplayName] = useState("");
   // Load the saved anonymous display name after mount (avoids a
   // server/client hydration mismatch on the input value).
@@ -174,6 +174,29 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
     if (rebutting) setStance(rebutting.stance === "positive" ? "negative" : "positive");
   }, [rebutting]);
   const [agreed, setAgreed] = useState(false);
+  // Rules summary is collapsed by default (Li feedback, 2026-12-09):
+  // the always-visible rules box ate a full screen before the Submit
+  // button. The checkbox stays visible; "View rules" toggles the box
+  // open. Nothing else in the composer order changes.
+  const [showRules, setShowRules] = useState(false);
+  // Source-type picker is hidden once a type was auto-detected from
+  // the pasted link (Li feedback, 2026-12-09): the dropdown looked
+  // like a required step. "change" reveals it again for manual
+  // correction.
+  const [showSourcePicker, setShowSourcePicker] = useState(false);
+  // Style-tag input inside the composer (Li feedback, 2026-12-09):
+  // users expect to add a tag where they post, not only in the
+  // separate Style tags box. One line, independent of posting the
+  // reason — submitting the tag calls the same addTagTo as Tags.tsx.
+  const [tagValue, setTagValue] = useState("");
+  const [tagMsg, setTagMsg] = useState("");
+  const submitTag = async () => {
+    setTagMsg("");
+    const err = await addTagTo(leader.slug, tagValue);
+    if (err) { setTagMsg(err); return; }
+    setTagValue("");
+    setTagMsg(t("tagAdded"));
+  };
   const [showAd, setShowAd] = useState(false);
   const [adKind, setAdKind] = useState<AdKind>("civio");
   const [unlocked, setUnlocked] = useState(false);
@@ -415,7 +438,7 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
 
       <div style={{ marginTop: 12 }}>
         <label htmlFor="source-url" style={{ fontSize: 13, fontWeight: 600 }}>{t("sourceLink")}</label>
-        <div style={{ display: "flex", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: 8, marginTop: 4, flexWrap: "wrap", alignItems: "center" }}>
           <input
             id="source-url"
             value={sourceUrl}
@@ -428,16 +451,29 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
             type="url"
             style={{ flex: 1, minWidth: 200, padding: "10px 12px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 14 }}
           />
-          <select
-            value={sourceType}
-            onChange={(e) => setSourceType(e.target.value as SourceType)}
-            aria-label={t("sourceType")}
-            style={{ padding: "10px 12px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 14, background: "#fff" }}
-          >
-            <option value="">{t("sourceTypeNone")}</option>
-            <option value="official-media">{t("sourceTypeOfficialMedia")}</option>
-            <option value="court">{t("sourceTypeCourt")}</option>
-          </select>
+          {sourceUrl.trim() !== "" && sourceType !== "" && !showSourcePicker ? (
+            <span style={{ fontSize: 13, color: "#15803d", whiteSpace: "nowrap" }}>
+              {t("sourceLink")}: {sourceType === "official-media" ? t("sourceTypeOfficialMedia") : t("sourceTypeCourt")} ✓{" "}
+              <button
+                type="button"
+                onClick={() => setShowSourcePicker(true)}
+                style={{ border: "none", background: "none", padding: 0, color: "#2563eb", fontSize: 13, cursor: "pointer", textDecoration: "underline" }}
+              >
+                {t("sourceTypeChange")}
+              </button>
+            </span>
+          ) : (
+            <select
+              value={sourceType}
+              onChange={(e) => setSourceType(e.target.value as SourceType)}
+              aria-label={t("sourceType")}
+              style={{ padding: "10px 12px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 14, background: "#fff" }}
+            >
+              <option value="">{t("sourceTypeNone")}</option>
+              <option value="official-media">{t("sourceTypeOfficialMedia")}</option>
+              <option value="court">{t("sourceTypeCourt")}</option>
+            </select>
+          )}
         </div>
         {/* Verified-source display note (Li, 2026-12-06): verified sources
             display in full; unsourced serious allegations are collapsed. */}
@@ -486,19 +522,57 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
         </div>
       </fieldset>
 
-      <div style={{ border: "1px solid #e5e7eb", borderRadius: 8, background: "#f9fafb", padding: "10px 12px", marginTop: 12, fontSize: 13, lineHeight: 1.6 }}>
-        <b>{t("rulesSummary")}</b>
-        <ul style={{ margin: "6px 0 0", paddingLeft: 18, color: "#374151" }}>
-          {[t("rulesItem1"), t("rulesItem2"), t("rulesItem3"), t("rulesItem4"), t("rulesItem5")].map((item, i) => (
-            <li key={i} style={{ marginBottom: 4 }}>{item}</li>
-          ))}
-        </ul>
+      {/* Style-tag input in the composer (Li feedback, 2026-12-09):
+          users expect to add a tag where they post, not only in the
+          separate Style tags box below. One compact line, independent
+          of posting the reason — it calls the same addTagTo as Tags.tsx. */}
+      <div style={{ marginTop: 12 }}>
+        <label htmlFor="composer-tag" style={{ fontSize: 13, fontWeight: 600 }}>{t("tagAddLabel")}</label>
+        <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+          <input
+            id="composer-tag"
+            value={tagValue}
+            onChange={(e) => setTagValue(e.target.value)}
+            placeholder={t("addTagPlaceholder")}
+            maxLength={40}
+            style={{ flex: 1, minWidth: 0, padding: "8px 12px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 14 }}
+          />
+          <button
+            type="button"
+            onClick={() => void submitTag()}
+            disabled={!tagValue.trim()}
+            style={{ padding: "8px 16px", borderRadius: 8, border: "none", background: tagValue.trim() ? "#111827" : "#9ca3af", color: "#fff", fontWeight: 700, cursor: tagValue.trim() ? "pointer" : "not-allowed", fontSize: 14, whiteSpace: "nowrap" }}
+          >
+            {t("proposeTag")}
+          </button>
+        </div>
+        {tagMsg && <p style={{ fontSize: 12, color: "#374151", margin: "4px 0 0" }}>{tagMsg}</p>}
       </div>
 
-      <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, marginTop: 10, cursor: "pointer" }}>
-        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-        <span>{t("agreeRules")}</span>
-      </label>
+      {showRules && (
+        <div style={{ border: "1px solid #e5e7eb", borderRadius: 8, background: "#f9fafb", padding: "10px 12px", marginTop: 12, fontSize: 13, lineHeight: 1.6 }}>
+          <b>{t("rulesSummary")}</b>
+          <ul style={{ margin: "6px 0 0", paddingLeft: 18, color: "#374151" }}>
+            {[t("rulesItem1"), t("rulesItem2"), t("rulesItem3"), t("rulesItem4"), t("rulesItem5")].map((item, i) => (
+              <li key={i} style={{ marginBottom: 4 }}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+        <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, cursor: "pointer", flex: 1, minWidth: 200 }}>
+          <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+          <span>{t("agreeRules")}</span>
+        </label>
+        <button
+          type="button"
+          onClick={() => setShowRules((v) => !v)}
+          style={{ border: "none", background: "none", padding: 0, color: "#2563eb", fontSize: 13, cursor: "pointer", textDecoration: "underline", whiteSpace: "nowrap" }}
+        >
+          {showRules ? t("rulesHide") : t("rulesView")}
+        </button>
+      </div>
 
       {error && <p style={{ color: "#dc2626", fontSize: 13 }}>{error}</p>}
       {done && <p style={{ color: "#15803d", fontSize: 13 }}>{t("postedThanks")}</p>}

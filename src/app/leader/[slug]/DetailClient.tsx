@@ -491,11 +491,13 @@ export default function DetailClient({ leader }: { leader: Leader }) {
         )}
         <div style={{ padding: 12 }}>
           {filtered.length === 0 && (
-            <p style={{ color: "#9ca3af", fontSize: 13, margin: 0 }}>
-              {filterActive
-                ? t("rebuttalFilterEmpty").replace("{author}", rebuttalFilter.targetAuthor)
-                : side === "positive" ? t("noPositiveYet") : t("noNegativeYet")}
-            </p>
+            <div style={{ border: "1px dashed #d1d5db", borderRadius: 8, padding: "12px" }}>
+              <p style={{ color: "#9ca3af", fontSize: 13, margin: 0 }}>
+                {filterActive
+                  ? t("rebuttalFilterEmpty").replace("{author}", rebuttalFilter.targetAuthor)
+                  : side === "positive" ? t("noPositiveYet") : t("noNegativeYet")}
+              </p>
+            </div>
           )}
           {shown.map(postCard)}
         </div>
@@ -696,9 +698,6 @@ export default function DetailClient({ leader }: { leader: Leader }) {
               </button>
             </div>
           )}
-          <p style={{ fontSize: 13, color: "#6b7280", margin: "12px 0 0", lineHeight: 1.6 }}>
-            {t("portraitDisclaimer")}
-          </p>
           <p style={{ fontSize: 13, margin: "6px 0 0" }}>
             <a href={wikiUrl} target="_blank" rel="noopener noreferrer">Wikipedia</a>
             {commonsUrl && (
@@ -775,6 +774,14 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           </div>
         </div>
       </div>
+
+      {/* Portrait disclaimer (Li feedback, 2026-12-09): moved down here
+          from under the photo — it took ~5 lines of first-screen space
+          before any opinion was visible. Same text, now a small muted
+          full-width line at the very bottom of the page. */}
+      <p style={{ fontSize: 12, color: "#9ca3af", margin: "16px 0 0", lineHeight: 1.6 }}>
+        {t("portraitDisclaimer")}
+      </p>
     </>
   );
 }

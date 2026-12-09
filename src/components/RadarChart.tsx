@@ -62,9 +62,13 @@ function RadarSvg({ values, centre, hasVotes, size, labels }: { values: number[]
         const [x, y] = polar(c, cy, R, i * 60);
         return <line key={i} x1={c} y1={cy} x2={x} y2={y} stroke="#e5e7eb" strokeWidth="1" />;
       })}
+      {/* No-votes baseline (Li feedback, 2026-12-09): the dashed 50%
+          outline alone coincides with the 0.5 grid ring, so the empty
+          radar read as blank. A faint grey fill makes the neutral
+          hexagon visible as a shape; votes keep the green fill. */}
       <polygon
         points={pts}
-        fill={hasVotes ? "rgba(22,163,74,0.18)" : "none"}
+        fill={hasVotes ? "rgba(22,163,74,0.18)" : "rgba(156,163,175,0.10)"}
         stroke={hasVotes ? "#16a34a" : "#9ca3af"}
         strokeWidth="2"
         strokeDasharray={hasVotes ? undefined : "5 4"}
