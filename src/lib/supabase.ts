@@ -441,6 +441,21 @@ export function adminSetLeaderName(slug: string, nameZh: string) {
 }
 
 /**
+ * Owner-only: replace a leader's portrait directly (migration 0022).
+ * Used by the /admin Portraits tab "Replace portrait" form — the
+ * owner uploads a new 1200x1600 JPEG to the portraits bucket, then
+ * this swaps leaders.photo_url / photo_license at once, no approval
+ * queue. The old file stays in Storage, it just stops being shown.
+ */
+export function adminSetLeaderPhoto(slug: string, photoUrl: string, photoLicense: string | null) {
+  return callRpc<{ ok?: boolean; changed?: boolean; error?: string }>("admin_set_leader_photo", {
+    p_slug: slug,
+    p_photo_url: photoUrl,
+    p_photo_license: photoLicense,
+  });
+}
+
+/**
  * Owner-only: community reports, one row per reported reason
  * (migration 0011). Already-hidden reasons are excluded server-side.
  * The RPC returns a JSONB array on success, or { error } when the

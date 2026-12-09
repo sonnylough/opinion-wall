@@ -67,6 +67,7 @@ import {
   adminSetUser,
   adminSetLeaderRole,
   adminSetLeaderName,
+  adminSetLeaderPhoto,
   type AdminUser,
   translateRole,
   supabase,
@@ -1046,6 +1047,228 @@ function EditNameForm({ onDone }: { onDone: (msg: string) => void }) {
       )}
       {!selected && (
         <div style={{ fontSize: 13, color: "#6b7280", marginTop: 8 }}>{t("adminEditNamePick")}</div>
+      )}
+      {err && (
+        <div style={{ fontSize: 13, marginTop: 10, background: "#fee2e2", borderRadius: 8, padding: "8px 10px" }}>{err}</div>
+      )}
+      {saved && (
+        <div style={{ fontSize: 13, marginTop: 10, background: "#dcfce7", borderRadius: 8, padding: "8px 10px" }}>{saved}</div>
+      )}
+    </div>
+  );
+}
+
+// Portrait licenses (same five as /upload-portrait): the owner picks
+// the license of the replacement file — AI-generated for AI portraits,
+// or the Commons license for a real photo.
+const REPLACE_LICENSES = ["Public domain", "CC0", "CC BY", "CC BY-SA", "AI-generated"];
+
+/** Replace a leader's portrait directly (Li, 2026-12-09 — Liang
+ * Huiling's portrait is a side profile and fails the front-facing
+ * portrait rule). The detail page hides the "Suggest a better
+ * portrait" button once a portrait exists, so a bad portrait could
+ * not be replaced through the UI at all. This owner-only form in the
+ * Portraits tab uploads a new 1200x1600 JPEG and swaps
+ * leaders.photo_url at once (migration 0022) — no approval queue.
+ * The old file stays in Storage; it simply stops being displayed. */
+function ReplacePhotoForm({ onDone }: { onDone: (msg: string) => void }) {
+  const { t, allLeaders, leaderPhotos, loadLeaderPhotos, refreshLeaderPhoto, loadDbLeaders } = useApp();
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<Leader | null>(null);
+  const [license, setLicense] = useState("AI-generated");
+  const [file, setFile] = useState<File | null>(null);
+  const [fileName, setFileName] = useState("");
+  const [preview, setPreview] = useState("");
+  const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [saved, setSaved] = useState("");
+
+  const matches = query.trim().length < 2 ? [] : allLeaders.filter((l) => {
+    const q = query.trim().toLowerCase();
+    return l.nameEn.toLowerCase().includes(q) || l.nameZh.includes(query.trim());
+  }).slice(0, 8);
+
+  const pick = (l: Leader) => {
+    setSelected(l);
+    setQuery(`${l.nameEn}${l.nameZh && l.nameZh !== l.nameEn ? ` · ${l.nameZh}` : ""}`);
+    setErr("");
+    setSaved("");
+    setFile(null);
+    setFileName("");
+    setPreview("");
+    setDims(null);
+    void loadLeaderPhotos([l.slug]);
+  };
+
+  // Resolve a DB photo_url to a displayable URL: a full http URL is
+  // used as-is; a bare Commons filename goes through Special:FilePath.
+  const currentPhotoUrl = (v: string | null | undefined): string | null => {
+    if (!v) return null;
+    if (v.startsWith("http")) return v;
+    return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(v)}?width=300`;
+  };
+  const currentPhoto = selected ? currentPhotoUrl(leaderPhotos[selected.slug]?.photoUrl) : null;
+
+  const clearFile = () => {
+    setFile(null);
+    setFileName("");
+    if (preview) URL.revokeObjectURL(preview);
+    setPreview("");
+    setDims(null);
+  };
+
+  const onFile = (f: File | null) => {
+    setErr("");
+    setSaved("");
+    if (!f) return;
+    const isJpeg = f.type === "image/jpeg" || (f.type === "" && /\.jpe?g$/i.test(f.name));
+    if (!isJpeg) {
+      clearFile();
+      setErr(t("uploadErrorType"));
+      return;
+    }
+    if (f.size > UNDERLIGHT_MAX_BYTES) {
+      clearFile();
+      setErr(t("uploadErrorTooBig"));
+      return;
+    }
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.onload = () => {
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      if (w !== 1200 || h !== 1600) {
+        URL.revokeObjectURL(url);
+        clearFile();
+        setErr(t("uploadErrorDimensions").replace("{w}", String(w)).replace("{h}", String(h)));
+        return;
+      }
+      if (preview) URL.revokeObjectURL(preview);
+      setFile(f);
+      setFileName(f.name);
+      setPreview(url);
+      setDims({ w, h });
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      clearFile();
+      setErr(t("uploadErrorType"));
+    };
+    img.src = url;
+  };
+
+  const replace = async () => {
+    setErr("");
+    setSaved("");
+    if (!selected) return;
+    if (!file || !dims) {
+      setErr(t("adminReplacePhotoNoFile"));
+      return;
+    }
+    if (!supabase) {
+      setErr(t("backendNotConfigured"));
+      return;
+    }
+    setBusy(true);
+    const path = `${selected.slug}/${getDeviceHash()}-${Date.now()}.jpg`;
+    const { error: upErr } = await supabase.storage
+      .from("portraits")
+      .upload(path, file, { contentType: "image/jpeg", upsert: false });
+    if (upErr) {
+      setBusy(false);
+      setErr(t("uploadErrorUploadFailed").replace("{detail}", upErr.message));
+      return;
+    }
+    const { data } = supabase.storage.from("portraits").getPublicUrl(path);
+    const res = await adminSetLeaderPhoto(selected.slug, data.publicUrl, license);
+    setBusy(false);
+    if (!res.ok) {
+      setErr(/Could not find the function|PGRST202|admin_set_leader_photo/i.test(res.error) ? t("adminReplacePhotoNeedMigration") : res.error);
+      return;
+    }
+    if (res.data?.error) { setErr(res.data.error); return; }
+    if (res.data && res.data.changed === false) { setSaved(t("adminReplacePhotoUnchanged")); return; }
+    await refreshLeaderPhoto(selected.slug);
+    void loadDbLeaders();
+    setSaved(t("adminReplacePhotoUpdated"));
+    onDone(`${t("adminReplacePhotoUpdated")} ${selected.nameEn}`);
+    clearFile();
+  };
+
+  return (
+    <div style={{ background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 12, padding: 16, marginBottom: 12 }}>
+      <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8 }}>{t("adminReplacePhoto")}</div>
+      <input
+        value={query}
+        onChange={(e) => { setQuery(e.target.value); setSelected(null); setSaved(""); }}
+        placeholder={t("adminReplacePhotoSearch")}
+        style={{ display: "block", width: "100%", boxSizing: "border-box", padding: "8px 12px", border: "1px solid #d1d5db", borderRadius: 8, fontSize: 14 }}
+      />
+      {matches.length > 0 && !selected && (
+        <div style={{ marginTop: 8, background: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, overflow: "hidden" }}>
+          {matches.map((l) => (
+            <button
+              key={l.slug}
+              onClick={() => pick(l)}
+              style={{ display: "block", width: "100%", textAlign: "left", padding: "8px 12px", border: "none", borderBottom: "1px solid #f3f4f6", background: "#fff", cursor: "pointer", fontSize: 14 }}
+            >
+              {l.nameEn}{l.nameZh && l.nameZh !== l.nameEn ? ` · ${l.nameZh}` : ""} — {l.roleEn}
+            </button>
+          ))}
+        </div>
+      )}
+      {query.trim().length >= 2 && matches.length === 0 && !selected && (
+        <div style={{ fontSize: 13, color: "#6b7280", marginTop: 8 }}>{t("adminReplacePhotoNotFound")}</div>
+      )}
+      {selected && (
+        <div style={{ marginTop: 12 }}>
+          <div style={{ fontSize: 13, color: "#6b7280", marginBottom: 8 }}>
+            {selected.nameEn} · {selected.countryEn}
+          </div>
+          {currentPhoto ? (
+            <div style={{ display: "flex", gap: 12, alignItems: "flex-start", marginBottom: 12 }}>
+              <img src={currentPhoto} alt="" style={{ width: 90, height: 120, objectFit: "cover", borderRadius: 8, border: "1px solid #e5e7eb" }} />
+              <div style={{ fontSize: 13, color: "#6b7280", lineHeight: 1.6 }}>{t("adminReplacePhotoCurrent")}</div>
+            </div>
+          ) : (
+            <div style={{ fontSize: 13, color: "#6b7280", marginBottom: 12 }}>{t("adminReplacePhotoNoCurrent")}</div>
+          )}
+          <label style={{ display: "block", fontSize: 13, fontWeight: 700, marginBottom: 4 }}>{t("uploadLicenseLabel")}</label>
+          <select
+            value={license}
+            onChange={(e) => setLicense(e.target.value)}
+            style={{ display: "block", width: "100%", boxSizing: "border-box", padding: "8px 12px", border: "1px solid #d1d5db", borderRadius: 8, fontSize: 14, marginBottom: 12 }}
+          >
+            {REPLACE_LICENSES.map((l) => (
+              <option key={l}>{l}</option>
+            ))}
+          </select>
+          <label style={{ display: "block", fontSize: 13, fontWeight: 700, marginBottom: 4 }}>{t("adminReplacePhotoNew")}</label>
+          <input
+            type="file"
+            accept="image/jpeg,.jpg,.jpeg"
+            onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+            disabled={busy}
+            style={{ display: "block", width: "100%", fontSize: 14, marginBottom: 8 }}
+          />
+          {preview && dims && (
+            <div style={{ display: "flex", gap: 12, alignItems: "flex-start", marginBottom: 8 }}>
+              <img src={preview} alt="" style={{ width: 90, height: 120, objectFit: "cover", borderRadius: 8, border: "1px solid #e5e7eb" }} />
+              <div style={{ fontSize: 13, color: "#6b7280", lineHeight: 1.6 }}>{fileName}<br />{dims.w}×{dims.h}</div>
+            </div>
+          )}
+          <button
+            onClick={() => void replace()}
+            disabled={busy || !file}
+            style={{ marginTop: 4, padding: "8px 16px", borderRadius: 8, border: "none", background: "#111827", color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 14 }}
+          >
+            {busy ? t("uploadUploading") : t("adminReplacePhoto")}
+          </button>
+        </div>
+      )}
+      {!selected && (
+        <div style={{ fontSize: 13, color: "#6b7280", marginTop: 8 }}>{t("adminReplacePhotoPick")}</div>
       )}
       {err && (
         <div style={{ fontSize: 13, marginTop: 10, background: "#fee2e2", borderRadius: 8, padding: "8px 10px" }}>{err}</div>
@@ -2115,7 +2338,12 @@ export default function AdminPage() {
             <p style={{ fontSize: 14, color: "#6b7280" }}>{t("reviewEmpty")}</p>
           )}
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {tab === "portraits" && visiblePortraits.map((s) => <PortraitCard key={s.id} s={s} onDone={onDone} />)}
+            {tab === "portraits" && (
+              <>
+                <ReplacePhotoForm onDone={onDone} />
+                {visiblePortraits.map((s) => <PortraitCard key={s.id} s={s} onDone={onDone} />)}
+              </>
+            )}
             {tab === "nominations" && (
               <>
                 <AddFigureForm onDone={onDone} />
