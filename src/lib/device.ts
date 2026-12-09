@@ -89,3 +89,19 @@ export function loadLang(defaultLang = "en"): string {
 export function saveLang(lang: string): void {
   try { localStorage.setItem(LANG_KEY, lang); } catch { /* noop */ }
 }
+
+/**
+ * Synchronously drop this origin's Supabase session token keys
+ * (sb-*-auth-token), which the Supabase client itself stores.
+ * Used on logout so a getSession() racing the async signOut cannot
+ * restore the user and force a second logout click. This does not
+ * touch ow_device / ow_lang above.
+ */
+export function clearSupabaseSession(): void {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("sb-") && k.endsWith("-auth-token")) localStorage.removeItem(k);
+    }
+  } catch { /* noop */ }
+}

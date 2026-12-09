@@ -30,7 +30,7 @@ import {
   suggestPortrait as rpcSuggestPortrait, redeemPro as rpcRedeemPro,
   translateReason, moderateReason,
 } from "./supabase";
-import { getDeviceHash, loadLang, saveLang, getDisplayName, setDisplayName } from "./device";
+import { getDeviceHash, loadLang, saveLang, getDisplayName, setDisplayName, clearSupabaseSession } from "./device";
 import { collapseFor, isDisposableEmail } from "./moderation";
 import type { CollapseLabel } from "./moderation";
 
@@ -476,10 +476,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [loadProfile]);
 
   const logout = useCallback(() => {
-    if (supabase) void supabase.auth.signOut();
     setUser(null);
     setMyPosts([]);
     setPointsEvents([]);
+    if (supabase) void supabase.auth.signOut().catch(() => undefined);
+    // Belt-and-suspenders: synchronously drop this origin's Supabase session
+    // so a getSession() racing the async signOut cannot restore the user.
+    clearSupabaseSession();
   }, []);
 
   // --- board counts (homepage: live votes for all leaders) --------------
