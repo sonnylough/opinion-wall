@@ -1135,13 +1135,20 @@ function UnderlightTab() {
   // Normal portrait at full width for the alignment overlay: the DB
   // portrait URL when there is one, else the Commons original at
   // width 1200 (the same file the underlight must be cropped from).
+  // NOTE (Li, 2026-12-08 — the download button 404'd for Trump): the DB
+  // photo_url for Wikimedia leaders is a BARE FILENAME, not a URL
+  // ("Official Presidential Portrait...jpg"), so using it raw made the
+  // browser resolve it relative to /admin/ and open a 404 page. Both
+  // sources (DB photo_url and static photoFile) can be a bare filename
+  // or a full http URL, so both go through toPortraitUrl.
+  const toPortraitUrl = (v: string | null | undefined): string | null => {
+    if (!v) return null;
+    if (v.startsWith("http")) return v;
+    return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(v)}?width=1200`;
+  };
   const normalUrl = slug
-    ? leaderPhotos[slug]?.photoUrl ||
-      (leader?.photoFile
-        ? leader.photoFile.startsWith("http")
-          ? leader.photoFile
-          : `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(leader.photoFile)}?width=1200`
-        : null)
+    ? toPortraitUrl(leaderPhotos[slug]?.photoUrl) ||
+      (leader?.photoFile ? toPortraitUrl(leader.photoFile) : null)
     : null;
   const qq = q.trim().toLowerCase();
   const matches = qq
