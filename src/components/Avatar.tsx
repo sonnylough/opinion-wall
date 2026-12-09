@@ -5,7 +5,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { toTraditional } from "@/lib/zh-tw";
 
 const MORANDI = ["#b5a6a0", "#a3b18a", "#8e9aaf", "#c9ada7", "#9c89b8", "#7d9b76", "#b08968", "#6d8ea0"];
@@ -363,7 +363,25 @@ export function LeaderPhoto({
   // initials fallback on failure, grade badge ("?" when no live votes)
   // top-left overlapping the photo. The detail page passes imgWidth 960
   // (the Muse version's detail portrait); cards use the 250px thumb.
+  //
+  // Portrait reliability (Li, 2026-12-08 — a friend on iPad Safari saw
+  // portraits sometimes fail to load): Wikimedia thumbor rate-limits
+  // thumbnail requests (HTTP 429, common on shared/mobile IPs — 11 of
+  // 20 sampled requests 429'd), and the old code gave up on the first
+  // error with no retry, so one 429 meant initials until refresh.
+  // Three fixes here:
+  //  1. Retry once, 1s after the first error (transient 429s usually
+  //     clear); only then fall back to initials.
+  //  2. Reset the failure state whenever the photo source changes
+  //     (the DB photo loads async after the static filename, so a
+  //     failure of the first URL must not poison the second).
+  //  3. The initials are always rendered as the base layer behind the
+  //     photo, so the card never shows a blank gray box while loading
+  //     or a broken image on failure.
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [underFailed, setUnderFailed] = useState(false);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const label = lang === "zh-TW" ? toTraditional(nameZh) : lang === "zh-CN" ? nameZh : name;
   // Underlight pair (Li, 2026-12-07): the bottom-lit photo sits under
   // the normal portrait; its opacity IS the negative lean (cyan), so
@@ -383,52 +401,76 @@ export function LeaderPhoto({
   const pair = slug
     ? (underlightUrl && src ? { normal: src, under: underlightUrl } : undefined) ?? UNDERLIGHT[slug]
     : undefined;
-  const cyan = pair ? Math.max(0, -lightLean(posShare, totalVotes)) : 0;
+  // A failed underlight drops the pair (plain photo + CSS underlight
+  // instead) rather than blanking the portrait at a negative share.
+  const effectivePair = pair && !underFailed ? pair : undefined;
+  const cyan = effectivePair ? Math.max(0, -lightLean(posShare, totalVotes)) : 0;
   const bs = gradeBadgeSize(grade);
+  useEffect(() => {
+    setFailed(false);
+    setAttempt(0);
+    setUnderFailed(false);
+    if (retryTimer.current) { clearTimeout(retryTimer.current); retryTimer.current = null; }
+    return () => { if (retryTimer.current) clearTimeout(retryTimer.current); };
+  }, [src]);
+  const handlePhotoError = () => {
+    if (attempt === 0) {
+      retryTimer.current = setTimeout(() => setAttempt(1), 1000);
+    } else {
+      setFailed(true);
+    }
+  };
   return (
     <span style={{ position: "relative", display: "block", width: "100%", aspectRatio: "3 / 4", borderRadius: 8, overflow: "hidden", background: "#e5e7eb" }}>
-      {pair && !failed ? (
+      {/* Initials base layer — always rendered behind the photo, so the
+          card shows the initial (never a blank gray box) while the
+          photo loads, and keeps it if the photo ultimately fails. */}
+      <span
+        aria-hidden
+        style={{
+          position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center",
+          background: colorFor(name), color: "#fff",
+          fontWeight: 700, fontSize: 40,
+        }}
+      >
+        {initialOf(label, lang)}
+      </span>
+      {effectivePair && !failed ? (
         <>
           {/* Underlight photo (bottom layer). Unfiltered — it already
-              carries the cold bottom-lit look. */}
+              carries the cold bottom-lit look. A failed underlight
+              drops the pair (see effectivePair) instead of blanking. */}
           <img
-            src={pair.under}
+            src={effectivePair.under}
             alt=""
             aria-hidden
             loading="lazy"
+            onError={() => setUnderFailed(true)}
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: cyan, transition: "opacity 0.7s" }}
           />
           {/* Normal portrait (top layer). Fades out exactly as much as
-              the underlight photo fades in. */}
+              the underlight photo fades in. key={attempt} remounts the
+              img for the one retry after a transient error. */}
           <img
-            src={pair.normal}
+            key={attempt}
+            src={effectivePair.normal}
             alt={label}
             loading="lazy"
-            onError={() => setFailed(true)}
+            onError={handlePhotoError}
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(posShare, totalVotes), opacity: 1 - cyan, transition: "filter 0.7s, opacity 0.7s" }}
           />
         </>
       ) : src && !failed ? (
         <img
+          key={attempt}
           src={src}
           alt={label}
           loading="lazy"
-          onError={() => setFailed(true)}
-          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(posShare, totalVotes), transition: "filter 0.7s" }}
+          onError={handlePhotoError}
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(posShare, totalVotes), transition: "filter 0.7s" }}
         />
-      ) : (
-        <span
-          style={{
-            display: "flex", alignItems: "center", justifyContent: "center",
-            width: "100%", height: "100%",
-            background: colorFor(name), color: "#fff",
-            fontWeight: 700, fontSize: 40,
-          }}
-        >
-          {initialOf(label, lang)}
-        </span>
-      )}
-      <StageLight posShare={posShare} totalVotes={totalVotes} hideCyan={!!pair} />
+      ) : null}
+      <StageLight posShare={posShare} totalVotes={totalVotes} hideCyan={!!effectivePair} />
       {grade && (
         <span
           style={{
