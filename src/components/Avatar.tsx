@@ -393,11 +393,30 @@ export function LeaderPhoto({
   // the /admin Underlight tab); otherwise the static map (Warren,
   // Sanders, Omar — shipped as files). Without a normal portrait there
   // is nothing to cross-fade from, so an underlight alone never renders.
-  const src = photoFile
-    ? photoFile.startsWith("http")
-      ? photoFile // Supabase Storage URL for a locally uploaded portrait (Li, 2026-12-06)
-      : `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(photoFile)}?width=${imgWidth}`
+  // Right-sizing (Li, 2026-12-08 — portraits must load fast, right-size
+  // per context): Wikimedia thumbnails are requested through
+  // Special:FilePath. The detail portrait shows ~300px wide (100vw on
+  // narrow screens) but was always fetched at 960px (~208KB); offer
+  // 480/640/960 via srcset so the browser downloads only what the
+  // display needs — 480px (~58KB) on a 1x screen, 640px on a 2x screen.
+  // Homepage cards show ~150px, so the single 250px thumb (~17KB) is
+  // already right-sized there and stays as-is. Supabase Storage URLs
+  // (4 leaders) cannot be resized server-side — the render/image
+  // endpoint returns 403 FeatureNotEnabled on the free plan — so they
+  // keep a single full-size src.
+  const wikiBase = photoFile && !photoFile.startsWith("http")
+    ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(photoFile)}`
     : undefined;
+  const src = wikiBase
+    ? `${wikiBase}?width=${imgWidth}`
+    : photoFile; // Supabase Storage URL, or undefined when no photo
+  const srcSet = wikiBase && imgWidth >= 960
+    ? `${wikiBase}?width=480 480w, ${wikiBase}?width=640 640w, ${wikiBase}?width=960 960w`
+    : undefined;
+  const sizes = wikiBase && imgWidth >= 960 ? "(max-width: 640px) 100vw, 300px" : undefined;
+  // The detail portrait is above the fold (LCP): load it eagerly.
+  // Homepage cards stay lazy (20 per page, below the fold).
+  const eager = imgWidth >= 960;
   const pair = slug
     ? (underlightUrl && src ? { normal: src, under: underlightUrl } : undefined) ?? UNDERLIGHT[slug]
     : undefined;
@@ -445,6 +464,7 @@ export function LeaderPhoto({
             alt=""
             aria-hidden
             loading="lazy"
+            decoding="async"
             onError={() => setUnderFailed(true)}
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: cyan, transition: "opacity 0.7s" }}
           />
@@ -454,8 +474,11 @@ export function LeaderPhoto({
           <img
             key={attempt}
             src={effectivePair.normal}
+            srcSet={srcSet}
+            sizes={sizes}
             alt={label}
-            loading="lazy"
+            loading={eager ? "eager" : "lazy"}
+            decoding="async"
             onError={handlePhotoError}
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(posShare, totalVotes), opacity: 1 - cyan, transition: "filter 0.7s, opacity 0.7s" }}
           />
@@ -464,8 +487,11 @@ export function LeaderPhoto({
         <img
           key={attempt}
           src={src}
+          srcSet={srcSet}
+          sizes={sizes}
           alt={label}
-          loading="lazy"
+          loading={eager ? "eager" : "lazy"}
+          decoding="async"
           onError={handlePhotoError}
           style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(posShare, totalVotes), transition: "filter 0.7s" }}
         />
