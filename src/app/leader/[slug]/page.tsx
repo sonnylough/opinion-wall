@@ -9,8 +9,41 @@ import { LEADERS, getLeader } from "@/data/leaders";
 import DetailClient from "./DetailClient";
 import DbLeaderFallback from "./DbLeaderFallback";
 
-export function generateStaticParams() {
-  return LEADERS.map((l) => ({ slug: l.slug }));
+export async function generateStaticParams() {
+  const slugs = new Set(LEADERS.map((l) => l.slug));
+  // DB-only leaders (added from the site after the roster was cut) get
+  // pre-rendered pages too, so their URLs return 200 with real HTML
+  // instead of relying on the client fallback. Fail-safe: if the DB
+  // cannot be reached at build time, fall back to the static roster —
+  // the Pages Function still serves those URLs with 200.
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/$/, "");
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+  if (url && anonKey) {
+    try {
+      const res = await fetch(
+        `${url}/rest/v1/leaders?select=slug&limit=5000`,
+        {
+          headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` },
+          signal: AbortSignal.timeout(15000),
+        }
+      );
+      if (res.ok) {
+        const rows = (await res.json()) as { slug?: unknown }[];
+        for (const r of rows) {
+          if (r && typeof r.slug === "string" && r.slug) slugs.add(r.slug);
+        }
+      } else {
+        console.warn(
+          `[generateStaticParams] leaders fetch HTTP ${res.status} — using static roster only`
+        );
+      }
+    } catch (err) {
+      console.warn(
+        `[generateStaticParams] leaders fetch failed — using static roster only: ${err}`
+      );
+    }
+  }
+  return [...slugs].map((slug) => ({ slug }));
 }
 
 export default function LeaderPage({ params }: { params: { slug: string } }) {
