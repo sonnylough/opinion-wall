@@ -1702,7 +1702,7 @@ const MIGRATION_ERROR =
   /list_portrait_suggestions|list_figure_nominations|list_reports|list_banned_devices|list_revoked_accounts|list_activity|list_collapsed_reasons|does not exist|Could not find the function|PGRST202/i;
 
 export default function AdminPage() {
-  const { t, user, loadDbLeaders, allLeaders, leaderPhotos, refreshLeaderPhoto } = useApp();
+  const { t, user, authReady, loadDbLeaders, allLeaders, leaderPhotos, refreshLeaderPhoto } = useApp();
   const [tab, setTab] = useState<Tab>("portraits");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
@@ -1814,14 +1814,21 @@ export default function AdminPage() {
       <h1 style={{ fontFamily: "Georgia, 'Times New Roman', serif", color: "#10233f", fontSize: 28, margin: "0 0 16px" }}>
         {t("admin")}
       </h1>
-      {!user && (
+      {/* Wait for auth to settle (authReady) before deciding: while the
+          session is still loading, user is null and the page would
+          wrongly show "log in" — Li (2026-12-09) had to wait a few
+          seconds on /admin before it let him in. */}
+      {!authReady && (
+        <p style={{ fontSize: 14, color: "#6b7280" }}>{t("loading")}</p>
+      )}
+      {authReady && !user && (
         <div style={{ background: "#f3f4f6", borderRadius: 8, padding: 16, textAlign: "center" }}>
           <p style={{ fontSize: 14, color: "#374151", margin: "0 0 12px" }}>{t("submitLoginOnly")}</p>
           <Link href="/login" style={{ display: "inline-block", padding: "10px 22px", borderRadius: 999, background: "#111827", color: "#fff", textDecoration: "none", fontWeight: 700, fontSize: 14 }}>{t("logInSignUp")}</Link>
         </div>
       )}
-      {user && !user.isOwner && <p style={{ fontSize: 14 }}>{t("reviewOnlyOwner")}</p>}
-      {user?.isOwner && (
+      {authReady && user && !user.isOwner && <p style={{ fontSize: 14 }}>{t("reviewOnlyOwner")}</p>}
+      {authReady && user?.isOwner && (
         <>
           <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
             {[

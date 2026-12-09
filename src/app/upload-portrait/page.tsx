@@ -23,7 +23,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
 const LICENSES = ["Public domain", "CC0", "CC BY", "CC BY-SA", "AI-generated"];
 
 function UploadPortraitInner() {
-  const { t, lang, user, suggestPortraitTo, allLeaders } = useApp();
+  const { t, lang, user, authReady, suggestPortraitTo, allLeaders } = useApp();
   const params = useSearchParams();
   const slugParam = params.get("leader") || "";
   // Merged roster (Li, 2026-12-07): leaders added from the site live
@@ -238,13 +238,20 @@ function UploadPortraitInner() {
             {q && matches.length === 0 && <p style={{ fontSize: 14, marginTop: 12 }}>{t("uploadNoMatch")}</p>}
           </>
         )}
-        {leader && !user && (
+        {/* Wait for auth to settle (authReady) before deciding: while the
+            session is still loading, user is null and the page would
+            wrongly show "log in" — the admin "+ 📷" flow (Li, 2026-12-09)
+            looked like an auto logout because of this. */}
+        {leader && !authReady && (
+          <p style={{ fontSize: 14, color: "#6b7280", margin: "0 0 12px" }}>{t("loading")}</p>
+        )}
+        {leader && authReady && !user && (
           <div style={{ background: "#f3f4f6", borderRadius: 8, padding: 16, textAlign: "center" }}>
             <p style={{ fontSize: 14, color: "#374151", margin: "0 0 12px" }}>{t("uploadLoginOnly")}</p>
             <Link href="/login" style={{ display: "inline-block", padding: "10px 22px", borderRadius: 999, background: "#111827", color: "#fff", textDecoration: "none", fontWeight: 700, fontSize: 14 }}>{t("logInSignUp")}</Link>
           </div>
         )}
-        {leader && user && !done && (
+        {leader && authReady && user && !done && (
           <>
             <label style={{ display: "block", fontSize: 13, fontWeight: 700, marginBottom: 6 }}>{t("uploadFileLabel")}</label>
             <input
