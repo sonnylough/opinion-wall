@@ -390,8 +390,9 @@ export function LeaderPhoto({
   const [attempt, setAttempt] = useState(0);
   const [underFailed, setUnderFailed] = useState(false);
   // True once the underlight base photo has loaded. The normal portrait
-  // only starts fading (opacity = positive share) after this, so the
-  // letter can never show through during load either.
+  // only starts fading (opacity = posShare / 50 below the 50%
+  // baseline) after this, so the letter can never show through
+  // during load either.
   const [underLoaded, setUnderLoaded] = useState(false);
   // True once the normal portrait has loaded (no-pair path). The solid
   // dark base under it renders only after this, so the initials still
@@ -410,8 +411,10 @@ export function LeaderPhoto({
   // the normal portrait. Base logic (Li, 2026-12-10): the underlight
   // PADS the bottom at full opacity — it is the base layer, so the
   // initials letter behind can NEVER show through. The normal portrait
-  // on top fades to the positive share (opacity = posShare: E grade,
-  // 20% positive => 20% opacity — Li, 2026-12-10 14:01). Without a
+  // on top fades below the 50% baseline (opacity = posShare / 50: E
+  // grade, 20% positive => 40% opacity — Li, 2026-12-10 14:15; 50%
+  // and above the normal photo stays fully opaque and the gold light
+  // grows instead). Without a
   // pair, a solid dark base is rendered under the normal portrait
   // instead, so the letter can never show through there either. The
   // old code faded the underlight in at `cyan` opacity instead, which
@@ -454,11 +457,16 @@ export function LeaderPhoto({
   // A failed underlight drops the pair (plain photo + CSS underlight
   // instead) rather than blanking the portrait at a negative share.
   const effectivePair = pair && !underFailed ? pair : undefined;
-  // Normal-layer opacity (Li, 2026-12-10 14:01): the middle layer's
-  // opacity IS the positive share — E grade (20% positive) => 20%
-  // opacity. No votes yet (posShare undefined) => fully opaque;
-  // Taiwan blackout => fully opaque (neutral, reveals no rating).
-  const normalOpacity = hideRating || effPosShare == null ? 1 : Math.min(1, Math.max(0, effPosShare / 100));
+  // Normal-layer opacity (Li, 2026-12-10 14:15): 50% positive is the
+  // baseline for a normal display — opacity 100% at 50% and above,
+  // fading linearly to 0% at 0% (opacity = posShare / 50 below 50).
+  // Above 50 the normal photo stays fully opaque and the gold light
+  // (StageLight + lightFilterFor) grows with the share instead. The
+  // 14:01 rule (opacity = positive share) was wrong: at 50% it left
+  // the photo half dark. No votes yet (posShare undefined) => fully
+  // opaque; Taiwan blackout => fully opaque (neutral, reveals no
+  // rating).
+  const normalOpacity = hideRating || effPosShare == null ? 1 : Math.min(1, Math.max(0, effPosShare / 50));
   const bs = gradeBadgeSize(grade);
   useEffect(() => {
     setFailed(false);
