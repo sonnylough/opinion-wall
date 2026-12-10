@@ -583,7 +583,7 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
       {/* ONE primary button (Li feedback, 2026-12-09, item 8): anonymous
           users get a single button that changes by state — orange
           "Watch 15s Ad to Post Anonymously" before the ad (first click
-          starts the ad watch), green "Ad Watched — Post Your Opinion"
+          starts the ad watch), black "Ad Watched — Post Your Opinion"
           after it (click submits). Logged-in users keep the existing
           single Post button. The button stays clickable when items are
           incomplete so a tap reveals the checklist (item 9); the actual
@@ -612,7 +612,7 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
           onClick={() => { if (!readyToPost) { setShowChecklist(true); return; } void submit(); }}
           disabled={posting}
           aria-disabled={!readyToPost || posting}
-          style={{ display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none", background: posting ? "#6b7280" : readyToPost ? "#16a34a" : "#9ca3af", color: "#fff", fontSize: 15, fontWeight: 700, cursor: posting ? "wait" : readyToPost ? "pointer" : "not-allowed", marginTop: 14 }}
+          style={{ display: "block", width: "100%", padding: "12px 10px", borderRadius: 10, border: "none", background: posting ? "#6b7280" : readyToPost ? "#111827" : "#9ca3af", color: "#fff", fontSize: 15, fontWeight: 700, cursor: posting ? "wait" : readyToPost ? "pointer" : "not-allowed", marginTop: 14 }}
         >
           {posting ? t("posting") : t("adWatchedPost")}
         </button>
