@@ -7,7 +7,7 @@ const src = readFileSync("src/data/leaders.ts", "utf8");
 // tolerates \" escapes) so the two counts can never diverge again.
 const rows = [...src.matchAll(/^\s*\["([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", (\d+), (\d+)(?:, "((?:[^"\\]|\\.)*)")?\]/gm)];
 const failures = [];
-if (rows.length !== 543) failures.push(`leader rows: expected 543, got ${rows.length}`);
+if (rows.length !== 544) failures.push(`leader rows: expected 544, got ${rows.length}`);
 const slugs = new Set(), names = new Set();
 for (const [, slug, name] of rows) {
   if (slugs.has(slug)) failures.push(`duplicate slug: ${slug}`);

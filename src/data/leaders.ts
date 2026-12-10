@@ -499,6 +499,7 @@ const WORLD1: Row[] = [
   ["gerald-darmanin", "Gérald Darmanin", "热拉尔德·达尔马宁", "FR", "France", "法国", "Europe", "Minister of Justice", "法国司法部长", 0, 0, "Gérald Darmanin in 2022.jpg"],
   ["bruno-retailleau", "Bruno Retailleau", "布律诺·勒塔约", "FR", "France", "法国", "Europe", "President of The Republicans", "共和党主席", 0, 0, "Bruno Retailleau - Ministre de l'Intérieur français (cropped).jpg"],
   ["jordan-bardella", "Jordan Bardella", "若尔丹·巴尔代拉", "FR", "France", "法国", "Europe", "President of the National Rally", "国民联盟主席", 0, 0, "Jordan Bardella - Strasbourg European Parliament September 2022 (Cropped).jpg"],
+  ["marine-le-pen", "Marine Le Pen", "马琳·勒庞", "FR", "France", "法国", "Europe", "Leader of the National Rally National Assembly Group", "国民联盟国民议会党团领袖", 0, 0, "Marine Le Pen 2025 (cropped).jpg"],
   ["gabriel-attal", "Gabriel Attal", "加布里埃尔·阿塔尔", "FR", "France", "法国", "Europe", "General Secretary of Renaissance", "复兴党总书记", 0, 0, "Gabriel Attal 2025 (close crop).jpg"],
   ["laurent-wauquiez", "Laurent Wauquiez", "洛朗·沃基耶", "FR", "France", "法国", "Europe", "President of The Republicans group in the National Assembly", "国民议会共和党党团主席", 0, 0, "Laurent Wauquiez at the European People's Party Summit, Brussels 2018.jpg"],
   ["yael-braun-pivet", "Yaël Braun-Pivet", "娅埃尔·布朗-皮韦", "FR", "France", "法国", "Europe", "President of the National Assembly", "国民议会议长", 0, 0, "Yaël Braun-Pivet 4colonnes 19182.jpg"],
