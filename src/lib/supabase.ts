@@ -857,6 +857,13 @@ export type ModerateResult =
       // with the post — unless the user picked dimensions manually,
       // in which case the manual picks win.
       dimensions?: string[];
+      // Detected language (Li, 2026-12-09): the language the post text
+      // is ACTUALLY written in, judged by the AI from the text itself.
+      // The client stores this as the post's original_lang instead of
+      // the UI language — otherwise a post written in English on the
+      // Chinese UI is recorded as Chinese and never gets translated
+      // on Chinese pages. Null when the function is stale.
+      detected_lang?: string | null;
     };
 
 export async function moderateReason(args: {
@@ -892,7 +899,7 @@ export async function moderateReason(args: {
   if (!res.done) return { unavailable: true };
   const { data, error } = res.r;
   if (error || !data || typeof data !== "object") return { unavailable: true };
-  const d = data as { decision?: unknown; level?: unknown; message?: unknown; collapse?: unknown; detected_stance?: unknown; dimensions?: unknown };
+  const d = data as { decision?: unknown; level?: unknown; message?: unknown; collapse?: unknown; detected_stance?: unknown; detected_lang?: unknown; dimensions?: unknown };
   // Only "allow", "block" and the legacy "needs_source" are valid
   // decisions (Li, 2026-12-08: the "mismatch" decision was removed —
   // a post is never refused for arguing the opposite stance).
@@ -912,12 +919,19 @@ export async function moderateReason(args: {
   const dimensions = Array.isArray(d.dimensions)
     ? (d.dimensions as unknown[]).filter((x): x is string => typeof x === "string" && ["economy", "diplomacy", "leadership", "trust", "social", "communication"].includes(x)).slice(0, 2)
     : [];
+  // detected_lang is the AI's judgment of the language the post text is
+  // actually written in — validated as a BCP 47 code. Null when the
+  // function is stale or the AI did not return one.
+  const detected_lang = typeof d.detected_lang === "string" && /^[a-z]{2,3}(-[A-Z]{2})?$/.test(d.detected_lang.trim())
+    ? d.detected_lang.trim()
+    : null;
   return {
     unavailable: false,
     decision: d.decision,
     level: d.level === "A" || d.level === "B" || d.level === "joke" ? d.level : "ok",
     message: typeof d.message === "string" ? d.message : undefined,
     detected_stance,
+    detected_lang,
     collapse,
     dimensions,
   };

@@ -85,8 +85,9 @@ async function logDecision(
   }
 }
 
-const MODERATE_SYSTEM = `You are the moderation screen for Opinion Wall, a neutral public-commentary platform where users post short reasons supporting or opposing a political figure. Screen the user post below and return JSON only, exactly this shape: {"decision": "allow" | "block", "level": "ok" | "A" | "B" | "joke", "collapse": "unsubstantiated" | "vulgar" | "personal_attack" | "graphic" | null, "detected_stance": "positive" | "negative" | "neutral" | null, "dimensions": ["economy" | "diplomacy" | "leadership" | "trust" | "social" | "communication"], "message": "<one short sentence, in the same language as the post text>"}.
+const MODERATE_SYSTEM = `You are the moderation screen for Opinion Wall, a neutral public-commentary platform where users post short reasons supporting or opposing a political figure. Screen the user post below and return JSON only, exactly this shape: {"decision": "allow" | "block", "level": "ok" | "A" | "B" | "joke", "collapse": "unsubstantiated" | "vulgar" | "personal_attack" | "graphic" | null, "detected_stance": "positive" | "negative" | "neutral" | null, "detected_lang": "<BCP 47 code of the language the post text is actually written in, e.g. en, zh-CN, zh-TW, de, es, fr, ja, ko>", "dimensions": ["economy" | "diplomacy" | "leadership" | "trust" | "social" | "communication"], "message": "<one short sentence, in the same language as the post text>"}.
 Rules, in order:
+- Detected language — on EVERY response, set detected_lang to the language the post text is ACTUALLY written in, judged from the text itself, never from any UI or request language: "en" for English, "zh-CN" for Simplified Chinese, "zh-TW" for Traditional Chinese, "de" for German, "es" for Spanish, "fr" for French, "ja" for Japanese, "ko" for Korean, and the matching BCP 47 code for any other language. This matters because a user may write in a different language than their interface — the stored original language must match the text, or per-post translation breaks.
 - Direct threat of violence — a specific threat to kill, shoot, stab, bomb, hang or otherwise physically harm a person (a "true threat"): decision "block", level "A", collapse null. This is the ONLY thing that is blocked. No exceptions, no matter the source.
 - Detected stance — on EVERY response, set detected_stance to the stance the text actually argues: "positive" if it supports / praises / defends the figure, "negative" if it criticises / opposes / attacks the figure, "neutral" if it is genuinely balanced, mixed, or makes no evaluative claim (including a purely factual statement). Use null only when the text makes no claim about the figure at all. This is returned for completeness — a post is NEVER refused for arguing the opposite of the picked stance; it simply posts under the picked stance.
 - Dimensions — on EVERY response, set dimensions to the 0–2 public-perception dimensions the reason text actually argues about: "economy" (economy, jobs, trade, taxes, prices, cost of living), "diplomacy" (foreign policy, war and peace, alliances, international relations), "leadership" (competence, character, honesty, decision-making), "trust" (public trust, corruption, transparency, accountability), "social" (healthcare, education, welfare, rights, inequality), "communication" (speeches, media, messaging, public image). Return the most relevant 1–2; an empty array when none clearly applies. Never invent a dimension the text does not argue about.
@@ -184,7 +185,7 @@ Deno.serve(async (req) => {
     const out = await res.json();
     const content = (out.choices?.[0]?.message?.content || "").trim();
     if (!content) return json({ error: "Empty AI response." }, 502);
-    let d: { decision?: string; level?: string; collapse?: string; detected_stance?: string; dimensions?: unknown; message?: string };
+    let d: { decision?: string; level?: string; collapse?: string; detected_stance?: string; detected_lang?: string; dimensions?: unknown; message?: string };
     try {
       d = JSON.parse(content);
     } catch {
@@ -237,11 +238,20 @@ Deno.serve(async (req) => {
         (d.message || "").slice(0, 280),
       );
     }
+    // detected_lang is the language the post text is ACTUALLY written in
+    // (Li, 2026-12-09 — a user on the Chinese UI writing in English had
+    // original_lang recorded as Chinese, so the Chinese page never
+    // translated the post). Validated as a BCP 47 code; null when the
+    // AI did not return one, and the client falls back to the UI lang.
+    const detectedLang = typeof d.detected_lang === "string" && /^[a-z]{2,3}(-[A-Z]{2})?$/.test(d.detected_lang.trim())
+      ? d.detected_lang.trim()
+      : null;
     return json({
       decision: d.decision,
       level: ["ok", "A", "B", "joke"].includes(d.level || "") ? d.level : "ok",
       collapse,
       detected_stance: detectedStance,
+      detected_lang: detectedLang,
       dimensions,
       message: (d.message || "").slice(0, 280),
     });

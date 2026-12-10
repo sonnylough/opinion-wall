@@ -925,11 +925,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ? ai.dimensions.map((d) => AI_DIMENSION_LABELS[d]).filter((d): d is string => Boolean(d))
       : [];
     const finalDims = opts?.dims?.length ? opts.dims : aiDims;
+    // Original language (Li, 2026-12-09): store the language the post
+    // text is ACTUALLY written in, as detected by the AI moderation
+    // screen — NOT the UI language. A user on the Chinese UI writing
+    // in English used to get original_lang recorded as Chinese, so the
+    // Chinese page never translated the post (same-lang short-circuit)
+    // and the English page mistranslated it. Falls back to the UI
+    // language when the AI is unavailable or did not detect one.
+    const originalLang = (!ai.unavailable && ai.detected_lang) ? ai.detected_lang : lang;
     const res = await postReason({
       leaderSlug: leader.slug,
       stance,
       text: trimmed,
-      originalLang: lang,
+      originalLang,
       sourceUrl: sourceUrl?.trim() || null,
       adToken: user ? null : adToken,
       deviceHash: getDeviceHash(),
