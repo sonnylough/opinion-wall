@@ -4,10 +4,30 @@ import { AppProvider } from "@/lib/store";
 import Header, { Footer } from "@/components/Header";
 import HelpPopup from "@/components/HelpPopup";
 
+const SITE_TITLE = "Opinion Wall — Global Politicians Reputation Ranking";
+const SITE_DESC =
+  "Opinion Wall is a global, user-driven platform for ranking and debating political leaders. PROS vs CONS, voted by real people — no donations, no political ads, no paid ranking.";
+
 export const metadata: Metadata = {
-  title: "Opinion Wall — Global Politicians Reputation Ranking",
-  description:
-    "Opinion Wall is a global, user-driven platform for ranking and debating political leaders. PROS vs CONS, voted by real people — no donations, no political ads, no paid ranking.",
+  // D05 (2026-12-10): metadataBase makes every OG/Twitter URL absolute.
+  // The apex domain is the canonical host (D06).
+  metadataBase: new URL("https://opinionwall.net"),
+  title: SITE_TITLE,
+  description: SITE_DESC,
+  openGraph: {
+    type: "website",
+    siteName: "Opinion Wall",
+    url: "https://opinionwall.net/",
+    title: SITE_TITLE,
+    description: SITE_DESC,
+    images: [{ url: "https://opinionwall.net/logo.png", width: 761, height: 216, alt: "Opinion Wall" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESC,
+    images: ["https://opinionwall.net/logo.png"],
+  },
   icons: {
     // ?v=2 cache-bust (Li, 2026-12-07): browsers cached the old "no
     // favicon" state and kept showing the default globe; a new URL
