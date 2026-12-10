@@ -61,6 +61,9 @@ export default function LegalPage() {
           ))}
         </section>
       ))}
+      <p style={{ fontSize: 12, color: "#9ca3af", textAlign: "center", margin: "8px 0 0" }}>
+        {t("rulesVersionNote")}
+      </p>
     </div>
   );
 }
