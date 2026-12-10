@@ -74,6 +74,128 @@ function claimIds(claims: Record<string, unknown>, prop: string): string[] {
     .map((v) => v.id);
 }
 
+/** One P39 (position held) claim with its P580 start / P582 end
+ * qualifier times ("" when the qualifier is absent). Times are
+ * Wikidata ISO strings like "+2013-01-03T00:00:00Z" — lexicographic
+ * comparison orders them correctly, including "00" months. */
+export type PositionClaim = {
+  id: string;
+  start: string;
+  end: string;
+};
+
+type P39ClaimRaw = {
+  rank?: string;
+  mainsnak?: { datavalue?: { value?: { id?: string } } };
+  qualifiers?: Record<string, { datavalue?: { value?: { time?: string } } }[]>;
+};
+
+function qualifierTime(claim: P39ClaimRaw, prop: string): string {
+  const q = claim.qualifiers?.[prop]?.[0]?.datavalue?.value?.time;
+  return typeof q === "string" ? q : "";
+}
+
+/** All P39 claims for a figure, with dates. Deprecated-rank claims
+ * are skipped (superseded / disproven statements). */
+export function positionClaims(claims: Record<string, unknown>): PositionClaim[] {
+  const list = (claims.P39 as P39ClaimRaw[] | undefined) || [];
+  const out: PositionClaim[] = [];
+  for (const c of list) {
+    if (c.rank === "deprecated") continue;
+    const id = c.mainsnak?.datavalue?.value?.id;
+    if (!id) continue;
+    out.push({ id, start: qualifierTime(c, "P580"), end: qualifierTime(c, "P582") });
+  }
+  return out;
+}
+
+/** Collapse repeat claims for the same position (e.g. one claim per
+ * congressional term) into one entry: still held if ANY term has no
+ * end date, otherwise the latest end; start is the latest start. */
+export function dedupePositions(positions: PositionClaim[]): PositionClaim[] {
+  const byId = new Map<string, PositionClaim>();
+  for (const p of positions) {
+    const prev = byId.get(p.id);
+    if (!prev) {
+      byId.set(p.id, { ...p });
+      continue;
+    }
+    byId.set(p.id, {
+      id: p.id,
+      start: p.start > prev.start ? p.start : prev.start,
+      end: !prev.end || !p.end ? "" : p.end > prev.end ? p.end : prev.end,
+    });
+  }
+  return [...byId.values()];
+}
+
+/** English labels that name an office (President / Governor /
+ * Representative / ...) rather than a bare membership
+ * ("member of ..."). Used only to break ties between positions a
+ * figure holds right now. */
+const OFFICE_KEYWORDS = [
+  "president",
+  "prime minister",
+  "governor",
+  "lieutenant governor",
+  "mayor",
+  "senator",
+  "representative",
+  "minister",
+  "secretary",
+  "speaker",
+  "chair",
+  "premier",
+  "chancellor",
+  "ambassador",
+  "judge",
+  "justice",
+  "chief",
+  "leader",
+  "director",
+  "commissioner",
+  "attorney general",
+  "sheriff",
+];
+
+export function isOfficeRole(labelEn: string): boolean {
+  const l = (labelEn || "").toLowerCase();
+  return OFFICE_KEYWORDS.some((k) => l.includes(k));
+}
+
+/**
+ * Pick the figure's current position QID from their P39 claims
+ * (Li, 2026-12-09 — Grace Meng bug: the old code took p39[0], which
+ * was her 2009-2012 NY Assembly seat, not her current US House seat).
+ * Rule: prefer a position with no P582 end date (still held); among
+ * those, prefer a named office over a bare "member of ..." membership,
+ * then the latest P580 start. With no open-ended position, take the
+ * one with the latest P582 end date (a future end date is still in
+ * office, e.g. a governor's term ending next year). Returns null
+ * when there is no P39 at all. `labelsEn` maps position QID ->
+ * English label; an empty map still picks correctly by dates alone.
+ */
+export function pickCurrentPositionId(
+  positions: PositionClaim[],
+  labelsEn: Map<string, string>,
+): string | null {
+  if (positions.length === 0) return null;
+  const byOfficeThenStart = (a: PositionClaim, b: PositionClaim): number => {
+    const ao = isOfficeRole(labelsEn.get(a.id) || "") ? 1 : 0;
+    const bo = isOfficeRole(labelsEn.get(b.id) || "") ? 1 : 0;
+    if (ao !== bo) return bo - ao;
+    if (a.start !== b.start) return a.start < b.start ? 1 : -1;
+    return 0;
+  };
+  const current = positions.filter((p) => !p.end);
+  if (current.length > 0) return [...current].sort(byOfficeThenStart)[0].id;
+  const ended = [...positions].sort((a, b) => {
+    if (a.end !== b.end) return a.end < b.end ? 1 : -1;
+    return byOfficeThenStart(a, b);
+  });
+  return ended[0].id;
+}
+
 /** Language subdomain of a pasted Wikipedia URL, e.g. "zh" for
  * zh.wikipedia.org. Defaults to "en" for bare names / other inputs.
  * (Li, 2026-12-07 — figures without an English article, e.g. Dalian
@@ -240,18 +362,37 @@ export async function resolveFigureDetails(
       }
     }
 
-    // Role: P39 current position labels; description as fallback.
+    // Role: current P39 position — P580/P582 dates decide which
+    // position is current. p39[0] is just the oldest claim on record
+    // (Grace Meng: her 2009-2012 NY Assembly seat), NOT the current
+    // one. Description as fallback when there is no P39 or the label
+    // lookup fails.
     let roleEn = descriptionEn;
     let roleZh = descriptionZh || descriptionEn;
-    const p39 = claimIds(claims, "P39");
-    if (p39.length > 0) {
-      const pRes = await fetchJson(
-        `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${p39[0]}&props=labels&languages=en|zh&format=json&origin=*`,
-      );
-      const pEnt = pRes?.entities?.[p39[0]] as { labels?: Record<string, { value?: string }> } | undefined;
-      if (pEnt?.labels?.en?.value) {
-        roleEn = pEnt.labels.en.value;
-        roleZh = pEnt.labels.zh?.value || roleEn;
+    const positions = dedupePositions(positionClaims(claims));
+    if (positions.length > 0) {
+      const ids = [...new Set(positions.map((p) => p.id))];
+      const labelMap = new Map<string, { en?: string; zh?: string }>();
+      try {
+        const pRes = await fetchJson(
+          `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${ids.join("|")}&props=labels&languages=en|zh&format=json&origin=*`,
+        );
+        for (const pid of ids) {
+          const pEnt = pRes?.entities?.[pid] as { labels?: Record<string, { value?: string }> } | undefined;
+          if (pEnt?.labels?.en?.value) {
+            labelMap.set(pid, { en: pEnt.labels.en.value, zh: pEnt.labels.zh?.value });
+          }
+        }
+      } catch {
+        // Label lookup failed: pick by dates only below; without a
+        // label the role falls back to the description.
+      }
+      const labelsEn = new Map([...labelMap].map(([k, v]) => [k, v.en || ""] as [string, string]));
+      const chosen = pickCurrentPositionId(positions, labelsEn);
+      const chosenLabels = chosen ? labelMap.get(chosen) : undefined;
+      if (chosenLabels?.en) {
+        roleEn = chosenLabels.en;
+        roleZh = chosenLabels.zh || roleEn;
       }
     }
 

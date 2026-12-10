@@ -84,6 +84,90 @@ function claimIds(claims: Record<string, unknown>, prop: string): string[] {
     .map((v) => v.id);
 }
 
+// --- Current-position picking (P39 + P580/P582) ---
+// Duplicated from src/lib/wikidata.ts (this Edge Function is
+// standalone Deno and cannot import it) — keep the two in sync.
+// Li, 2026-12-09, Grace Meng bug: the old code took p39[0], her
+// 2009-2012 NY Assembly seat, and inserted it as role_en/role_zh.
+type PositionClaim = { id: string; start: string; end: string };
+
+type P39ClaimRaw = {
+  rank?: string;
+  mainsnak?: { datavalue?: { value?: { id?: string } } };
+  qualifiers?: Record<string, { datavalue?: { value?: { time?: string } } }[]>;
+};
+
+function positionClaims(claims: Record<string, unknown>): PositionClaim[] {
+  const list = (claims.P39 as P39ClaimRaw[] | undefined) || [];
+  const out: PositionClaim[] = [];
+  for (const c of list) {
+    if (c.rank === "deprecated") continue;
+    const id = c.mainsnak?.datavalue?.value?.id;
+    if (!id) continue;
+    const time = (prop: string): string => {
+      const q = c.qualifiers?.[prop]?.[0]?.datavalue?.value?.time;
+      return typeof q === "string" ? q : "";
+    };
+    out.push({ id, start: time("P580"), end: time("P582") });
+  }
+  return out;
+}
+
+function dedupePositions(positions: PositionClaim[]): PositionClaim[] {
+  const byId = new Map<string, PositionClaim>();
+  for (const p of positions) {
+    const prev = byId.get(p.id);
+    if (!prev) {
+      byId.set(p.id, { ...p });
+      continue;
+    }
+    byId.set(p.id, {
+      id: p.id,
+      start: p.start > prev.start ? p.start : prev.start,
+      end: !prev.end || !p.end ? "" : p.end > prev.end ? p.end : prev.end,
+    });
+  }
+  return [...byId.values()];
+}
+
+const OFFICE_KEYWORDS = [
+  "president", "prime minister", "governor", "lieutenant governor",
+  "mayor", "senator", "representative", "minister", "secretary",
+  "speaker", "chair", "premier", "chancellor", "ambassador",
+  "judge", "justice", "chief", "leader", "director",
+  "commissioner", "attorney general", "sheriff",
+];
+
+function isOfficeRole(labelEn: string): boolean {
+  const l = (labelEn || "").toLowerCase();
+  return OFFICE_KEYWORDS.some((k) => l.includes(k));
+}
+
+/** Prefer a position with no P582 end date (still held); among those,
+ * prefer a named office over a bare "member of ..." membership, then
+ * the latest P580 start. With no open-ended position, take the latest
+ * P582 end date. Null when there is no P39 at all. */
+function pickCurrentPositionId(
+  positions: PositionClaim[],
+  labelsEn: Map<string, string>,
+): string | null {
+  if (positions.length === 0) return null;
+  const byOfficeThenStart = (a: PositionClaim, b: PositionClaim): number => {
+    const ao = isOfficeRole(labelsEn.get(a.id) || "") ? 1 : 0;
+    const bo = isOfficeRole(labelsEn.get(b.id) || "") ? 1 : 0;
+    if (ao !== bo) return bo - ao;
+    if (a.start !== b.start) return a.start < b.start ? 1 : -1;
+    return 0;
+  };
+  const current = positions.filter((p) => !p.end);
+  if (current.length > 0) return [...current].sort(byOfficeThenStart)[0].id;
+  const ended = [...positions].sort((a, b) => {
+    if (a.end !== b.end) return a.end < b.end ? 1 : -1;
+    return byOfficeThenStart(a, b);
+  });
+  return ended[0].id;
+}
+
 async function fetchJson(url: string) {
   const res = await fetch(url, { headers: { Accept: "application/json" } });
   if (!res.ok) throw new Error(`Wikidata request failed (${res.status})`);
@@ -221,6 +305,9 @@ Deno.serve(async (req) => {
     }
 
     // Current position: P39 present + AI confirms currently in office.
+    // The role label comes from the CURRENT position (P580/P582 dates),
+    // not p39[0] — p39[0] is the oldest claim on record (Grace Meng:
+    // her 2009-2012 NY Assembly seat, Li 2026-12-09).
     const p39 = claimIds(claims, "P39");
     if (p39.length === 0) {
       return await hold("No current position on Wikidata (P39).");
@@ -228,13 +315,24 @@ Deno.serve(async (req) => {
     let roleEn = descriptionEn;
     let roleZh = descriptionEn;
     try {
+      const positions = dedupePositions(positionClaims(claims));
+      const ids = [...new Set(positions.map((p) => p.id))];
       const pRes = await fetchJson(
-        `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${p39[0]}&props=labels&languages=en|zh&format=json&origin=*`,
+        `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${ids.join("|")}&props=labels&languages=en|zh&format=json&origin=*`,
       );
-      const pEnt = pRes?.entities?.[p39[0]] as { labels?: Record<string, { value?: string }> } | undefined;
-      if (pEnt?.labels?.en?.value) {
-        roleEn = pEnt.labels.en.value;
-        roleZh = pEnt.labels.zh?.value || roleEn;
+      const labelMap = new Map<string, { en?: string; zh?: string }>();
+      for (const pid of ids) {
+        const pEnt = pRes?.entities?.[pid] as { labels?: Record<string, { value?: string }> } | undefined;
+        if (pEnt?.labels?.en?.value) {
+          labelMap.set(pid, { en: pEnt.labels.en.value, zh: pEnt.labels.zh?.value });
+        }
+      }
+      const labelsEn = new Map([...labelMap].map(([k, v]) => [k, v.en || ""] as [string, string]));
+      const chosen = pickCurrentPositionId(positions, labelsEn);
+      const chosenLabels = chosen ? labelMap.get(chosen) : undefined;
+      if (chosenLabels?.en) {
+        roleEn = chosenLabels.en;
+        roleZh = chosenLabels.zh || roleEn;
       }
     } catch {
       // Role labels are nice-to-have; the AI office check below is
