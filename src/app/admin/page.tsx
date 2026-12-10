@@ -1707,6 +1707,12 @@ function UnderlightTab() {
   // then trigger a real file download; if the fetch fails (e.g. an
   // old browser), open the portrait in a new tab so the owner can
   // long-press / save it there.
+  // (Li, 2026-12-10 — most Commons originals are NOT 1200×1600:
+  // the site only DISPLAYS them in a 3:4 cover-crop, so the download
+  // normalizes on a canvas first: center 3:4 cover-crop, the same
+  // crop the site shows with object-fit: cover, scaled to exactly
+  // 1200×1600 and exported as JPEG. The image is loaded from the
+  // fetched blob (same-origin), so the canvas is never tainted.)
   const downloadPortrait = async () => {
     setMsg("");
     setErr("");
@@ -1715,7 +1721,32 @@ function UnderlightTab() {
       const res = await fetch(normalUrl);
       if (!res.ok) throw new Error("fetch failed");
       const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
+      const blobUrl = URL.createObjectURL(blob);
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const im = new Image();
+        im.onload = () => resolve(im);
+        im.onerror = () => reject(new Error("image load failed"));
+        im.src = blobUrl;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = 1200;
+      canvas.height = 1600;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("no canvas");
+      const iw = img.naturalWidth, ih = img.naturalHeight;
+      const targetRatio = 3 / 4;
+      const imgRatio = iw / ih;
+      let sw: number, sh: number, sx: number, sy: number;
+      if (imgRatio > targetRatio) {
+        sh = ih; sw = ih * targetRatio; sx = (iw - sw) / 2; sy = 0;
+      } else {
+        sw = iw; sh = iw / targetRatio; sx = 0; sy = (ih - sh) / 2;
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 1200, 1600);
+      URL.revokeObjectURL(blobUrl);
+      const out = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+      if (!out) throw new Error("encode failed");
+      const url = URL.createObjectURL(out);
       const a = document.createElement("a");
       a.href = url;
       a.download = `${leader.slug}-portrait.jpg`;
