@@ -389,13 +389,22 @@ export function LeaderPhoto({
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [underFailed, setUnderFailed] = useState(false);
+  // True once the underlight base photo has loaded. The normal portrait
+  // only starts fading (opacity 1 - cyan) after this, so the letter
+  // can never show through during load either.
+  const [underLoaded, setUnderLoaded] = useState(false);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const label = lang === "zh-TW" ? toTraditional(nameZh) : lang === "zh-CN" ? nameZh : name;
   // Underlight pair (Li, 2026-12-07): the bottom-lit photo sits under
-  // the normal portrait; its opacity IS the negative lean (cyan), so
-  // the more negative the share, the more the underlight photo shows
-  // through. At a positive share the normal portrait is fully opaque
-  // and the underlight photo is invisible.
+  // the normal portrait. Base logic (Li, 2026-12-10): the underlight
+  // PADS the bottom at full opacity — it is the base layer, so the
+  // initials letter behind can NEVER show through. The normal portrait
+  // fades out on top exactly as much as the share goes negative
+  // (opacity 1 - cyan). The old code faded the underlight in at
+  // `cyan` opacity instead, which let the letter through: alpha
+  // compositing is multiplicative, not additive, so at a D grade
+  // (cyan ~0.33) the two layers together were only ~78% opaque and
+  // ~22% of the letter showed through the portrait.
   // Pair source (Li, 2026-12-07): the owner-uploaded URL from the
   // leaders row wins when set (it is the owner's latest choice, from
   // the /admin Underlight tab); otherwise the static map (Warren,
@@ -437,9 +446,10 @@ export function LeaderPhoto({
     setFailed(false);
     setAttempt(0);
     setUnderFailed(false);
+    setUnderLoaded(false);
     if (retryTimer.current) { clearTimeout(retryTimer.current); retryTimer.current = null; }
     return () => { if (retryTimer.current) clearTimeout(retryTimer.current); };
-  }, [src]);
+  }, [src, effectivePair?.under]);
   const handlePhotoError = () => {
     if (attempt === 0) {
       retryTimer.current = setTimeout(() => setAttempt(1), 1000);
@@ -464,9 +474,11 @@ export function LeaderPhoto({
       </span>
       {effectivePair && !failed ? (
         <>
-          {/* Underlight photo (bottom layer). Unfiltered — it already
-              carries the cold bottom-lit look. A failed underlight
-              drops the pair (see effectivePair) instead of blanking. */}
+          {/* Underlight photo (bottom layer, Li 2026-12-10: it PADS
+              the bottom at FULL opacity — it is the base, so the
+              initials letter behind can never show through. A failed
+              underlight drops the pair (see effectivePair) instead of
+              blanking. */}
           <img
             src={effectivePair.under}
             alt=""
@@ -474,11 +486,14 @@ export function LeaderPhoto({
             loading="lazy"
             decoding="async"
             onError={() => setUnderFailed(true)}
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: cyan, transition: "opacity 0.7s" }}
+            onLoad={() => setUnderLoaded(true)}
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: 1 }}
           />
           {/* Normal portrait (top layer). Fades out exactly as much as
-              the underlight photo fades in. key={attempt} remounts the
-              img for the one retry after a transient error. */}
+              the share goes negative — but only once the underlight
+              base has loaded; until then it stays fully opaque so the
+              letter can never show through during load. key={attempt}
+              remounts the img for the one retry after a transient error. */}
           <img
             key={attempt}
             src={effectivePair.normal}
@@ -488,7 +503,7 @@ export function LeaderPhoto({
             loading={eager ? "eager" : "lazy"}
             decoding="async"
             onError={handlePhotoError}
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(effPosShare, effTotalVotes), opacity: 1 - cyan, transition: "filter 0.7s, opacity 0.7s" }}
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(effPosShare, effTotalVotes), opacity: underLoaded ? 1 - cyan : 1, transition: "filter 0.7s, opacity 0.7s" }}
           />
         </>
       ) : src && !failed ? (
