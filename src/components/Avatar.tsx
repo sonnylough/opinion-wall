@@ -397,6 +397,13 @@ export function LeaderPhoto({
   // dark base under it renders only after this, so the initials still
   // serve as the loading/failure placeholder.
   const [photoLoaded, setPhotoLoaded] = useState(false);
+  // Refs to the photo elements. The page is SSG: the portrait <img> is
+  // in the static HTML and can finish loading BEFORE React hydrates, so
+  // the onLoad handler never fires and the loaded state would stick
+  // false (opacity stuck at 1, no darkening — seen on Merz 2026-12-10).
+  // The reset effect below checks el.complete as a fallback.
+  const underImgRef = useRef<HTMLImageElement | null>(null);
+  const normalImgRef = useRef<HTMLImageElement | null>(null);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const label = lang === "zh-TW" ? toTraditional(nameZh) : lang === "zh-CN" ? nameZh : name;
   // Underlight pair (Li, 2026-12-07): the bottom-lit photo sits under
@@ -460,6 +467,12 @@ export function LeaderPhoto({
     setUnderLoaded(false);
     setPhotoLoaded(false);
     if (retryTimer.current) { clearTimeout(retryTimer.current); retryTimer.current = null; }
+    // Hydration fallback (Li, 2026-12-10 — Merz stayed bright): if the
+    // photo already finished loading before React hydrated, onLoad never
+    // fires, so check el.complete here. Runs after commit, so the refs
+    // already point at the current elements.
+    if (underImgRef.current?.complete && underImgRef.current.naturalWidth > 0) setUnderLoaded(true);
+    if (normalImgRef.current?.complete && normalImgRef.current.naturalWidth > 0) setPhotoLoaded(true);
     return () => { if (retryTimer.current) clearTimeout(retryTimer.current); };
   }, [src, effectivePair?.under]);
   const handlePhotoError = () => {
@@ -492,6 +505,7 @@ export function LeaderPhoto({
               underlight drops the pair (see effectivePair) instead of
               blanking. */}
           <img
+            ref={underImgRef}
             src={effectivePair.under}
             alt=""
             aria-hidden
@@ -508,6 +522,7 @@ export function LeaderPhoto({
               retry after a transient error. */}
           <img
             key={attempt}
+            ref={normalImgRef}
             src={effectivePair.normal}
             srcSet={srcSet}
             sizes={sizes}
@@ -531,6 +546,7 @@ export function LeaderPhoto({
           )}
           <img
             key={attempt}
+            ref={normalImgRef}
             src={src}
             srcSet={srcSet}
             sizes={sizes}
