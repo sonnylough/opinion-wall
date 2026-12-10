@@ -20,7 +20,7 @@ import { LEADER_ROSTER_FIELDS } from "@/lib/roster-fields";
 import { toTraditional } from "@/lib/zh-tw";
 import { TW_NAMES } from "@/data/nameZhTW";
 import {
-  supabase, isBackendConfigured, BACKEND_NOT_CONFIGURED,
+  supabase, isBackendConfigured, BACKEND_NOT_CONFIGURED, ADS_DISABLED,
   startAdWatch as rpcStartAdWatch, issueAdToken as rpcIssueAdToken,
   checkRegistrationLimit, logRegistration, postReason, toggleEndorsement,
   editReason as rpcEditReason, deleteReason as rpcDeleteReason,
@@ -880,7 +880,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (screen.level === "block") return { ok: false, error: screen.message };
     let collapseLabel: CollapseLabel | null = screen.collapseLabel ?? null;
     if (!supabase) return { ok: false, error: BACKEND_NOT_CONFIGURED };
-    if (!user && !adToken) {
+    if (!user && !adToken && !ADS_DISABLED) {
       return { ok: false, error: "Please watch the 15-second ad first." };
     }
     // AI moderation (layer 2): the `moderate` Edge Function screens per

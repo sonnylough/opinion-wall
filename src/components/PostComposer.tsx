@@ -36,6 +36,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Leader } from "@/data/leaders";
 import { useApp } from "@/lib/store";
+import { ADS_DISABLED } from "@/lib/supabase";
 import { getDisplayName } from "@/lib/device";
 import { collapseFor } from "@/lib/moderation";
 import AdPlayer, { AdKind, pickAd, preloadAds } from "./AdPlayer";
@@ -242,7 +243,7 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
   if (stance === null && !rebutting) missing.push("stance");
   if (text.trim().length < 10) missing.push("reason");
   if (!agreed) missing.push("rules");
-  if (!isMember && !unlocked) missing.push("ad");
+  if (!isMember && !unlocked && !ADS_DISABLED) missing.push("ad");
   const readyToPost = missing.length === 0;
 
   const watchAd = async () => {
@@ -311,7 +312,7 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
     if (text.trim().length < 10) { setError("Please write at least 10 characters."); return; }
     if (overLimit) { setError(`Posts are limited to ${limit} characters for your account.`); return; }
     if (!agreed) { setError("Please agree to the posting rules first."); return; }
-    if (!isMember && !unlocked) { setError("Please watch the 15-second ad first."); return; }
+    if (!isMember && !unlocked && !ADS_DISABLED) { setError("Please watch the 15-second ad first."); return; }
     // Defense in depth: if the token is missing even though the ad
     // finished (e.g. the countdown-end fetch raced the server clock),
     // fetch it once more now — by submit time the server has definitely
@@ -408,10 +409,11 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
 
       {/* The reason label names the camp once a stance is picked —
           "Your POSITIVE reason (Support)" / "Your NEGATIVE reason
-          (Oppose)" — and the textarea border takes the camp colour
-          (emerald for Positive, crimson for Negative). The POST button
-          stays BLACK #111827 always (round 12 decision) — it does NOT
-          turn green/red. */}
+          (Oppose)" — and the textarea border is BLACK #111827 in all
+          cases (Li, 2026-12-09): a red border reads as an error and
+          misleads users into thinking something is wrong. The POST
+          button stays BLACK #111827 always (round 12 decision) — it
+          does NOT turn green/red. */}
       <label htmlFor="reason-text" style={{ fontSize: 13, fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
         {stance !== null && <StanceIcon stance={stance} size={24} />}
         {stance === null ? t("reasonLabelNeutral") : stance === "positive" ? t("reasonLabelPositiveCamp") : t("reasonLabelNegativeCamp")}
@@ -424,7 +426,7 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
         onChange={(e) => setText(e.target.value)}
         placeholder={t("reasonExample")}
         rows={4}
-        style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 8, border: stance === null ? "1px solid #d1d5db" : `2px solid ${stance === "positive" ? "#059669" : "#dc2626"}`, fontSize: 15, resize: "vertical" }}
+        style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 8, border: "2px solid #111827", fontSize: 15, resize: "vertical" }}
       />
       {/* Hint + character count, stacked (Li, 2026-12-08 — on mobile the
           old flex row squeezed the hint into a narrow column because the
@@ -590,7 +592,7 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
           submit is still gated on stance + reason + rules (+ ad for
           anonymous), and submitWithStance refuses incomplete posts too,
           so nothing can post early. */}
-      {isMember ? (
+      {isMember || ADS_DISABLED ? (
         <button
           onClick={() => { if (!readyToPost) { setShowChecklist(true); return; } void submit(); }}
           disabled={posting}
@@ -634,8 +636,10 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
         </div>
       )}
 
-      {/* Anonymous-only hint under the buttons */}
-      {!isMember && (
+      {/* Anonymous-only hint under the buttons — hidden while ads are
+          temporarily disabled (ADS_DISABLED), since nobody watches an
+          ad then and the hint would mislead. */}
+      {!isMember && !ADS_DISABLED && (
         <p style={{ fontSize: 13, color: "#6b7280", marginTop: 10 }}>
           {t("adMemberHint")}{" "}
           <Link href="/signup" style={{ color: "#2563eb", fontWeight: 600 }}>{t("signUpNow")} →</Link>

@@ -22,6 +22,13 @@ const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 
 export const isBackendConfigured = Boolean(url && anonKey);
 
+// TEMPORARY (Li, 2026-12-09): ads disabled to lower the cold-start
+// barrier while promotion drives traffic. Anonymous users post directly
+// without watching the 15-second ad. To re-enable: set to false, push,
+// and run supabase/migrations/0024-enable-ads.sql (restores the
+// server-side ad-token check in post_reason).
+export const ADS_DISABLED = true;
+
 export const supabase: SupabaseClient | null = isBackendConfigured
   ? createClient(url, anonKey, {
       auth: {

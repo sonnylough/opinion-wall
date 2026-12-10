@@ -502,21 +502,11 @@ begin
     if char_length(p_text) > 280 then
       return jsonb_build_object('error', 'Anonymous posts are limited to 280 characters.');
     end if;
-    if p_ad_token is null then
-      return jsonb_build_object('error', 'Please watch the 15-second ad first.');
-    end if;
-    if not exists (
-      select 1 from ad_tokens
-      where token = p_ad_token and device_hash = p_device_hash
-        and used_at is null and expires_at > now()
-    ) then
-      return jsonb_build_object('error', 'Ad token is missing, expired or already used. Please watch the ad again.');
-    end if;
+    -- TEMPORARY (migration 0023, Li 2026-12-09): ad-token checks removed
+    -- while ads are disabled. p_ad_token is ignored. Restore with 0024.
     if exists (select 1 from reasons where leader_id = v_leader and device_hash = p_device_hash and account_id is null) then
       return jsonb_build_object('error', 'This device has already posted on this leader. One post per device per leader.');
     end if;
-    update ad_tokens set used_at = now()
-    where token = p_ad_token and device_hash = p_device_hash;
   end if;
   insert into reasons (leader_id, account_id, device_hash, stance, text, original_lang, source_url, status, rebutting_id, collapsed, collapse_label, dimensions)
   values (v_leader, v_uid, case when v_uid is null then p_device_hash else null end,
