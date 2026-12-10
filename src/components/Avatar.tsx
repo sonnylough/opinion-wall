@@ -144,10 +144,10 @@ function lightLean(posShare?: number, totalVotes?: number): number {
 function lightFilterFor(posShare?: number, totalVotes?: number): string | undefined {
   const lean = lightLean(posShare, totalVotes);
   if (lean > 0) {
-    const g = lean;
-    // Bold golden celebration (Li, 2026-12-07 reference): strong warm
-    // wash — the face goes visibly gold, not a faint shimmer.
-    return `sepia(${(0.35 * g).toFixed(2)}) saturate(${(1 + 0.3 * g).toFixed(2)}) hue-rotate(${(-10 * g).toFixed(1)}deg) brightness(${(1 + 0.08 * g).toFixed(2)}) contrast(${(1 + 0.05 * g).toFixed(2)})`;
+    // Gold is a halo now (Li, 2026-12-10 14:21), not an overall
+    // brightening — the photo itself stays natural above 50% and the
+    // StageLight halo carries the gold.
+    return undefined;
   }
   if (lean < 0) {
     const c = -lean;
@@ -225,12 +225,15 @@ function StageLight({ posShare, totalVotes, hideCyan }: { posShare?: number; tot
   const lean = lightLean(posShare, totalVotes);
   const gold = Math.max(0, lean);
   const cyan = Math.max(0, -lean);
-  // Gold top glow: BOLD by design now (Li, 2026-12-07 reference) —
-  // a bright warm wash pouring from the top, opacity and strength
-  // growing with the positive lean. Wider and much stronger than the
-  // old faint cone.
-  const gc = (0.35 + 0.5 * gold).toFixed(2);
-  const gm = (0.15 + 0.25 * gold).toFixed(2);
+  // Gold halo (Li, 2026-12-10 14:21): a radial glow from behind/above
+  // the head — NOT an overall brightening. Grows bigger and brighter
+  // as the share approaches 100%, so an S grade is recognizable at a
+  // glance. Center sits above the face (15% from the top); the ellipse
+  // and the core/mid alphas all scale with the positive lean.
+  const hw = (40 + 55 * gold).toFixed(0);
+  const hh = (30 + 40 * gold).toFixed(0);
+  const hc = (0.2 + 0.6 * gold).toFixed(2);
+  const hm = (0.08 + 0.3 * gold).toFixed(2);
   // Cyan cone: strong and dramatic; opacity grows as the share drops.
   const cc = (0.3 + 0.6 * cyan).toFixed(2);
   const cm = (0.1 + 0.25 * cyan).toFixed(2);
@@ -255,15 +258,16 @@ function StageLight({ posShare, totalVotes, hideCyan }: { posShare?: number; tot
           background: "radial-gradient(ellipse 65% 42% at 50% -5%, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.12) 45%, transparent 75%)",
         }}
       />
-      {/* Gold top glow — bright warm wash, fades in as the share leans
-          positive. Bold by design (Li, 2026-12-07 reference). */}
+      {/* Gold halo — radial glow from behind/above the head, fades in
+          as the share leans positive. Grows bigger and brighter toward
+          100% (Li, 2026-12-10 14:21). */}
       {gold > 0 && (
         <span
           aria-hidden
           style={{
             position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
             mixBlendMode: "screen", transition: "opacity 0.7s",
-            background: `radial-gradient(ellipse 80% 55% at 50% -5%, rgba(255, 214, 100, ${gc}) 0%, rgba(255, 190, 60, ${gm}) 45%, transparent 75%)`,
+            background: `radial-gradient(ellipse ${hw}% ${hh}% at 50% 15%, rgba(255, 214, 100, ${hc}) 0%, rgba(255, 190, 60, ${hm}) 40%, transparent 70%)`,
           }}
         />
       )}
@@ -411,10 +415,11 @@ export function LeaderPhoto({
   // the normal portrait. Base logic (Li, 2026-12-10): the underlight
   // PADS the bottom at full opacity — it is the base layer, so the
   // initials letter behind can NEVER show through. The normal portrait
-  // on top fades below the 50% baseline (opacity = posShare / 50: E
-  // grade, 20% positive => 40% opacity — Li, 2026-12-10 14:15; 50%
-  // and above the normal photo stays fully opaque and the gold light
-  // grows instead). Without a
+  // on top fades below the 50% baseline on a square-root curve
+  // (opacity = sqrt(posShare / 50): E grade, 20% positive => ~63%
+  // opacity — Li, 2026-12-10 14:21; 50% and above the normal photo
+  // stays fully opaque and the gold halo grows instead, and below 50%
+  // a cold blue-cyan wash tints the photo). Without a
   // pair, a solid dark base is rendered under the normal portrait
   // instead, so the letter can never show through there either. The
   // old code faded the underlight in at `cyan` opacity instead, which
@@ -457,16 +462,23 @@ export function LeaderPhoto({
   // A failed underlight drops the pair (plain photo + CSS underlight
   // instead) rather than blanking the portrait at a negative share.
   const effectivePair = pair && !underFailed ? pair : undefined;
-  // Normal-layer opacity (Li, 2026-12-10 14:15): 50% positive is the
-  // baseline for a normal display — opacity 100% at 50% and above,
-  // fading linearly to 0% at 0% (opacity = posShare / 50 below 50).
-  // Above 50 the normal photo stays fully opaque and the gold light
-  // (StageLight + lightFilterFor) grows with the share instead. The
-  // 14:01 rule (opacity = positive share) was wrong: at 50% it left
-  // the photo half dark. No votes yet (posShare undefined) => fully
-  // opaque; Taiwan blackout => fully opaque (neutral, reveals no
-  // rating).
-  const normalOpacity = hideRating || effPosShare == null ? 1 : Math.min(1, Math.max(0, effPosShare / 50));
+  // Normal-layer opacity (Li, 2026-12-10 14:15, curve 14:21): 50%
+  // positive is the baseline for a normal display — opacity 100% at
+  // 50% and above. Below 50 it fades to 0% at 0% on a SQUARE-ROOT
+  // curve (opacity = sqrt(posShare / 50)), not linear: dark tones
+  // spread more evenly and the transition near 50 is smooth, with no
+  // ledge (14:21: "别用线性，用平滑曲线"). E grade (20% positive) =>
+  // ~63% opacity. Above 50 the normal photo stays fully opaque and
+  // the gold halo grows instead. No votes yet => fully opaque;
+  // Taiwan blackout => fully opaque (neutral, reveals no rating).
+  const normalOpacity = hideRating || effPosShare == null ? 1 : Math.min(1, Math.sqrt(Math.max(0, effPosShare) / 50));
+  // Cold wash strength (Li, 2026-12-10 14:21): 0 at 50% and above,
+  // 1 at 0% positive. Below 50% the photo darkens AND shifts
+  // blue-cyan, echoing the underlight's cold light; above 50% it goes
+  // warm gold instead, so the 50% boundary is visually real.
+  // effPosShare is already 50 under blackout and undefined with no
+  // votes, so both stay neutral.
+  const coldWash = effPosShare == null ? 0 : Math.min(1, Math.max(0, (50 - effPosShare) / 50));
   const bs = gradeBadgeSize(grade);
   useEffect(() => {
     setFailed(false);
@@ -523,11 +535,12 @@ export function LeaderPhoto({
             onLoad={() => setUnderLoaded(true)}
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: 1 }}
           />
-          {/* Normal portrait (top layer). Fades to the positive share —
-              but only once the underlight base has loaded; until then it
-              stays fully opaque so the letter can never show through
-              during load. key={attempt} remounts the img for the one
-              retry after a transient error. */}
+          {/* Normal portrait (top layer). Fades on the square-root
+              curve below 50% — but only once the underlight base has
+              loaded; until then it stays fully opaque so the letter
+              can never show through during load. key={attempt}
+              remounts the img for the one retry after a transient
+              error. */}
           <img
             key={attempt}
             ref={normalImgRef}
@@ -544,10 +557,10 @@ export function LeaderPhoto({
       ) : src && !failed ? (
         <>
           {/* Solid dark base (Li, 2026-12-10 14:01): the normal layer
-              fades to the positive share, so without a pair there must
-              be an opaque dark base under it — otherwise the initials
-              letter would show through. Rendered only once the photo
-              has loaded, so the initials still serve as the
+              fades below the 50% baseline, so without a pair there
+              must be an opaque dark base under it — otherwise the
+              initials letter would show through. Rendered only once
+              the photo has loaded, so the initials still serve as the
               loading/failure placeholder. */}
           {photoLoaded && (
             <span aria-hidden style={{ position: "absolute", inset: 0, background: "#000" }} />
@@ -567,6 +580,19 @@ export function LeaderPhoto({
           />
         </>
       ) : null}
+      {/* Cold wash (Li, 2026-12-10 14:21): blue-cyan tint over the
+          photo while it darkens below 50%, echoing the underlight's
+          cold light. Independent of the photo-load state, so the cold
+          tint shows even while the photo is still loading. */}
+      {coldWash > 0 && (
+        <span
+          aria-hidden
+          style={{
+            position: "absolute", inset: 0, pointerEvents: "none",
+            background: `linear-gradient(to top, rgba(34, 211, 238, ${(0.32 * coldWash).toFixed(2)}) 0%, rgba(59, 130, 246, ${(0.18 * coldWash).toFixed(2)}) 100%)`,
+          }}
+        />
+      )}
       <StageLight posShare={effPosShare} totalVotes={effTotalVotes} hideCyan={!!effectivePair} />
       {grade && !hideRating && (
         <span
