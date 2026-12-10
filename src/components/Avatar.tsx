@@ -390,21 +390,28 @@ export function LeaderPhoto({
   const [attempt, setAttempt] = useState(0);
   const [underFailed, setUnderFailed] = useState(false);
   // True once the underlight base photo has loaded. The normal portrait
-  // only starts fading (opacity 1 - cyan) after this, so the letter
-  // can never show through during load either.
+  // only starts fading (opacity = positive share) after this, so the
+  // letter can never show through during load either.
   const [underLoaded, setUnderLoaded] = useState(false);
+  // True once the normal portrait has loaded (no-pair path). The solid
+  // dark base under it renders only after this, so the initials still
+  // serve as the loading/failure placeholder.
+  const [photoLoaded, setPhotoLoaded] = useState(false);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const label = lang === "zh-TW" ? toTraditional(nameZh) : lang === "zh-CN" ? nameZh : name;
   // Underlight pair (Li, 2026-12-07): the bottom-lit photo sits under
   // the normal portrait. Base logic (Li, 2026-12-10): the underlight
   // PADS the bottom at full opacity — it is the base layer, so the
   // initials letter behind can NEVER show through. The normal portrait
-  // fades out on top exactly as much as the share goes negative
-  // (opacity 1 - cyan). The old code faded the underlight in at
-  // `cyan` opacity instead, which let the letter through: alpha
-  // compositing is multiplicative, not additive, so at a D grade
-  // (cyan ~0.33) the two layers together were only ~78% opaque and
-  // ~22% of the letter showed through the portrait.
+  // on top fades to the positive share (opacity = posShare: E grade,
+  // 20% positive => 20% opacity — Li, 2026-12-10 14:01). Without a
+  // pair, a solid dark base is rendered under the normal portrait
+  // instead, so the letter can never show through there either. The
+  // old code faded the underlight in at `cyan` opacity instead, which
+  // let the letter through: alpha compositing is multiplicative, not
+  // additive, so at a D grade (cyan ~0.33) the two layers together
+  // were only ~78% opaque and ~22% of the letter showed through the
+  // portrait.
   // Pair source (Li, 2026-12-07): the owner-uploaded URL from the
   // leaders row wins when set (it is the owner's latest choice, from
   // the /admin Underlight tab); otherwise the static map (Warren,
@@ -440,13 +447,18 @@ export function LeaderPhoto({
   // A failed underlight drops the pair (plain photo + CSS underlight
   // instead) rather than blanking the portrait at a negative share.
   const effectivePair = pair && !underFailed ? pair : undefined;
-  const cyan = effectivePair ? Math.max(0, -lightLean(effPosShare, effTotalVotes)) : 0;
+  // Normal-layer opacity (Li, 2026-12-10 14:01): the middle layer's
+  // opacity IS the positive share — E grade (20% positive) => 20%
+  // opacity. No votes yet (posShare undefined) => fully opaque;
+  // Taiwan blackout => fully opaque (neutral, reveals no rating).
+  const normalOpacity = hideRating || effPosShare == null ? 1 : Math.min(1, Math.max(0, effPosShare / 100));
   const bs = gradeBadgeSize(grade);
   useEffect(() => {
     setFailed(false);
     setAttempt(0);
     setUnderFailed(false);
     setUnderLoaded(false);
+    setPhotoLoaded(false);
     if (retryTimer.current) { clearTimeout(retryTimer.current); retryTimer.current = null; }
     return () => { if (retryTimer.current) clearTimeout(retryTimer.current); };
   }, [src, effectivePair?.under]);
@@ -489,11 +501,11 @@ export function LeaderPhoto({
             onLoad={() => setUnderLoaded(true)}
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: 1 }}
           />
-          {/* Normal portrait (top layer). Fades out exactly as much as
-              the share goes negative — but only once the underlight
-              base has loaded; until then it stays fully opaque so the
-              letter can never show through during load. key={attempt}
-              remounts the img for the one retry after a transient error. */}
+          {/* Normal portrait (top layer). Fades to the positive share —
+              but only once the underlight base has loaded; until then it
+              stays fully opaque so the letter can never show through
+              during load. key={attempt} remounts the img for the one
+              retry after a transient error. */}
           <img
             key={attempt}
             src={effectivePair.normal}
@@ -503,21 +515,33 @@ export function LeaderPhoto({
             loading={eager ? "eager" : "lazy"}
             decoding="async"
             onError={handlePhotoError}
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(effPosShare, effTotalVotes), opacity: underLoaded ? 1 - cyan : 1, transition: "filter 0.7s, opacity 0.7s" }}
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(effPosShare, effTotalVotes), opacity: underLoaded ? normalOpacity : 1, transition: "filter 0.7s, opacity 0.7s" }}
           />
         </>
       ) : src && !failed ? (
-        <img
-          key={attempt}
-          src={src}
-          srcSet={srcSet}
-          sizes={sizes}
-          alt={label}
-          loading={eager ? "eager" : "lazy"}
-          decoding="async"
-          onError={handlePhotoError}
-          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(effPosShare, effTotalVotes), transition: "filter 0.7s" }}
-        />
+        <>
+          {/* Solid dark base (Li, 2026-12-10 14:01): the normal layer
+              fades to the positive share, so without a pair there must
+              be an opaque dark base under it — otherwise the initials
+              letter would show through. Rendered only once the photo
+              has loaded, so the initials still serve as the
+              loading/failure placeholder. */}
+          {photoLoaded && (
+            <span aria-hidden style={{ position: "absolute", inset: 0, background: "#000" }} />
+          )}
+          <img
+            key={attempt}
+            src={src}
+            srcSet={srcSet}
+            sizes={sizes}
+            alt={label}
+            loading={eager ? "eager" : "lazy"}
+            decoding="async"
+            onError={handlePhotoError}
+            onLoad={() => setPhotoLoaded(true)}
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(effPosShare, effTotalVotes), opacity: photoLoaded ? normalOpacity : 1, transition: "filter 0.7s, opacity 0.7s" }}
+          />
+        </>
       ) : null}
       <StageLight posShare={effPosShare} totalVotes={effTotalVotes} hideCyan={!!effectivePair} />
       {grade && !hideRating && (
