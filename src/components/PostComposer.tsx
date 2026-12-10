@@ -58,6 +58,10 @@ const OFFICIAL_MEDIA_HOSTS = [
   "cnn.com", "dw.com", "france24.com", "aljazeera.com",
   "npr.org", "cbsnews.com", "nbcnews.com", "abcnews.go.com",
   "usatoday.com", "thehill.com", "politico.com", "axios.com",
+  // Major US outlets missing from the list (Li, 2026-12-09 — pasted
+  // NY Post / Fox links did not auto-detect): NY Post, Fox News,
+  // Fox Business, MSNBC.
+  "nypost.com", "foxnews.com", "foxbusiness.com", "msnbc.com",
   "xinhuanet.com", "people.com.cn", "cctv.com", "cgtn.com",
   "nhk.or.jp", "scmp.com", "straitstimes.com",
   // Major authoritative Chinese commercial news portals (Li, 2026-12-08):
