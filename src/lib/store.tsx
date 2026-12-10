@@ -424,6 +424,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [user, isPro]);
 
   // --- register / login / logout -------------------------------------------
+  // D01 (2026-12-10): never surface Supabase's raw auth error strings
+  // (e.g. "captcha protection: request disallowed (no captcha_token
+  // found)"). Map known failures to actionable plain-English messages;
+  // anything unknown becomes a generic retry message.
+  const mapAuthError = (message: string): string => {
+    const m = message.toLowerCase();
+    if (m.includes("captcha")) return "The security check didn't complete. Please wait a moment and try again.";
+    if (m.includes("invalid login credentials")) return "Incorrect email or password. Please try again.";
+    if (m.includes("email not confirmed")) return "Please confirm your email first — check your inbox for the confirmation link.";
+    if (m.includes("too many requests") || m.includes("rate limit")) return "Too many attempts. Please wait a bit and try again.";
+    if (m.includes("user already registered")) return "An account with this email already exists. Try logging in instead.";
+    return "Sign-in failed. Please try again.";
+  };
+
   const register = useCallback(async (name: string, email: string, password: string, captchaToken?: string) => {
     const em = email.trim().toLowerCase();
     if (!name.trim()) return { error: "Name is required." };
@@ -445,7 +459,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...(captchaToken ? { captchaToken } : {}),
       },
     });
-    if (error) return { error: error.message };
+    if (error) return { error: mapAuthError(error.message) };
     await logRegistration(deviceHash, em);
     if (data.session?.user) {
       await loadProfile(data.session.user.id, em, name.trim());
@@ -458,13 +472,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (email: string, password: string, captchaToken?: string) => {
     const em = email.trim().toLowerCase();
+    // D01 (2026-12-10): client-side pre-validation — never send an auth
+    // request with empty / malformed fields.
+    if (!em) return "Enter your email address.";
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return "Enter a valid email address.";
+    if (!password) return "Enter your password.";
     if (!supabase) return BACKEND_NOT_CONFIGURED;
     const { data, error } = await supabase.auth.signInWithPassword({
       email: em,
       password,
       options: { ...(captchaToken ? { captchaToken } : {}) },
     });
-    if (error) return error.message;
+    if (error) return mapAuthError(error.message);
     if (data.user) {
       // 3-strike ban (Li, 2026-12-06): a banned device or a revoked
       // account is signed straight back out — a banned user never stays

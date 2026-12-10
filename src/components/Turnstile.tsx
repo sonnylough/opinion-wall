@@ -32,25 +32,35 @@ export function isTurnstileConfigured(): boolean {
   return SITE_KEY.length > 0;
 }
 
-export default function Turnstile({ onToken }: { onToken: (token: string) => void }) {
+export type TurnstileStatus = "loading" | "ready" | "expired" | "failed";
+
+// D01 (2026-12-10): report widget status so auth pages can disable the
+// submit button until a fresh captcha token is ready, and show an
+// actionable hint instead of sending a request that Supabase will
+// refuse with a raw captcha error.
+export default function Turnstile({ onToken, onStatus }: { onToken: (token: string) => void; onStatus?: (s: TurnstileStatus) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
   const tokenRef = useRef(onToken);
   tokenRef.current = onToken;
+  const statusRef = useRef(onStatus);
+  statusRef.current = onStatus;
+  const report = (s: TurnstileStatus) => { if (statusRef.current) statusRef.current(s); };
 
   useEffect(() => {
     if (!SITE_KEY || !ref.current) return;
+    report("loading");
     let widgetId = "";
     const render = () => {
       if (!window.turnstile || !ref.current) return;
       try {
         widgetId = window.turnstile.render(ref.current, {
           sitekey: SITE_KEY,
-          callback: (token: string) => tokenRef.current(token),
-          "expired-callback": () => tokenRef.current(""),
-          "error-callback": () => setFailed(true),
+          callback: (token: string) => { tokenRef.current(token); report("ready"); },
+          "expired-callback": () => { tokenRef.current(""); report("expired"); },
+          "error-callback": () => { setFailed(true); report("failed"); },
         });
-      } catch { setFailed(true); }
+      } catch { setFailed(true); report("failed"); }
     };
     if (window.turnstile) { render(); return; }
     const script = document.createElement("script");
@@ -58,7 +68,7 @@ export default function Turnstile({ onToken }: { onToken: (token: string) => voi
     script.async = true;
     script.defer = true;
     script.onload = render;
-    script.onerror = () => setFailed(true);
+    script.onerror = () => { setFailed(true); report("failed"); };
     document.head.appendChild(script);
     return () => { if (widgetId && window.turnstile) { try { window.turnstile.reset(widgetId); } catch { /* noop */ } } };
   }, []);

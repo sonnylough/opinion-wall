@@ -16,7 +16,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useApp } from "@/lib/store";
-import Turnstile from "@/components/Turnstile";
+import Turnstile, { isTurnstileConfigured, type TurnstileStatus } from "@/components/Turnstile";
 import { authInput, OAuthButtons, OrDivider, Crumb } from "@/components/AuthShared";
 
 export default function LoginPage() {
@@ -29,8 +29,26 @@ export default function LoginPage() {
   // Turnstile tokens are single-use: a failed sign-in spends the token,
   // so remount the widget on failure to get a fresh one for the retry.
   const [turnstileKey, setTurnstileKey] = useState(0);
+  // D01 (2026-12-10): the submit button stays disabled until the
+  // captcha token is ready (when Turnstile is configured). A failed
+  // widget load does NOT block submit — the server then refuses with a
+  // mapped, actionable message instead of a raw captcha error.
+  const [captchaStatus, setCaptchaStatus] = useState<TurnstileStatus>("loading");
+  const captchaConfigured = isTurnstileConfigured();
+  const captchaBlocking = captchaConfigured && (captchaStatus === "loading" || captchaStatus === "expired");
 
   const submit = async () => {
+    // D01: client-side pre-validation — empty / malformed fields never
+    // send an auth request.
+    setError("");
+    const em = email.trim();
+    if (!em) { setError(t("loginEmailRequired")); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { setError(t("loginEmailInvalid")); return; }
+    if (!password) { setError(t("loginPasswordRequired")); return; }
+    if (captchaBlocking) {
+      setError(captchaStatus === "expired" ? t("loginCaptchaExpired") : t("loginCaptchaNotReady"));
+      return;
+    }
     const err = await login(email, password, captchaRef.current || undefined);
     if (err) {
       setError(err);
@@ -56,15 +74,28 @@ export default function LoginPage() {
         <OAuthButtons onNote={setOauthNote} />
         {oauthNote && <p style={{ color: "#6b7280", fontSize: 13, margin: "10px 0 0" }}>{oauthNote}</p>}
         <OrDivider label={t("orDivider")} />
-        <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("emailPlaceholder")} type="email" style={authInput} />
+        <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("emailPlaceholder")} type="email" required style={authInput} />
         <input
           value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t("passwordPlaceholderLogin")}
-          type="password" style={authInput}
+          type="password" required style={authInput}
           onKeyDown={(e) => { if (e.key === "Enter") void submit(); }}
         />
         {error && <p style={{ color: "#dc2626", fontSize: 13 }}>{error}</p>}
-        <Turnstile key={turnstileKey} onToken={(tok) => { captchaRef.current = tok; }} />
-        <button onClick={() => void submit()} style={{ width: "100%", padding: "12px", borderRadius: 8, border: "none", background: "#111827", color: "#fff", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>
+        <Turnstile
+          key={turnstileKey}
+          onToken={(tok) => { captchaRef.current = tok; }}
+          onStatus={(s) => setCaptchaStatus(s)}
+        />
+        {captchaBlocking && (
+          <p style={{ color: "#6b7280", fontSize: 13, margin: "0 0 10px" }}>
+            {captchaStatus === "expired" ? t("loginCaptchaExpired") : t("loginCaptchaNotReady")}
+          </p>
+        )}
+        <button
+          onClick={() => void submit()}
+          disabled={captchaBlocking}
+          style={{ width: "100%", padding: "12px", borderRadius: 8, border: "none", background: captchaBlocking ? "#9ca3af" : "#111827", color: "#fff", fontWeight: 700, fontSize: 15, cursor: captchaBlocking ? "not-allowed" : "pointer" }}
+        >
           {t("login")}
         </button>
         <p style={{ textAlign: "center", fontSize: 14, marginTop: 16, marginBottom: 0 }}>
