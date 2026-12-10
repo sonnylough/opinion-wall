@@ -1702,32 +1702,53 @@ function UnderlightTab() {
   // Download the exact site portrait (Li, 2026-12-08): the underlight
   // workflow starts from the 1200×1600 file the site shows — the AI
   // must relight THAT file, not a Commons original or another crop,
-  // or the two photos will not line up. Fetch as a blob (both the
-  // Supabase portraits bucket and upload.wikimedia.org allow CORS),
-  // then trigger a real file download; if the fetch fails (e.g. an
-  // old browser), open the portrait in a new tab so the owner can
-  // long-press / save it there.
+  // or the two photos will not line up.
   // (Li, 2026-12-10 — most Commons originals are NOT 1200×1600:
   // the site only DISPLAYS them in a 3:4 cover-crop, so the download
   // normalizes on a canvas first: center 3:4 cover-crop, the same
   // crop the site shows with object-fit: cover, scaled to exactly
-  // 1200×1600 and exported as JPEG. The image is loaded from the
-  // fetched blob (same-origin), so the canvas is never tainted.)
+  // 1200×1600 and exported as JPEG.)
+  // (Li, 2026-12-10 — the download must ALWAYS be the page-displayed
+  // size, no matter what: the old code silently fell back to opening
+  // the raw ?width=1200 thumbnail in a new tab when the canvas path
+  // failed, and Wikimedia rounds that up to a 1280×1818 thumb — so
+  // the owner saved a wrong-size file. The load now goes through an
+  // <img crossOrigin="anonymous"> (more reliable than fetch across
+  // the Wikimedia redirect chain), with fetch as a second attempt,
+  // and if both fail it shows an error and downloads NOTHING — a
+  // wrong-size file must never be handed out as the download.)
+  const loadPortraitImage = async (): Promise<HTMLImageElement> => {
+    try {
+      return await new Promise<HTMLImageElement>((resolve, reject) => {
+        const im = new Image();
+        im.crossOrigin = "anonymous";
+        im.onload = () => resolve(im);
+        im.onerror = () => reject(new Error("image load failed"));
+        im.src = normalUrl as string;
+      });
+    } catch {
+      const res = await fetch(normalUrl as string);
+      if (!res.ok) throw new Error("fetch failed");
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      try {
+        return await new Promise<HTMLImageElement>((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = () => reject(new Error("image load failed"));
+          im.src = blobUrl;
+        });
+      } finally {
+        URL.revokeObjectURL(blobUrl);
+      }
+    }
+  };
   const downloadPortrait = async () => {
     setMsg("");
     setErr("");
     if (!leader || !normalUrl) return;
     try {
-      const res = await fetch(normalUrl);
-      if (!res.ok) throw new Error("fetch failed");
-      const blob = await res.blob();
-      const blobUrl = URL.createObjectURL(blob);
-      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-        const im = new Image();
-        im.onload = () => resolve(im);
-        im.onerror = () => reject(new Error("image load failed"));
-        im.src = blobUrl;
-      });
+      const img = await loadPortraitImage();
       const canvas = document.createElement("canvas");
       canvas.width = 1200;
       canvas.height = 1600;
@@ -1743,7 +1764,6 @@ function UnderlightTab() {
         sw = iw; sh = iw / targetRatio; sx = 0; sy = (ih - sh) / 2;
       }
       ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 1200, 1600);
-      URL.revokeObjectURL(blobUrl);
       const out = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
       if (!out) throw new Error("encode failed");
       const url = URL.createObjectURL(out);
@@ -1756,7 +1776,6 @@ function UnderlightTab() {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setMsg(t("underlightDownloaded"));
     } catch {
-      window.open(normalUrl, "_blank");
       setErr(t("underlightDownloadFailed"));
     }
   };
