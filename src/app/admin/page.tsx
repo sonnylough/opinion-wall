@@ -1567,6 +1567,22 @@ function UnderlightTab() {
     ? toPortraitUrl(leaderPhotos[slug]?.photoUrl) ||
       (leader?.photoFile ? toPortraitUrl(leader.photoFile) : null)
     : null;
+  // Same-origin proxy for the download (Li, 2026-12-10): the browser
+  // CORS load of the Wikimedia file failed in the owner's browser
+  // (Special:FilePath redirect chain), so the download fetches
+  // through /download-portrait (Pages Function, server-side fetch,
+  // no browser CORS). Bare Commons filenames go via ?file= (the
+  // Function requests ?width=1600); full URLs go via ?src= (host
+  // allowlisted in the Function). The raw source value is used here,
+  // not normalUrl, so the Function picks the right form.
+  const photoSource = slug
+    ? leaderPhotos[slug]?.photoUrl || leader?.photoFile || null
+    : null;
+  const proxyUrl = photoSource
+    ? photoSource.startsWith("http")
+      ? `/download-portrait?src=${encodeURIComponent(photoSource)}`
+      : `/download-portrait?file=${encodeURIComponent(photoSource)}`
+    : null;
   const qq = q.trim().toLowerCase();
   const matches = qq
     ? leaders
@@ -1712,41 +1728,60 @@ function UnderlightTab() {
   // size, no matter what: the old code silently fell back to opening
   // the raw ?width=1200 thumbnail in a new tab when the canvas path
   // failed, and Wikimedia rounds that up to a 1280×1818 thumb — so
-  // the owner saved a wrong-size file. The load now goes through an
-  // <img crossOrigin="anonymous"> (more reliable than fetch across
-  // the Wikimedia redirect chain), with fetch as a second attempt,
-  // and if both fail it shows an error and downloads NOTHING — a
+  // the owner saved a wrong-size file. The load now goes through the
+  // same-origin /download-portrait proxy first (no browser CORS at
+  // all), then a direct <img crossOrigin="anonymous">, then fetch;
+  // if all fail it shows an error and downloads NOTHING — a
   // wrong-size file must never be handed out as the download.)
   const loadPortraitImage = async (): Promise<HTMLImageElement> => {
-    try {
-      return await new Promise<HTMLImageElement>((resolve, reject) => {
+    const loadFrom = (src: string, crossOrigin: boolean) =>
+      new Promise<HTMLImageElement>((resolve, reject) => {
         const im = new Image();
-        im.crossOrigin = "anonymous";
+        if (crossOrigin) im.crossOrigin = "anonymous";
         im.onload = () => resolve(im);
         im.onerror = () => reject(new Error("image load failed"));
-        im.src = normalUrl as string;
+        im.src = src;
       });
-    } catch {
-      const res = await fetch(normalUrl as string);
-      if (!res.ok) throw new Error("fetch failed");
-      const blob = await res.blob();
+    const loadBlob = async (blob: Blob): Promise<HTMLImageElement> => {
       const blobUrl = URL.createObjectURL(blob);
       try {
-        return await new Promise<HTMLImageElement>((resolve, reject) => {
-          const im = new Image();
-          im.onload = () => resolve(im);
-          im.onerror = () => reject(new Error("image load failed"));
-          im.src = blobUrl;
-        });
+        return await loadFrom(blobUrl, false);
       } finally {
         URL.revokeObjectURL(blobUrl);
       }
+    };
+    // 1) Same-origin proxy (no CORS). 2) Direct <img> with CORS.
+    // 3) fetch + blob (same-origin Image from the blob).
+    const attempts: Array<() => Promise<HTMLImageElement>> = [];
+    if (proxyUrl) {
+      attempts.push(async () => {
+        const res = await fetch(proxyUrl);
+        if (!res.ok) throw new Error("proxy failed");
+        return loadBlob(await res.blob());
+      });
     }
+    if (normalUrl) {
+      attempts.push(() => loadFrom(normalUrl, true));
+      attempts.push(async () => {
+        const res = await fetch(normalUrl);
+        if (!res.ok) throw new Error("fetch failed");
+        return loadBlob(await res.blob());
+      });
+    }
+    let lastErr: unknown = new Error("no portrait source");
+    for (const attempt of attempts) {
+      try {
+        return await attempt();
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr;
   };
   const downloadPortrait = async () => {
     setMsg("");
     setErr("");
-    if (!leader || !normalUrl) return;
+    if (!leader || (!normalUrl && !proxyUrl)) return;
     try {
       const img = await loadPortraitImage();
       const canvas = document.createElement("canvas");
