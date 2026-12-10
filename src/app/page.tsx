@@ -26,7 +26,7 @@ const PAGE = 20;
 
 type SortMode = "heat" | "positive" | "default";
 
-function LeaderCard({ leader, pos, neg, sort, blackout }: { leader: Leader; pos: number; neg: number; sort: SortMode; blackout: boolean }) {
+function LeaderCard({ leader, pos, neg, sort, blackout, countsLoaded, countsFailed }: { leader: Leader; pos: number; neg: number; sort: SortMode; blackout: boolean; countsLoaded: boolean; countsFailed: boolean }) {
   const { t, lang, leaderPhotos } = useApp();
   // Taiwan election blackout (Li, 2026-12-09): during the blackout the
   // aggregated ratings for Republic of China (Taiwan) leaders are hidden
@@ -49,6 +49,14 @@ function LeaderCard({ leader, pos, neg, sort, blackout }: { leader: Leader; pos:
   const metric = ratingHidden ? (
     <div style={{ fontSize: 12, color: "#6b7280", fontWeight: 600, marginTop: 4 }}>
       {t("blackoutNote")}
+    </div>
+  ) : !countsLoaded ? (
+    // D02 (2026-12-10): votes not loaded yet are unknown, not zero —
+    // show "loading" (or "unavailable" on fetch failure) instead of a
+    // false 0 / "No votes yet". The card identity (photo, name, link)
+    // still renders, so the static HTML keeps real content for SEO.
+    <div style={{ fontSize: 13, color: "#9ca3af", fontWeight: 600, marginTop: 4 }}>
+      {countsFailed ? t("votesUnavailable") : t("loading")}
     </div>
   ) : sort === "heat" ? (
       <div style={{ fontSize: 13, color: "#dc2626", fontWeight: 600, marginTop: 4 }}>
@@ -86,7 +94,9 @@ function LeaderCard({ leader, pos, neg, sort, blackout }: { leader: Leader; pos:
         {metric}
         {!ratingHidden && (
           <div style={{ fontSize: 12, color: "#9ca3af", marginTop: 2 }}>
-            {total === 0 ? t("noVotesYet") : `PROS ${share}% / CONS ${100 - share}% · ${total} ${t("votes")}`}
+            {!countsLoaded
+              ? (countsFailed ? t("votesUnavailable") : t("loading"))
+              : total === 0 ? t("noVotesYet") : `PROS ${share}% / CONS ${100 - share}% · ${total} ${t("votes")}`}
           </div>
         )}
       </div>
@@ -170,7 +180,7 @@ function OrgEmblem({ code }: { code: string }) {
 }
 
 export default function HomePage() {
-  const { t, lang, boardCounts, loadBoardCounts, leaderPhotos, loadLeaderPhotos, allLeaders } = useApp();
+  const { t, lang, boardCounts, loadBoardCounts, leaderPhotos, loadLeaderPhotos, allLeaders, boardCountsLoaded, boardCountsFailed, boardCountsUpdatedAt, dbLeadersLoaded } = useApp();
   // Taiwan election blackout (Li, 2026-12-09): computed once per render
   // from the Taipei date (plus the ?tw-blackout=1 test override) and
   // passed to every card + the sort, so no Taiwan ranking number leaks.
@@ -474,6 +484,10 @@ export default function HomePage() {
 
       <p style={{ fontSize: 12, color: "#6b7280", margin: "0 0 16px", lineHeight: 1.6 }}>
         {t("scoreExplainer")}
+        {/* D02: the snapshot's fetch time — the cache-refresh basis. */}
+        {boardCountsLoaded && boardCountsUpdatedAt && (
+          <> · {t("dataUpdatedAt").replace("{time}", new Date(boardCountsUpdatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))}</>
+        )}
       </p>
 
       {panelOpen && (
@@ -543,7 +557,7 @@ export default function HomePage() {
       <div className="ow-board">
         {visible.map((l) => {
           const c = boardCounts[l.slug] ?? { pos: 0, neg: 0 };
-          return <LeaderCard key={l.slug} leader={l} pos={c.pos} neg={c.neg} sort={sort} blackout={blackout} />;
+          return <LeaderCard key={l.slug} leader={l} pos={c.pos} neg={c.neg} sort={sort} blackout={blackout} countsLoaded={boardCountsLoaded} countsFailed={boardCountsFailed} />;
         })}
         {filter?.type === "country" && sorted.length <= shown && (
           <NominateTile countryCode={filter.value} />
@@ -563,7 +577,7 @@ export default function HomePage() {
             onClick={() => setShown((s) => s + PAGE)}
             style={{ padding: "12px 24px", borderRadius: 10, border: "1px solid #d1d5db", background: "#fff", cursor: "pointer", fontSize: 15, fontWeight: 600 }}
           >
-            {t("loadMore")} ({shown} / {sorted.length})
+            {t("loadMore")}{dbLeadersLoaded ? ` (${shown} / ${sorted.length})` : ""}
           </button>
         </div>
       )}

@@ -206,6 +206,21 @@ type Ctx = {
   /** Live vote units per leader slug (homepage board). Empty = no votes. */
   boardCounts: Record<string, BoardCount>;
   loadBoardCounts: () => Promise<void>;
+  /** D02 (2026-12-10): snapshot flags — the board must never present a
+      0-vote state for data that simply hasn't loaded yet. boardCounts
+      is only trustworthy once boardCountsLoaded; boardCountsUpdatedAt
+      is the wall-clock time that snapshot was fetched (cache-refresh
+      basis). dbLeadersLoaded means the merged roster is complete.
+      leaderWallLoaded[slug] means that leader's wall (reasons +
+      endorsements + rebuttals + tags) has finished loading. */
+  boardCountsLoaded: boolean;
+  boardCountsFailed: boolean;
+  boardCountsUpdatedAt: number | null;
+  dbLeadersLoaded: boolean;
+  leaderWallLoaded: Record<string, boolean>;
+  /** D02: the wall fetch failed (not merely empty) — the detail page
+      shows a retry instead of a 0-post wall. */
+  leaderWallFailed: Record<string, boolean>;
   /** Batch-fetch DB portraits (photo_url / license / contributor) for the
       given slugs and merge them into leaderPhotos. Used by the homepage
       so approved AI portraits show on the cards, not only on detail
@@ -284,8 +299,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
    * added from /admin or by auto-review live in the DB). Empty /
    * failed load means the merged roster is the static roster alone. */
   const [dbLeaders, setDbLeaders] = useState<Leader[]>([]);
-  const dbLeadersLoaded = useRef(false);
+  const dbLeadersFetchStarted = useRef(false);
+  const [dbLeadersLoaded, setDbLeadersLoaded] = useState(false);
   const [boardCounts, setBoardCounts] = useState<Record<string, BoardCount>>({});
+  // D02 (2026-12-10): snapshot flags — see Ctx.
+  const [boardCountsLoaded, setBoardCountsLoaded] = useState(false);
+  const [boardCountsFailed, setBoardCountsFailed] = useState(false);
+  const [boardCountsUpdatedAt, setBoardCountsUpdatedAt] = useState<number | null>(null);
+  const [leaderWallLoaded, setLeaderWallLoaded] = useState<Record<string, boolean>>({});
+  const [leaderWallFailed, setLeaderWallFailed] = useState<Record<string, boolean>>({});
   const boardCountsInflight = useRef<Promise<void> | null>(null);
   const leaderIds = useRef<Record<string, string>>({});
   // In-flight dedup only (Li, 2026-12-08): leader wall data is re-fetched
@@ -523,16 +545,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // "No votes yet". Concurrent calls are deduped; each homepage mount
   // refetches so counts are fresh after posting elsewhere.
   const loadBoardCounts = useCallback(async () => {
-    if (!supabase) return;
+    // D02: no backend = counts are unknown, not zero.
+    if (!supabase) { setBoardCountsFailed(true); return; }
     if (boardCountsInflight.current) return boardCountsInflight.current;
     const p = (async () => {
-      const { data: leaderRows } = await supabase.from("leaders").select("id, slug").limit(1000);
+      const { data: leaderRows, error: leadersError } = await supabase.from("leaders").select("id, slug").limit(1000);
+      if (leadersError) { setBoardCountsFailed(true); return; }
       const idToSlug = new Map((leaderRows || []).map((r) => [r.id as string, r.slug as string]));
-      const { data: reasons } = await supabase
+      const { data: reasons, error: reasonsError } = await supabase
         .from("reasons")
         .select("id, leader_id, stance")
         .eq("status", "published")
         .limit(10000);
+      if (reasonsError) { setBoardCountsFailed(true); return; }
       const reasonMap = new Map<string, { slug: string; stance: string }>();
       const counts: Record<string, BoardCount> = {};
       const bump = (slug: string, pos: number, neg: number) => {
@@ -548,10 +573,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (r.stance === "positive") bump(slug, 1, 0);
         else bump(slug, 0, 1);
       }
-      const { data: ends } = await supabase
+      const { data: ends, error: endsError } = await supabase
         .from("endorsements")
         .select("reason_id, dir")
         .limit(20000);
+      if (endsError) { setBoardCountsFailed(true); return; }
       for (const e of ends || []) {
         const m = reasonMap.get(e.reason_id as string);
         if (!m) continue;
@@ -564,6 +590,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
       setBoardCounts(counts);
+      // D02: the counts + roster the user sees are one snapshot —
+      // record when it was fetched.
+      setBoardCountsUpdatedAt(Date.now());
+      setBoardCountsLoaded(true);
+      setBoardCountsFailed(false);
     })();
     boardCountsInflight.current = p;
     try { await p; } finally { boardCountsInflight.current = null; }
@@ -608,7 +639,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
    * table once; static rows are seeded into it too, so the merged
    * roster skips any DB row whose slug is already static. */
   const loadDbLeaders = useCallback(async () => {
-    if (!supabase) return;
+    // D02: no backend — the static roster IS the complete roster.
+    if (!supabase) { setDbLeadersLoaded(true); return; }
     let rows: Array<Record<string, unknown>> | null = null;
     try {
       const res = await supabase
@@ -619,9 +651,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       rows = res.data;
     } catch {
       // Network/DB failure: fall back to the static roster below.
+      setDbLeadersLoaded(true);
       return;
     }
-    if (!rows || rows.length === 0) return; // fallback: static only
+    // D02: empty result is a completed load (static fallback), not a
+    // pending one — the roster count shown must be from one snapshot.
+    if (!rows || rows.length === 0) { setDbLeadersLoaded(true); return; }
     // Keep ALL DB rows, including ones for static-roster slugs. The
     // DB is seeded from the static roster, so roles match unless an
     // admin edit (migration 0019) changed one — allLeaders below lets
@@ -640,6 +675,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         photo_url: r.photo_url as string | null,
         created_at: r.created_at as string | null,
       })));
+    setDbLeadersLoaded(true);
   }, []);
 
   // DB rows override the role AND Chinese-name fields of a static
@@ -660,22 +696,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [dbLeaders]);
 
   useEffect(() => {
-    if (dbLeadersLoaded.current) return;
-    dbLeadersLoaded.current = true;
+    if (dbLeadersFetchStarted.current) return;
+    dbLeadersFetchStarted.current = true;
     void loadDbLeaders();
   }, [loadDbLeaders]);
 
   const loadLeaderData = useCallback(async (slug: string) => {
-    if (!supabase) return;
+    // D02: no backend — the wall is genuinely empty, not pending.
+    if (!supabase) { setLeaderWallLoaded((m) => ({ ...m, [slug]: true })); return; }
     const inflight = leaderDataInflight.current.get(slug);
     if (inflight) return inflight;
     const p = (async () => {
+      // D02: a retry clears the failed flag; it is set again only if
+      // this attempt's wall query actually errors.
+      setLeaderWallFailed((m) => ({ ...m, [slug]: false }));
       const deviceHash = getDeviceHash();
       const { data: leaderRow } = await supabase
         .from("leaders").select("id, photo_url, photo_license, photo_contributor, underlight_url").eq("slug", slug).maybeSingle();
       if (!leaderRow) {
         // Seed not run yet for this leader: wall stays empty, honestly.
         setLeaderDbReady((m) => ({ ...m, [slug]: false }));
+        setLeaderWallLoaded((m) => ({ ...m, [slug]: true }));
         return;
       }
       leaderIds.current[slug] = leaderRow.id;
@@ -699,12 +740,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // posts show your name, everyone else's shows "Member" — the embed
       // never resolved other users' names anyway, accounts RLS is
       // self-read only). Same for the rebuttals query below.
-      const { data: reasons } = await supabase
+      const { data: reasons, error: reasonsError } = await supabase
         .from("reasons")
         .select("*")
         .eq("leader_id", leaderId)
         .eq("status", "published")
         .order("created_at", { ascending: false });
+      // D02: a failed wall query is unknown, not zero — mark failed so
+      // the page shows a retry instead of an empty wall.
+      if (reasonsError) {
+        setLeaderWallFailed((m) => ({ ...m, [slug]: true }));
+        return;
+      }
       // Hidden posts are excluded here, client-side — filtering in the
       // query would break on a DB that has not run migration 0006 yet.
       const list = (reasons || []).filter((r) => !(r as { hidden?: boolean }).hidden);
@@ -825,6 +872,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setPosts((prev) => [...prev.filter((p) => p.leaderSlug !== slug), ...mapped]);
     setRebuttals((prev) => [...prev.filter((r) => !reasonIds.includes(r.reasonId)), ...rebuttalList]);
     setTags((prev) => [...prev.filter((tg) => tg.leaderSlug !== slug), ...tagList]);
+    // D02: the wall is only "loaded" once reasons + endorsements +
+    // rebuttals + tags are all in state — before this the detail page
+    // must show "loading", never a 0-post wall.
+    setLeaderWallLoaded((m) => ({ ...m, [slug]: true }));
     })();
     leaderDataInflight.current.set(slug, p);
     try { await p; } finally { leaderDataInflight.current.delete(slug); }
@@ -1251,8 +1302,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     register, login, logout,
     posts, myPosts, rebuttals, tags, pointsEvents,
     loadLeaderData, leaderDbReady, leaderPhotos,
-    boardCounts, loadBoardCounts, loadLeaderPhotos, refreshLeaderPhoto,
-    allLeaders, loadDbLeaders,
+    boardCounts, loadBoardCounts, boardCountsLoaded, boardCountsFailed, boardCountsUpdatedAt,
+    loadLeaderPhotos, refreshLeaderPhoto,
+    allLeaders, loadDbLeaders, dbLeadersLoaded, leaderWallLoaded, leaderWallFailed,
     submitPost, vote, addRebuttalTo, reportPost,
     editPost, deletePost,
     addTagTo, voteTagById,

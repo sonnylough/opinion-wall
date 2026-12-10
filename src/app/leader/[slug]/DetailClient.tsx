@@ -32,7 +32,11 @@ import { taiwanBlackoutNow, isTaiwanLeader } from "@/lib/blackout";
 const WALL_PAGE = 10;
 
 export default function DetailClient({ leader }: { leader: Leader }) {
-  const { t, lang, posts, vote, loadLeaderData, leaderPhotos, user, translatePostText, translations, reportPost, backendConfigured, editPost, deletePost, allLeaders } = useApp();
+  const { t, lang, posts, vote, loadLeaderData, leaderPhotos, user, translatePostText, translations, reportPost, backendConfigured, editPost, deletePost, allLeaders, leaderWallLoaded, leaderWallFailed } = useApp();
+  // D02 (2026-12-10): the wall is unknown until the fetch finishes —
+  // never render a 0-post wall for data that hasn't loaded yet.
+  const wallReady = leaderWallLoaded[leader.slug] === true;
+  const wallFailed = leaderWallFailed[leader.slug] === true;
   // Role edits from /admin (migration 0019) live in the DB; the static
   // prop still carries the roster role, so prefer the merged store
   // leader (DB role wins) for the title. Identical to the prop unless
@@ -477,8 +481,8 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           borderBottom: "1px solid #e5e7eb",
         }}>
           {side === "positive"
-            ? (<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><StanceIcon stance="positive" size={28} /> {ratingHidden ? t("pros") : t("wallPositive").replace("{n}", String(pros.length))}</span>)
-            : (<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><StanceIcon stance="negative" size={28} /> {ratingHidden ? t("cons") : t("wallNegative").replace("{n}", String(cons.length))}</span>)}
+            ? (<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><StanceIcon stance="positive" size={28} /> {ratingHidden || !wallReady ? t("pros") : t("wallPositive").replace("{n}", String(pros.length))}</span>)
+            : (<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><StanceIcon stance="negative" size={28} /> {ratingHidden || !wallReady ? t("cons") : t("wallNegative").replace("{n}", String(cons.length))}</span>)}
         </div>
         {filterActive && (
           <button
@@ -490,7 +494,25 @@ export default function DetailClient({ leader }: { leader: Leader }) {
           </button>
         )}
         <div style={{ padding: 12 }}>
-          {filtered.length === 0 && (
+          {/* D02: before the wall fetch finishes, show loading — never
+              a "no posts yet" box for unknown data. On fetch failure
+              offer a retry instead of an empty wall. */}
+          {!wallReady && !filterActive && (
+            <div style={{ border: "1px dashed #d1d5db", borderRadius: 8, padding: "12px" }}>
+              {wallFailed ? (
+                <button
+                  type="button"
+                  onClick={() => void loadLeaderData(leader.slug)}
+                  style={{ background: "none", border: "none", padding: 0, cursor: "pointer", color: "#dc2626", fontSize: 13, fontWeight: 600, textAlign: "left" }}
+                >
+                  {t("wallLoadFailed")}
+                </button>
+              ) : (
+                <p style={{ color: "#9ca3af", fontSize: 13, margin: 0 }}>{t("loading")}</p>
+              )}
+            </div>
+          )}
+          {wallReady && filtered.length === 0 && (
             <div style={{ border: "1px dashed #d1d5db", borderRadius: 8, padding: "12px" }}>
               <p style={{ color: "#9ca3af", fontSize: 13, margin: 0 }}>
                 {filterActive
@@ -529,7 +551,9 @@ export default function DetailClient({ leader }: { leader: Leader }) {
         <div style={{ flex: 1, background: total === 0 ? "#e5e7eb" : "#dc2626" }} />
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", padding: "8px 12px", fontSize: 13, background: "#f9fafb" }}>
-        {total === 0 ? (
+        {!wallReady ? (
+          <span style={{ color: "#6b7280" }}>{wallFailed ? t("wallLoadFailed") : t("loading")}</span>
+        ) : total === 0 ? (
           <span style={{ color: "#6b7280" }}>{t("prosConsNoVotes")}</span>
         ) : (
           <>
@@ -571,7 +595,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
         </nav>
         <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
           <h1 style={{ fontFamily: "'Noto Serif SC', 'Songti SC', 'SimSun', serif", fontSize: 24, fontWeight: 900, margin: 0, color: "#10233f" }}>{t("debatePlaza")}</h1>
-          <span style={{ fontSize: 13, color: "#6b7280" }}>{t("postsInTotal").replace("{n}", String(totalPosts))}</span>
+          <span style={{ fontSize: 13, color: "#6b7280" }}>{wallReady ? t("postsInTotal").replace("{n}", String(totalPosts)) : t("loading")}</span>
         </div>
         <div style={{ marginTop: 16 }}>{ratingHidden ? blackoutBannerEl : prosConsBar}</div>
         {deleteMsg && (
@@ -765,7 +789,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
               onClick={() => { setPlazaShown(WALL_PAGE); setDebateOpen(true); }}
               style={{ display: "block", width: "100%", padding: "12px 24px", borderRadius: 999, border: "none", background: "#111827", color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer" }}
             >
-              {t("viewAllPosts").replace("{n}", String(totalPosts))}
+              {wallReady ? t("viewAllPosts").replace("{n}", String(totalPosts)) : t("loading")}
             </button>
           </div>
 
