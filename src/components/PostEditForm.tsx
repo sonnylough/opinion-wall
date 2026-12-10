@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useApp } from "@/lib/store";
-import { detectSourceType } from "./PostComposer";
+import { detectSourceType, sourceTypeI18nKey } from "./PostComposer";
 
 /**
  * Inline edit form for your own post (Li, 2026-12-06): the reason text
@@ -48,7 +48,7 @@ export default function PostEditForm({
       />
       {sourceType && (
         <p style={{ fontSize: 12, color: "#6b7280", margin: "4px 0 0" }}>
-          {sourceType === "court" ? t("sourceTypeCourt") : t("sourceTypeOfficialMedia")}
+          {t(sourceTypeI18nKey(sourceType))}
         </p>
       )}
       {error && (

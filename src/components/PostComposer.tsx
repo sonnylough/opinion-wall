@@ -43,15 +43,38 @@ import AdPlayer, { AdKind, pickAd, preloadAds } from "./AdPlayer";
 import { RADAR_DIMS, DIM_KEY } from "./RadarChart";
 import StanceIcon from "./StanceIcon";
 
-export type SourceType = "" | "official-media" | "court";
+export type SourceType = "" | "official" | "wire" | "media" | "court" | "other";
+
+// Source-type keys (D04-A, Li 2026-12-10): no separate "official media"
+// category and no attribution wording requirement — a qualifying source
+// publishes in full. Types: "official" = government / public institution,
+// "wire" = news wire (AP / Reuters / AFP), "media" = established news
+// outlet (state-funded media count the same as any other major source),
+// "court" = court ruling / official decision, "other" = any other source
+// with a link. The labels live in i18n (sourceTypeOfficial / Wire /
+// Media / Court / Other) in all 36 languages.
+export function sourceTypeI18nKey(st: SourceType): "sourceTypeNone" | "sourceTypeOfficial" | "sourceTypeWire" | "sourceTypeMedia" | "sourceTypeCourt" | "sourceTypeOther" {
+  switch (st) {
+    case "official": return "sourceTypeOfficial";
+    case "wire": return "sourceTypeWire";
+    case "media": return "sourceTypeMedia";
+    case "court": return "sourceTypeCourt";
+    case "other": return "sourceTypeOther";
+    default: return "sourceTypeNone";
+  }
+}
 
 // Auto-detect the source type from the pasted link (Li, 2026-12-06):
 // a media link should be recognised as a media resource automatically,
-// not left on "No source attached". Official-media outlets + official
-// institutions (.gov/.mil/.int, UN/WHO/World Bank/IMF/EU) -> "official-media";
-// court domains -> "court". Anything else / empty -> "" (no source).
-const OFFICIAL_MEDIA_HOSTS = [
+// not left on "No source attached". Wire services -> "wire"; major news
+// outlets -> "media"; government / public institutions (.gov/.mil/.int,
+// UN/WHO/World Bank/IMF/EU, national parliaments and ministries) ->
+// "official"; court domains -> "court". Anything else / empty -> ""
+// (no source); the user can then pick a type manually, incl. "other".
+const WIRE_HOSTS = [
   "reuters.com", "apnews.com", "ap.org", "afp.com",
+];
+const MEDIA_HOSTS = [
   "bbc.com", "bbc.co.uk",
   "nytimes.com", "washingtonpost.com", "wsj.com",
   "theguardian.com", "economist.com", "bloomberg.com", "ft.com",
@@ -89,6 +112,11 @@ const OFFICIAL_MEDIA_HOSTS = [
 const OFFICIAL_ORG_HOSTS = [
   "un.org", "who.int", "worldbank.org", "imf.org", "europa.eu",
   "oecd.org", "nato.int", "wto.org", "icc-cpi.int", "icj-cij.org",
+];
+const OFFICIAL_GOV_HOSTS = [
+  "bundestag.de", "bundesregierung.de", "auswaertiges-amt.de",
+  "bundespraesident.de", "assemblee-nationale.fr", "senat.fr",
+  "elysee.fr", "gouvernement.fr", "gov.uk", "parliament.uk",
 ];
 const COURT_HOSTS = [
   "supremecourt.gov", "uscourts.gov", "courts.gov",
@@ -135,10 +163,12 @@ export function detectSourceType(url: string): SourceType {
   const matches = (list: string[]) => list.some((d) => host === d || host.endsWith(`.${d}`));
   if (matches(COURT_HOSTS) || (host.endsWith(".gov") && host.includes("court"))) return "court";
   if (
-    matches(OFFICIAL_MEDIA_HOSTS) ||
     matches(OFFICIAL_ORG_HOSTS) ||
+    matches(OFFICIAL_GOV_HOSTS) ||
     host.endsWith(".gov") || host.endsWith(".mil") || host.endsWith(".int")
-  ) return "official-media";
+  ) return "official";
+  if (matches(WIRE_HOSTS)) return "wire";
+  if (matches(MEDIA_HOSTS)) return "media";
   return "";
 }
 
@@ -303,10 +333,7 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
     );
   };
 
-  const sourceTypeLabel = (st: SourceType) =>
-    st === "official-media" ? t("sourceTypeOfficialMedia")
-      : st === "court" ? t("sourceTypeCourt")
-        : t("sourceTypeNone");
+  const sourceTypeLabel = (st: SourceType) => t(sourceTypeI18nKey(st));
 
   // The single post button posts with the stance in state (picked by the
   // 👍/👎 radio, forced to the opposite camp during a rebuttal) — the
@@ -462,7 +489,7 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
           />
           {sourceUrl.trim() !== "" && sourceType !== "" && !showSourcePicker ? (
             <span style={{ fontSize: 13, color: "#15803d", whiteSpace: "nowrap" }}>
-              {t("sourceLink")}: {sourceType === "official-media" ? t("sourceTypeOfficialMedia") : t("sourceTypeCourt")} ✓{" "}
+              {t("sourceLink")}: {sourceTypeLabel(sourceType)} ✓{" "}
               <button
                 type="button"
                 onClick={() => setShowSourcePicker(true)}
@@ -479,8 +506,11 @@ export default function PostComposer({ leader, rebutting, onClearRebutting }: {
               style={{ padding: "10px 12px", borderRadius: 8, border: "1px solid #d1d5db", fontSize: 14, background: "#fff" }}
             >
               <option value="">{t("sourceTypeNone")}</option>
-              <option value="official-media">{t("sourceTypeOfficialMedia")}</option>
+              <option value="official">{t("sourceTypeOfficial")}</option>
+              <option value="wire">{t("sourceTypeWire")}</option>
+              <option value="media">{t("sourceTypeMedia")}</option>
               <option value="court">{t("sourceTypeCourt")}</option>
+              <option value="other">{t("sourceTypeOther")}</option>
             </select>
           )}
         </div>
