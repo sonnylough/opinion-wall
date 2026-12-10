@@ -1358,7 +1358,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
     noNegativeYet: "還沒有負面發帖。用下面的表格寫第一則——只有寫出來的理由才算一票。",
     viewAllPosts: "查看全部 {n} 則帖子與完整辯論 →",
     showFewer: "收起帖子", shareToX: "分享到 X",
-    portraitDisclaimer: "頭像說明：有照片的，均來自公共領域、官方發佈或 CC 許可來源；沒有符合條件照片的人物顯示單字名片。本平台只展示姓名、頭銜和頭像；所有觀點均來自用戶發帖。 頭像光影由社群評分自动決定——評分越高越亮，越低越暗；原圖均為公開官方肖像。",
+    portraitDisclaimer: "頭像說明：有照片的，均來自公共領域、官方發佈或 CC 許可來源；沒有符合條件照片的人物顯示單字名片。本平台只展示姓名、頭銜和頭像；所有觀點均來自用戶發帖。 頭像光影由社群評分自動決定——評分越高越亮，越低越暗；原圖均為公開官方肖像。",
     styleTags: "風格標籤", addTagPlaceholder: "例如：A great leader",
     tagAddLabel: "加一個風格標籤（可選）",
     tagAdded: "標籤已添加——3 票後點亮。",
