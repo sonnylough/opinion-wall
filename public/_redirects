@@ -1,3 +1,7 @@
 # Opinion Wall — D06 (2026-12-10): the apex domain is canonical.
-# www redirects to the same path + query on the apex, permanently.
-https://www.opinionwall.net/* https://opinionwall.net/:splat 301
+# NOTE: do NOT add a www -> apex rule here. Cloudflare Pages
+# _redirects matches the source against the PATH only — domain-level
+# redirects are unsupported, so a line like
+#   https://www.opinionwall.net/* https://opinionwall.net/:splat 301
+# is silently ignored (verified live 2026-12-10). The www -> apex
+# 301 lives in functions/_middleware.js instead.
