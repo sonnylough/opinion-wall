@@ -19,12 +19,15 @@
 // leader's own <title>, description, OG + Twitter preview tags into
 // the shell HTML (the shell only carries the generic site metadata),
 // and drops the shell's robots noindex so the page can be indexed.
-// Unknown slugs keep the shell untouched (still noindex, still the
-// "Leader not found" client message). No vote, moderation, auth or
-// backend behavior changes; this only changes the HTML head + status
-// of the shell response.
+// Unknown slugs keep the shell (still noindex, still the
+// "Leader not found" client message), minus the shell's homepage
+// canonical link, which would be wrong for that URL. No vote,
+// moderation, auth or backend behavior changes; this only changes the
+// HTML head + status of the shell response.
 // NOTE (D06): the <link rel="canonical"> injection for these shell
-// pages is added with the www -> apex redirect work.
+// pages is done below — a real DB leader gets its own apex canonical,
+// an unknown slug gets none (the shell's homepage canonical would be
+// wrong for a soft-404 URL).
 
 function esc(s) {
   return String(s ?? "")
@@ -92,9 +95,15 @@ export async function onRequest(context) {
   const slug = decodeURIComponent(m[1]);
   const leader = await fetchDbLeader(context.env, slug);
   if (!leader) {
-    // Unknown slug: keep the shell exactly as-is (noindex + generic
-    // metadata), only the status changes to 200.
-    return new Response(response.body, { status: 200, headers: response.headers });
+    // Unknown slug: keep the shell exactly as-is, except drop the
+    // shell's homepage canonical (it would be wrong for this URL) —
+    // the page stays noindex with generic metadata, only the status
+    // changes to 200.
+    const shellHtml = await response.text();
+    const cleaned = shellHtml.replace(/<link\s+rel="canonical"[^>]*>/i, "");
+    const headers = new Headers(response.headers);
+    headers.set("content-type", "text/html; charset=utf-8");
+    return new Response(cleaned, { status: 200, headers });
   }
 
   const title = `${leader.name} — ${leader.role} | Opinion Wall`;
@@ -122,6 +131,12 @@ export async function onRequest(context) {
   html = replaceMeta(html, "twitter:title", "name", title);
   html = replaceMeta(html, "twitter:description", "name", description);
   html = replaceMeta(html, "twitter:image", "name", image);
+  // D06: self-referencing canonical on the apex host.
+  if (/<link\s+rel="canonical"[^>]*>/i.test(html)) {
+    html = html.replace(/<link\s+rel="canonical"[^>]*>/i, `<link rel="canonical" href="${pageUrl}"/>`);
+  } else {
+    html = html.replace(/<\/head>/i, `<link rel="canonical" href="${pageUrl}"/></head>`);
+  }
 
   const headers = new Headers(response.headers);
   headers.set("content-type", "text/html; charset=utf-8");

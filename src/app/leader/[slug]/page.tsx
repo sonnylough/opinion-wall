@@ -28,6 +28,8 @@ function leaderMetadata(name: string, role: string, country: string, slug: strin
   return {
     title,
     description,
+    // D06: self-referencing canonical (apex host).
+    alternates: { canonical: url },
     openGraph: {
       title,
       description,

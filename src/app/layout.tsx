@@ -12,6 +12,9 @@ export const metadata: Metadata = {
   // D05 (2026-12-10): metadataBase makes every OG/Twitter URL absolute.
   // The apex domain is the canonical host (D06).
   metadataBase: new URL("https://opinionwall.net"),
+  // D06: self-referencing canonical for the homepage. Route layouts and
+  // leader generateMetadata override this with their own URL.
+  alternates: { canonical: "https://opinionwall.net/" },
   title: SITE_TITLE,
   description: SITE_DESC,
   openGraph: {

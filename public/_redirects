@@ -1,0 +1,3 @@
+# Opinion Wall — D06 (2026-12-10): the apex domain is canonical.
+# www redirects to the same path + query on the apex, permanently.
+https://www.opinionwall.net/* https://opinionwall.net/:splat 301

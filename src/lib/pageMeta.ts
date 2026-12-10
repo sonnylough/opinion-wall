@@ -18,6 +18,8 @@ export function pageMeta(
   return {
     title: fullTitle,
     description,
+    // D06: self-referencing canonical (apex host).
+    alternates: { canonical: url },
     openGraph: {
       title: fullTitle,
       description,
