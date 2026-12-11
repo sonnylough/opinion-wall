@@ -294,8 +294,8 @@ export default function PkClient({ event }: { event: PkEvent }) {
         </div>
       </div>
 
-      {/* VS panel */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 12, alignItems: "stretch", marginBottom: 12 }}>
+      {/* VS panel — kept at the pre-widening width (1000) so leader photos stay their previous size; only the page container is 1600 (Li, 2026-12-10 21:56). */}
+      <div style={{ maxWidth: 1000, margin: "0 auto 12px", display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 12, alignItems: "stretch" }}>
         <LeaderSideCard
           leader={leaderA} slug={event.leaderA} side="A" color={SIDE_A_COLOR}
           votes={counts.a} share={shares.a} myVote={pkState.myVote === event.leaderA}
@@ -333,7 +333,7 @@ export default function PkClient({ event }: { event: PkEvent }) {
           <div style={{ fontSize: 13, color: "#6b7280", fontWeight: 600 }}>{t("pkVotingSoon")}</div>
         ) : (
           <>
-            <div style={{ display: "flex", height: 14, borderRadius: 999, overflow: "hidden", background: "#e5e7eb" }}>
+            <div style={{ display: "flex", height: 18, borderRadius: 999, overflow: "hidden", background: "#e5e7eb" }}>
               <div style={{ width: `${shares.a}%`, background: SIDE_A_COLOR, transition: "width .3s" }} />
               <div style={{ width: `${shares.b}%`, background: SIDE_B_COLOR, transition: "width .3s" }} />
             </div>
