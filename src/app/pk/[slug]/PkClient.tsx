@@ -229,6 +229,28 @@ export default function PkClient({ event }: { event: PkEvent }) {
   const votingOpen = status === "live" && !blackoutPair;
   const voteDisabled = !votingOpen || !pkLoaded || !pkState.tablesReady || pkState.myVote !== null;
 
+  // Douyin-style countdown to the end of the PK (endAt day, UTC). Ticks
+  // every second while live.
+  const endMs = useMemo(() => new Date(`${event.endAt}T23:59:59Z`).getTime(), [event.endAt]);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (status !== "live") return;
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [status]);
+  const countdown = useMemo(() => {
+    const ms = endMs - nowMs;
+    if (ms <= 0) return t("pkEnded");
+    const s = Math.floor(ms / 1000);
+    const d = Math.floor(s / 86400);
+    const h = Math.floor((s % 86400) / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    if (d > 0) return `${d}d ${h}h ${m}m`;
+    if (h > 0) return `${h}h ${m}m ${sec}s`;
+    return `${m}m ${sec}s`;
+  }, [endMs, nowMs, t]);
+
   const doVote = async (leaderSlug: string) => {
     if (voteDisabled || voting) return;
     setVoting(leaderSlug);
@@ -324,6 +346,34 @@ export default function PkClient({ event }: { event: PkEvent }) {
       </div>
       <div style={{ fontSize: 13, color: "#6b7280", marginBottom: 12 }}>{pkDateRange(event)}</div>
 
+      {/* Douyin-style PK bar (血条) — at the TOP, big blue-vs-red split with live scores and a countdown (Li, 2026-12-10 22:06). */}
+      <div style={{ marginBottom: 16 }}>
+        {blackoutPair ? (
+          <div style={{ fontSize: 13, color: "#6b7280", fontWeight: 600 }}>{t("blackoutNote")}</div>
+        ) : !pkLoaded ? (
+          <div style={{ fontSize: 13, color: "#9ca3af", fontWeight: 600 }}>{t("loading")}</div>
+        ) : !pkState.tablesReady ? (
+          <div style={{ fontSize: 13, color: "#6b7280", fontWeight: 600 }}>{t("pkVotingSoon")}</div>
+        ) : (
+          <>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6, fontSize: 14, fontWeight: 800, flexWrap: "wrap" }}>
+              <span style={{ color: SIDE_A_COLOR }}>{leaderA?.nameEn ?? event.leaderA} · {counts.a} {t("pkVotes")} ({shares.a}%)</span>
+              <span style={{ margin: "0 auto", background: "#111827", color: "#fff", borderRadius: 999, padding: "4px 12px", fontSize: 13, fontWeight: 800, whiteSpace: "nowrap" }}>
+                ⏱ {status === "live" ? countdown : status === "upcoming" ? t("pkUpcoming") : t("pkEnded")}
+              </span>
+              <span style={{ color: SIDE_B_COLOR }}>({shares.b}%) {counts.b} {t("pkVotes")} · {leaderB?.nameEn ?? event.leaderB}</span>
+            </div>
+            <div style={{ display: "flex", height: 36, borderRadius: 999, overflow: "hidden", background: "#e5e7eb" }}>
+              <div style={{ width: `${shares.a}%`, background: SIDE_A_COLOR, transition: "width .3s" }} />
+              <div style={{ width: `${shares.b}%`, background: SIDE_B_COLOR, transition: "width .3s" }} />
+            </div>
+            <div style={{ textAlign: "center", fontSize: 12, color: "#6b7280", marginTop: 4, fontWeight: 600 }}>
+              {t("pkTotalVotes").replace("{n}", String(counts.total))}
+            </div>
+          </>
+        )}
+      </div>
+
       <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: "14px 16px", marginBottom: 16 }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: "#374151", marginBottom: 4 }}>{t("pkNewsContext")}</div>
         <div style={{ fontSize: 14, lineHeight: 1.6, color: "#111827" }}>
@@ -360,28 +410,6 @@ export default function PkClient({ event }: { event: PkEvent }) {
         />
       </div>
 
-      {/* Vote split bar */}
-      <div style={{ marginBottom: 8 }}>
-        {blackoutPair ? (
-          <div style={{ fontSize: 13, color: "#6b7280", fontWeight: 600 }}>{t("blackoutNote")}</div>
-        ) : !pkLoaded ? (
-          <div style={{ fontSize: 13, color: "#9ca3af", fontWeight: 600 }}>{t("loading")}</div>
-        ) : !pkState.tablesReady ? (
-          <div style={{ fontSize: 13, color: "#6b7280", fontWeight: 600 }}>{t("pkVotingSoon")}</div>
-        ) : (
-          <>
-            <div style={{ display: "flex", height: 18, borderRadius: 999, overflow: "hidden", background: "#e5e7eb" }}>
-              <div style={{ width: `${shares.a}%`, background: SIDE_A_COLOR, transition: "width .3s" }} />
-              <div style={{ width: `${shares.b}%`, background: SIDE_B_COLOR, transition: "width .3s" }} />
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#374151", marginTop: 6 }}>
-              <span style={{ fontWeight: 700, color: SIDE_A_COLOR }}>{shares.a}% · {counts.a} {t("pkVotes")}</span>
-              <span style={{ fontWeight: 700 }}>{t("pkTotalVotes").replace("{n}", String(counts.total))}</span>
-              <span style={{ fontWeight: 700, color: SIDE_B_COLOR }}>{shares.b}% · {counts.b} {t("pkVotes")}</span>
-            </div>
-          </>
-        )}
-      </div>
       {voteMsg && <div style={{ fontSize: 13, color: "#16a34a", fontWeight: 600, marginBottom: 12 }}>{voteMsg}</div>}
 
       {/* Comments on the matchup */}
