@@ -6,9 +6,8 @@
 // back to /events.
 
 import type { Metadata } from "next";
-import Link from "next/link";
+import { redirect } from "next/navigation";
 import { PK_EVENTS, getPkEvent } from "@/data/pk-events";
-import PkClient from "./PkClient";
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const ev = getPkEvent(params.slug);
@@ -46,18 +45,8 @@ export async function generateStaticParams() {
   return PK_EVENTS.map((e) => ({ slug: e.slug }));
 }
 
-export default function PkPage({ params }: { params: { slug: string } }) {
-  const ev = getPkEvent(params.slug);
-  if (!ev) {
-    return (
-      <div style={{ maxWidth: 1600, margin: "0 auto", padding: "24px 16px" }}>
-        <h1 style={{ fontSize: 24, fontWeight: 800, color: "#10233f" }}>PK not found</h1>
-        <p style={{ color: "#6b7280" }}>
-          This PK event does not exist yet. See the current and past events on the{" "}
-          <Link href="/events">Events page</Link>.
-        </p>
-      </div>
-    );
-  }
-  return <PkClient event={ev} />;
+export default function PkPage() {
+  // PK pages HIDDEN (Li, 2026-12-10 22:35): pushed live before the feature
+  // was done — redirect to home until the design is settled.
+  redirect("/");
 }

@@ -10,10 +10,10 @@
 // sitemap still returns the static pages rather than erroring.
 // Search Console submission is the owner's job (Li).
 
-// Weekly PK Events (Li, 2026-12-10): the /events/ list plus each live
-// PK detail page. Add a new /pk/<slug>/ here whenever a weekly event
-// is scheduled in src/data/pk-events.ts.
-const STATIC_PATHS = ["/", "/legal/", "/points/", "/portrait-guide/", "/events/", "/pk/israel-leadership-change-2026/"];
+// Weekly PK Events (Li, 2026-12-10) — HIDDEN 2026-12-10 22:35: PK was
+// pushed live before it was done, so /events/ and /pk/* are out of the
+// sitemap until the design is settled. Restore the two paths when PK returns.
+const STATIC_PATHS = ["/", "/legal/", "/points/", "/portrait-guide/"];
 
 function esc(s) {
   return String(s ?? "")
