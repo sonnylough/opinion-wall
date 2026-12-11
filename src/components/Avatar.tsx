@@ -462,23 +462,34 @@ export function LeaderPhoto({
   // A failed underlight drops the pair (plain photo + CSS underlight
   // instead) rather than blanking the portrait at a negative share.
   const effectivePair = pair && !underFailed ? pair : undefined;
+  // No votes => fully opaque, neutral. A 0 share with 0 votes is "no
+  // rating", not "all negative" — but shareFromVotes returns 0 (not
+  // null) for 0 votes, so gate on the vote COUNT, not on posShare
+  // being null. (Li, 2026-12-10 18:23: no-vote cards showed only the
+  // teal base with no face — the 0 share was read as 0% positive.)
+  const noVotes = (effTotalVotes ?? 0) < 1;
   // Normal-layer opacity (Li, 2026-12-10 14:15, curve 14:21): 50%
   // positive is the baseline for a normal display — opacity 100% at
-  // 50% and above. Below 50 it fades to 0% at 0% on a SQUARE-ROOT
-  // curve (opacity = sqrt(posShare / 50)), not linear: dark tones
-  // spread more evenly and the transition near 50 is smooth, with no
-  // ledge (14:21: "别用线性，用平滑曲线"). E grade (20% positive) =>
+  // 50% and above. Below 50 it fades on a SQUARE-ROOT curve
+  // (opacity = sqrt(posShare / 50)), not linear: dark tones spread
+  // more evenly and the transition near 50 is smooth, with no ledge
+  // (14:21: "别用线性，用平滑曲线"). E grade (20% positive) =>
   // ~63% opacity. Above 50 the normal photo stays fully opaque and
   // the gold halo grows instead. No votes yet => fully opaque;
   // Taiwan blackout => fully opaque (neutral, reveals no rating).
-  const normalOpacity = hideRating || effPosShare == null ? 1 : Math.min(1, Math.sqrt(Math.max(0, effPosShare) / 50));
+  // FLOOR (Li, 2026-12-10 18:23: "负面的效果不应该是完全看不到"):
+  // the fade never goes below 30% — even at 0% positive (F grade)
+  // the face stays visible, dim and ghostly, never gone. The floor
+  // is applied in the no-pair render below (the pair path has the
+  // underlight photo underneath, so the face is visible there
+  // without a floor).
+  const normalOpacity = hideRating || noVotes || effPosShare == null ? 1 : Math.min(1, Math.sqrt(Math.max(0, effPosShare) / 50));
   // Cold wash strength (Li, 2026-12-10 14:21): 0 at 50% and above,
   // 1 at 0% positive. Below 50% the photo darkens AND shifts
   // blue-cyan, echoing the underlight's cold light; above 50% it goes
   // warm gold instead, so the 50% boundary is visually real.
-  // effPosShare is already 50 under blackout and undefined with no
-  // votes, so both stay neutral.
-  const coldWash = effPosShare == null ? 0 : Math.min(1, Math.max(0, (50 - effPosShare) / 50));
+  // No votes => no wash (neutral).
+  const coldWash = noVotes || effPosShare == null ? 0 : Math.min(1, Math.max(0, (50 - effPosShare) / 50));
   const bs = gradeBadgeSize(grade);
   useEffect(() => {
     setFailed(false);
@@ -581,7 +592,7 @@ export function LeaderPhoto({
             decoding="async"
             onError={handlePhotoError}
             onLoad={() => setPhotoLoaded(true)}
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(effPosShare, effTotalVotes), opacity: photoLoaded ? normalOpacity : 1, transition: "filter 0.7s, opacity 0.7s" }}
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(effPosShare, effTotalVotes), opacity: photoLoaded ? Math.max(0.3, normalOpacity) : 1, transition: "filter 0.7s, opacity 0.7s" }}
           />
         </>
       ) : null}
