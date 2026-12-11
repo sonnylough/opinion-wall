@@ -117,16 +117,18 @@ export function DirectFlagImg({ src, alt }: { src: string; alt: string }) {
 // glowing gold with scattered gold/red/white confetti; "照片正面的结果
 // 应该是这样的"). This REPLACES the old faint shimmer ("泛着金光, 不要
 // 太明显", 2026-12-06 19:22) — the positive side is now bold, not subtle.
-// cyan = max(0, −lean) — the lower the share, the stronger the
-// negative tint. (Li, 2026-12-10 18:44: the negative side is just a
-// light uniform teal-green mask, like a faded wash — "淡淡的一层
-// 青绿色的类似褪色的遮罩". No bottom light, no dark top, no heavy
-// dimming; the face stays fully visible.) The wash alpha scales
-// continuously with cyan (no thresholds): 0 at 50% positive, 0.30
-// at 0% positive. The old cyan cone + top-dark horror look (Li,
-// 2026-12-06) was removed the same day. Leaders WITH a real
-// underlight photo still cross-fade to it (the photo itself is the
-// negative look); the wash tints both paths the same way.
+// cyan = max(0, −lean) — the lower the share, the stronger the cold
+// cyan underlight (strong and dramatic, the reference image's effect).
+// At full negative (Li, 2026-12-06 21:55: "光的范围还要扩大, 一直照到
+// 他脸上, 然后上面变暗") the cyan cone GROWS with the cyan strength —
+// wider, taller, its centre rising so the light washes the whole face —
+// and a top-dark shade fades in above it. Geometry interpolates
+// continuously with cyan (no thresholds): at cyan 0 the cone is the
+// narrow 65%×42% @ 105% chin light; at cyan 1 it is 100%×85% @ 70%,
+// covering the face, with the top darkened to ~0.7 for a horror
+// atmosphere (Li, 2026-12-06 21:56: "营造出恐怖的氛围").
+// (v2/v2.1 tried a low concentrated underlight + eye band instead;
+// Li 2026-12-06 22:17 judged this v1 wash "明显更好" — reverted.)
 // A soft white default spotlight is always on, so every portrait is lit
 // and the homepage stays dramatic; the gold/cyan tints fade in smoothly
 // on top of it. 0 votes → share 50 → neutral white only. 0.7s
@@ -139,10 +141,23 @@ function lightLean(posShare?: number, totalVotes?: number): number {
   return Math.min(1, Math.max(-1, ((posShare ?? 50) - 50) / 50));
 }
 
-// (lightFilterFor deleted 2026-12-10 18:44: Li wants the negative
-// side to be just a light teal-green wash — no darkening, no
-// contrast/saturation change on the photo itself. The photo stays
-// natural at every share; the StageLight wash carries the negative.)
+function lightFilterFor(posShare?: number, totalVotes?: number): string | undefined {
+  const lean = lightLean(posShare, totalVotes);
+  if (lean > 0) {
+    // Gold is a halo now (Li, 2026-12-10 14:21), not an overall
+    // brightening — the photo itself stays natural above 50% and the
+    // StageLight halo carries the gold.
+    return undefined;
+  }
+  if (lean < 0) {
+    const c = -lean;
+    // Horror underlight at full negative (Li, 2026-12-06 21:56: "营造出
+    // 恐怖的氛围"): harsher contrast, darker and colder than the old
+    // 1.3 / 0.85 / 0.5 — the face goes pale, hard and ghostly.
+    return `contrast(${(1 + 0.45 * c).toFixed(2)}) brightness(${(1 - 0.22 * c).toFixed(2)}) saturate(${(1 - 0.65 * c).toFixed(2)})`;
+  }
+  return undefined;
+}
 
 // Underlight photos (Li, 2026-12-07): a dedicated bottom-lit photo per
 // leader, cross-faded UNDER the normal portrait as the share leans
@@ -206,7 +221,7 @@ const CONFETTI: { x: number; y: number; s: number; color: string; o: number }[] 
   { x: 95, y: 68, s: 1.0, color: "#fbbf24", o: 0.8 },
 ];
 
-function StageLight({ posShare, totalVotes }: { posShare?: number; totalVotes?: number }) {
+function StageLight({ posShare, totalVotes, hideCyan }: { posShare?: number; totalVotes?: number; hideCyan?: boolean }) {
   const lean = lightLean(posShare, totalVotes);
   const gold = Math.max(0, lean);
   const cyan = Math.max(0, -lean);
@@ -219,10 +234,19 @@ function StageLight({ posShare, totalVotes }: { posShare?: number; totalVotes?: 
   const hh = (30 + 40 * gold).toFixed(0);
   const hc = (0.2 + 0.6 * gold).toFixed(2);
   const hm = (0.08 + 0.3 * gold).toFixed(2);
-  // Teal-green wash (Li, 2026-12-10 18:44): a light uniform mask,
-  // alpha 0 at 50% positive rising to 0.30 at 0% positive.
-  // (0.20 was too faint to see — raised to 0.30, 2026-12-10 18:50,
-  // so the tint is light but clearly visible.)
+  // Cyan cone: strong and dramatic; opacity grows as the share drops.
+  const cc = (0.3 + 0.6 * cyan).toFixed(2);
+  const cm = (0.1 + 0.25 * cyan).toFixed(2);
+  // Cyan cone geometry grows with the negative lean (Li, 2026-12-06):
+  // narrow chin light at cyan 0 → wide face-covering wash at cyan 1.
+  const cw = (65 + 35 * cyan).toFixed(0);
+  const ch = (42 + 43 * cyan).toFixed(0);
+  const cy = (105 - 35 * cyan).toFixed(0);
+  // Top-dark shade: fades in with the cyan strength, darkening the top
+  // of the portrait while the underlight climbs the face. At full
+  // negative it reaches 0.7 — the top goes properly dark for the
+  // horror atmosphere (Li, 2026-12-06 21:56).
+  const td = (0.7 * cyan).toFixed(2);
   return (
     <>
       {/* White default spotlight — always on. */}
@@ -271,17 +295,30 @@ function StageLight({ posShare, totalVotes }: { posShare?: number; totalVotes?: 
           ))}
         </span>
       )}
-      {/* Teal-green wash — the negative side (Li, 2026-12-10 18:44):
-          one light uniform mask over the photo, like a faded wash.
-          No bottom light, no dark top. Applies to both paths (with
-          or without a real underlight photo). */}
-      {cyan > 0 && (
+      {/* Cyan bottom cone — fades in as the share leans negative, and
+          grows to cover the face as the negative lean deepens.
+          Skipped when a real underlight photo exists: the photo
+          replaces the CSS cone (Li, 2026-12-07). */}
+      {cyan > 0 && !hideCyan && (
+        <span
+          aria-hidden
+          style={{
+            position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
+            mixBlendMode: "screen", transition: "opacity 0.7s",
+            background: `radial-gradient(ellipse ${cw}% ${ch}% at 50% ${cy}%, rgba(165, 243, 252, ${cc}) 0%, rgba(34, 211, 238, ${cm}) 45%, transparent 75%)`,
+          }}
+        />
+      )}
+      {/* Top-dark shade — darkens the top of the portrait as the cyan
+          underlight climbs the face (full negative only). Also skipped
+          when a real underlight photo exists. */}
+      {cyan > 0 && !hideCyan && (
         <span
           aria-hidden
           style={{
             position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
             transition: "opacity 0.7s",
-            background: `rgba(46, 139, 132, ${(0.30 * cyan).toFixed(2)})`,
+            background: `linear-gradient(to bottom, rgba(8, 12, 28, ${td}) 0%, transparent 55%)`,
           }}
         />
       )}
@@ -440,15 +477,19 @@ export function LeaderPhoto({
   // ~63% opacity. Above 50 the normal photo stays fully opaque and
   // the gold halo grows instead. No votes yet => fully opaque;
   // Taiwan blackout => fully opaque (neutral, reveals no rating).
-  // Only the PAIR path (real underlight photo) uses this fade — it
-  // cross-fades to the underlight photo, which IS a face, so the
-  // face stays visible. The no-pair path keeps its photo fully
-  // opaque (Li, 2026-12-10 18:44: the negative side is just a
-  // light teal-green wash); the 30% floor from 18:23 is gone with
-  // the fade. (coldWash deleted the same day: the old blue-cyan
-  // gradient wash is replaced by the single teal-green wash in
-  // StageLight.)
+  // FLOOR (Li, 2026-12-10 18:23: "负面的效果不应该是完全看不到"):
+  // the fade never goes below 30% — even at 0% positive (F grade)
+  // the face stays visible, dim and ghostly, never gone. The floor
+  // is applied in the no-pair render below (the pair path has the
+  // underlight photo underneath, so the face is visible there
+  // without a floor).
   const normalOpacity = hideRating || noVotes || effPosShare == null ? 1 : Math.min(1, Math.sqrt(Math.max(0, effPosShare) / 50));
+  // Cold wash strength (Li, 2026-12-10 14:21): 0 at 50% and above,
+  // 1 at 0% positive. Below 50% the photo darkens AND shifts
+  // blue-cyan, echoing the underlight's cold light; above 50% it goes
+  // warm gold instead, so the 50% boundary is visually real.
+  // No votes => no wash (neutral).
+  const coldWash = noVotes || effPosShare == null ? 0 : Math.min(1, Math.max(0, (50 - effPosShare) / 50));
   const bs = gradeBadgeSize(grade);
   useEffect(() => {
     setFailed(false);
@@ -521,7 +562,7 @@ export function LeaderPhoto({
             loading={eager ? "eager" : "lazy"}
             decoding="async"
             onError={handlePhotoError}
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: underLoaded ? normalOpacity : 1, transition: "opacity 0.7s" }}
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(effPosShare, effTotalVotes), opacity: underLoaded ? normalOpacity : 1, transition: "filter 0.7s, opacity 0.7s" }}
           />
         </>
       ) : src && !failed ? (
@@ -529,10 +570,10 @@ export function LeaderPhoto({
           {/* Solid dark base (Li, 2026-12-10 14:01; teal base reverted
               2026-12-10 18:32, Li: back to the original look): an
               OPAQUE black base under the normal portrait, so the
-              initials letter behind can never show through. The
-              no-pair photo stays fully opaque now (Li, 2026-12-10
-              18:44), so the base never shows — it is only a safety
-              layer. Rendered only once the photo has loaded, so the
+              initials letter behind can never show through. The base
+              only shows through when the normal layer fades below
+              the 50% baseline, so the bright side is unchanged.
+              Rendered only once the photo has loaded, so the
               initials still serve as the loading/failure
               placeholder. */}
           {photoLoaded && (
@@ -549,11 +590,24 @@ export function LeaderPhoto({
             decoding="async"
             onError={handlePhotoError}
             onLoad={() => setPhotoLoaded(true)}
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: 1, transition: "opacity 0.7s" }}
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(effPosShare, effTotalVotes), opacity: photoLoaded ? Math.max(0.3, normalOpacity) : 1, transition: "filter 0.7s, opacity 0.7s" }}
           />
         </>
       ) : null}
-      <StageLight posShare={effPosShare} totalVotes={effTotalVotes} />
+      {/* Cold wash (Li, 2026-12-10 14:21): blue-cyan tint over the
+          photo while it darkens below 50%, echoing the underlight's
+          cold light. Independent of the photo-load state, so the cold
+          tint shows even while the photo is still loading. */}
+      {coldWash > 0 && (
+        <span
+          aria-hidden
+          style={{
+            position: "absolute", inset: 0, pointerEvents: "none",
+            background: `linear-gradient(to top, rgba(34, 211, 238, ${(0.32 * coldWash).toFixed(2)}) 0%, rgba(59, 130, 246, ${(0.18 * coldWash).toFixed(2)}) 100%)`,
+          }}
+        />
+      )}
+      <StageLight posShare={effPosShare} totalVotes={effTotalVotes} hideCyan={!!effectivePair} />
       {grade && !hideRating && (
         <span
           style={{
@@ -632,7 +686,7 @@ export function LeaderAvatar({
           height={size}
           loading="lazy"
           onError={() => setFailed(true)}
-          style={{ width: size, height: size, objectFit: "cover", borderRadius: 8, display: "block" }}
+          style={{ width: size, height: size, objectFit: "cover", borderRadius: 8, display: "block", filter: lightFilterFor(posShare, totalVotes), transition: "filter 0.7s" }}
         />
       ) : (
         <span
