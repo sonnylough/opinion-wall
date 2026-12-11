@@ -168,6 +168,11 @@ const S2T_CHAR: Record<string, string> = {
   "黄": "黃",
   "齐": "齊",
   "龙": "龍",
+  // Canada batch (Li, 2026-12-10): Poilievre / Champagne / McGuinty names.
+  "励": "勵",
+  "坚": "堅",
+  "飞": "飛",
+  "鹏": "鵬",
 };
 
 const S2T_EXC: Record<string, string> = {
