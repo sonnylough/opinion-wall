@@ -24,12 +24,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { PkEvent } from "@/data/pk-events";
 import { pkDateRange, pkStatus } from "@/data/pk-events";
 import type { Dict, LangCode } from "@/lib/i18n";
-import { gradeFromVotes, shareFromVotes, type Leader } from "@/data/leaders";
+import { gradeFromVotes, shareFromVotes, scoreFromVotes, type Leader } from "@/data/leaders";
 import { useApp, countryName } from "@/lib/store";
 import { getDeviceHash } from "@/lib/device";
 import { taiwanBlackoutNow, isTaiwanLeader } from "@/lib/blackout";
-import { LeaderPhoto, FlagImg } from "@/components/Avatar";
+import { LeaderPhoto, FlagImg, GRADE_COLOR } from "@/components/Avatar";
 import LeaderName from "@/components/LeaderName";
+import StanceIcon from "@/components/StanceIcon";
 import {
   loadPkComments,
   loadPkState,
@@ -82,11 +83,47 @@ function LeaderSideCard({
   const grade = gradeFromVotes(counts.pos, counts.neg);
   const posShare = shareFromVotes(counts.pos, counts.neg);
   const totalVotes = counts.pos + counts.neg;
+  const score = scoreFromVotes(counts.pos, counts.neg);
   const ratingHidden = blackout && leader ? isTaiwanLeader(leader.countryCode) : false;
+  // PROS/CONS bar (same as the leader detail page) — placed at the TOP of
+  // each PK side, above the photo (Li, 2026-12-10 22:01).
+  const prosConsBar = leader && !ratingHidden ? (
+    <div style={{ borderBottom: "1px solid #e5e7eb", background: "#fff" }}>
+      <div style={{ display: "flex", alignItems: "center", padding: "12px 14px", gap: 10 }}>
+        <div style={{ flex: 1, textAlign: "left", fontWeight: 700, color: "#15803d", fontSize: 14, display: "flex", alignItems: "center", gap: 6 }}>
+          <StanceIcon stance="positive" size={24} /> {t("pros")} · {totalVotes === 0 ? "—%" : `${posShare}%`}
+        </div>
+        <div style={{ textAlign: "center", flexShrink: 0 }}>
+          <div style={{ width: 48, height: 48, borderRadius: "50%", background: GRADE_COLOR[grade] || "#111827", color: grade === "A+" ? "#111827" : "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: grade === "S" ? 26 : 22, fontWeight: 800, margin: "0 auto" }}>
+            {grade}
+          </div>
+          <div style={{ fontSize: 11, color: "#6b7280", marginTop: 3 }}>{t("overall")}</div>
+        </div>
+        <div style={{ flex: 1, textAlign: "right", fontWeight: 700, color: "#dc2626", fontSize: 14, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
+          {totalVotes === 0 ? "—%" : `${100 - posShare}%`} · {t("cons")} <StanceIcon stance="negative" size={24} />
+        </div>
+      </div>
+      <div style={{ height: 8, display: "flex", background: "#f3f4f6" }}>
+        <div style={{ width: `${posShare}%`, background: "#16a34a", transition: "width .3s" }} />
+        <div style={{ flex: 1, background: totalVotes === 0 ? "#e5e7eb" : "#dc2626" }} />
+      </div>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", padding: "7px 12px", fontSize: 12, background: "#f9fafb" }}>
+        {totalVotes === 0 ? (
+          <span style={{ color: "#6b7280" }}>{t("prosConsNoVotes")}</span>
+        ) : (
+          <>
+            <span>{t("gradeLabel")} <b>{grade}</b> · {t("sortPositiveShare")}: {posShare}%</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><StanceIcon stance="positive" size={18} /> +{counts.pos} · <StanceIcon stance="negative" size={18} /> −{counts.neg} · {totalVotes} {t("votes")} · {t("scoreWord")} {score > 0 ? `+${score}` : score}</span>
+          </>
+        )}
+      </div>
+    </div>
+  ) : null;
   return (
     <div style={{ background: "#fff", border: `2px solid ${myVote ? color : "#e5e7eb"}`, borderRadius: 16, overflow: "hidden", display: "flex", flexDirection: "column" }}>
       {leader ? (
         <>
+          {prosConsBar}
           <LeaderPhoto
             slug={leader.slug}
             name={leader.nameEn}
