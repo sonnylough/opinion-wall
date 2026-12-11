@@ -178,6 +178,10 @@ const UNDERLIGHT: Record<string, { normal: string; under: string }> = {
     normal: "/underlight/ilhan-omar.jpg",
     under: "/underlight/ilhan-omar-under.jpg",
   },
+  "cory-booker": {
+    normal: "/underlight/cory-booker.jpg",
+    under: "/underlight/cory-booker-under.jpg",
+  },
 };
 
 // Golden confetti particles (Li, 2026-12-07 reference image): scattered
@@ -219,7 +223,7 @@ const CONFETTI: { x: number; y: number; s: number; color: string; o: number }[] 
   { x: 95, y: 68, s: 1.0, color: "#fbbf24", o: 0.8 },
 ];
 
-function StageLight({ posShare, totalVotes }: { posShare?: number; totalVotes?: number }) {
+function StageLight({ posShare, totalVotes, hideCyan }: { posShare?: number; totalVotes?: number; hideCyan?: boolean }) {
   const lean = lightLean(posShare, totalVotes);
   const gold = Math.max(0, lean);
   const cyan = Math.max(0, -lean);
@@ -292,8 +296,11 @@ function StageLight({ posShare, totalVotes }: { posShare?: number; totalVotes?: 
       {/* Teal-green halo — the negative mirror of the gold halo
           (Li, 2026-12-10 18:58): same position (50% / 15% from the
           top), same growth with the lean, only teal-green instead
-          of gold. The light comes from the top, like the S grade. */}
-      {cyan > 0 && (
+          of gold. The light comes from the top, like the S grade.
+          Skipped when a real underlight photo exists (Li, 2026-12-10
+          19:03: "如果已经有底光照的就不用加了") — the photo itself
+          is the negative look there. */}
+      {cyan > 0 && !hideCyan && (
         <span
           aria-hidden
           style={{
@@ -588,7 +595,7 @@ export function LeaderPhoto({
           }}
         />
       )}
-      <StageLight posShare={effPosShare} totalVotes={effTotalVotes} />
+      <StageLight posShare={effPosShare} totalVotes={effTotalVotes} hideCyan={!!effectivePair} />
       {grade && !hideRating && (
         <span
           style={{
