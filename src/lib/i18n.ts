@@ -694,7 +694,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   en: {},
   "zh-CN": {
 
-    rankingTitle: "全球政治人物口碑榜",
+    rankingTitle: "全球政治人物声誉榜",
     searchPlaceholder: "按姓名搜索，支持36种语言…",
     language: "语言", login: "登录", signUp: "注册", logout: "退出登录",
     myProfile: "我的主页", legal: "法律与规则", pointsRules: "积分规则",
@@ -1261,7 +1261,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   },
   "zh-TW": {
 
-    rankingTitle: "全球政治人物口碑榜",
+    rankingTitle: "全球政治人物聲譽榜",
     searchPlaceholder: "按姓名搜尋，支援36種語言…",
     language: "語言", login: "登入", signUp: "註冊", logout: "登出",
     myProfile: "我的主頁", legal: "法律與規則", pointsRules: "積分規則",
