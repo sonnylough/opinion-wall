@@ -57,7 +57,7 @@ export const STRINGS = {
   siteName: "Opinion Wall",
   rankingTitle: "Global Politicians Reputation Ranking",
   rankingSubtitle: "Tap any figure to open their opinion wall",
-  searchPlaceholder: "Search by name, in any language…",
+  searchPlaceholder: "Search by name, in 36 languages…",
   sortBy: "Sort by",
   sortHeat: "Heat",
   sortPositiveShare: "Positive share",
@@ -660,7 +660,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   "zh-CN": {
 
     rankingTitle: "全球政治人物口碑榜",
-    searchPlaceholder: "按姓名搜索，支持任何语言…",
+    searchPlaceholder: "按姓名搜索，支持36种语言…",
     language: "语言", login: "登录", signUp: "注册", logout: "退出登录",
     myProfile: "我的主页", legal: "法律与规则", pointsRules: "积分规则",
     submitFigure: "提名人物",
@@ -1195,7 +1195,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   "zh-TW": {
 
     rankingTitle: "全球政治人物口碑榜",
-    searchPlaceholder: "按姓名搜尋，支援任何語言…",
+    searchPlaceholder: "按姓名搜尋，支援36種語言…",
     language: "語言", login: "登入", signUp: "註冊", logout: "登出",
     myProfile: "我的主頁", legal: "法律與規則", pointsRules: "積分規則",
     submitFigure: "提名人物",
@@ -1730,7 +1730,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   es: {
 
     rankingTitle: "Ranking mundial de reputación de políticos",
-    searchPlaceholder: "Buscar por nombre, en cualquier idioma…",
+    searchPlaceholder: "Buscar por nombre, en 36 idiomas…",
     language: "Idioma", login: "Iniciar sesión", signUp: "Registrarse",
     logout: "Cerrar sesión", myProfile: "Mi perfil",
     legal: "Aviso legal y normas", pointsRules: "Reglas de puntos",
@@ -2118,7 +2118,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   fr: {
 
     rankingTitle: "Classement mondial de réputation des politiques",
-    searchPlaceholder: "Rechercher par nom, dans n’importe quelle langue…",
+    searchPlaceholder: "Rechercher par nom, en 36 langues…",
     language: "Langue", login: "Se connecter", signUp: "S'inscrire",
     logout: "Se déconnecter", myProfile: "Mon profil",
     legal: "Mentions légales et règles", pointsRules: "Règles des points",
@@ -2506,7 +2506,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   ar: {
 
     rankingTitle: "التصنيف العالمي لسمعة السياسيين",
-    searchPlaceholder: "ابحث بالاسم، بأي لغة…",
+    searchPlaceholder: "ابحث بالاسم، بـ36 لغة…",
     language: "اللغة", login: "تسجيل الدخول", signUp: "إنشاء حساب",
     logout: "تسجيل الخروج", myProfile: "ملفي",
     legal: "الشروط والقواعد", pointsRules: "قواعد النقاط",
@@ -2894,7 +2894,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   ru: {
 
     rankingTitle: "Мировой рейтинг репутации политиков",
-    searchPlaceholder: "Поиск по имени на любом языке…",
+    searchPlaceholder: "Поиск по имени на 36 языках…",
     language: "Язык", login: "Войти", signUp: "Зарегистрироваться",
     logout: "Выйти", myProfile: "Мой профиль",
     legal: "Правила и право", pointsRules: "Правила баллов",
@@ -3282,7 +3282,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   uk: {
 
     rankingTitle: "Світовий рейтинг репутації політиків",
-    searchPlaceholder: "Пошук за ім'ям будь-якою мовою…",
+    searchPlaceholder: "Пошук за ім'ям 36 мовами…",
     language: "Мова", login: "Увійти", signUp: "Зареєструватися",
     logout: "Вийти", myProfile: "Мій профіль",
     legal: "Правила та право", pointsRules: "Правила балів",
@@ -3670,7 +3670,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   fa: {
 
     rankingTitle: "رتبه‌بندی جهانی اعتبار سیاستمداران",
-    searchPlaceholder: "جستجو با نام، به هر زبان…",
+    searchPlaceholder: "جستجو با نام، به 36 زبان…",
     language: "زبان", login: "ورود", signUp: "ثبت‌نام",
     logout: "خروج", myProfile: "پروفایل من",
     legal: "قوانین و مقررات", pointsRules: "قوانین امتیاز",
@@ -4058,7 +4058,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   pt: {
 
     rankingTitle: "Ranking global de reputação de políticos",
-    searchPlaceholder: "Buscar por nome, em qualquer idioma…",
+    searchPlaceholder: "Buscar por nome, em 36 idiomas…",
     language: "Idioma", login: "Entrar", signUp: "Cadastrar-se",
     logout: "Sair", myProfile: "Meu perfil",
     legal: "Termos e regras", pointsRules: "Regras de pontos",
@@ -4446,7 +4446,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   it: {
 
     rankingTitle: "Classifica mondiale della reputazione dei politici",
-    searchPlaceholder: "Cerca per nome, in qualsiasi lingua…",
+    searchPlaceholder: "Cerca per nome, in 36 lingue…",
     language: "Lingua", login: "Accedi", signUp: "Registrati",
     logout: "Esci", myProfile: "Il mio profilo",
     legal: "Termini e regole", pointsRules: "Regole dei punti",
@@ -4834,7 +4834,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   de: {
 
     rankingTitle: "Weltweites Reputationsranking der Politiker",
-    searchPlaceholder: "Suche nach Name, in jeder Sprache…",
+    searchPlaceholder: "Suche nach Name, in 36 Sprachen…",
     language: "Sprache", login: "Anmelden", signUp: "Registrieren",
     logout: "Abmelden", myProfile: "Mein Profil",
     legal: "Rechtliches & Regeln", pointsRules: "Punkteregeln",
@@ -5222,7 +5222,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   he: {
 
     rankingTitle: "דירוג המוניטין העולמי של פוליטיקאים",
-    searchPlaceholder: "חיפוש לפי שם, בכל שפה…",
+    searchPlaceholder: "חיפוש לפי שם, ב-36 שפות…",
     language: "שפה", login: "התחברות", signUp: "הרשמה",
     logout: "התנתקות", myProfile: "הפרופיל שלי",
     legal: "תנאים וכללים", pointsRules: "כללי נקודות",
@@ -5610,7 +5610,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   ja: {
 
     rankingTitle: "世界の政治家レピュテーションランキング",
-    searchPlaceholder: "名前で検索、どの言語でも…",
+    searchPlaceholder: "名前で検索、36言語で…",
     language: "言語", login: "ログイン", signUp: "登録",
     logout: "ログアウト", myProfile: "マイプロフィール",
     legal: "利用規約・ルール", pointsRules: "ポイントルール",
@@ -5998,7 +5998,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   ko: {
 
     rankingTitle: "세계 정치인 평판 랭킹",
-    searchPlaceholder: "이름으로 검색, 어떤 언어로든…",
+    searchPlaceholder: "이름으로 검색, 36개 언어로…",
     language: "언어", login: "로그인", signUp: "가입",
     logout: "로그아웃", myProfile: "내 프로필",
     legal: "이용 약관 및 규칙", pointsRules: "포인트 규칙",
@@ -6386,7 +6386,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   hi: {
 
     rankingTitle: "वैश्विक राजनेताओं की प्रतिष्ठा रैंकिंग",
-    searchPlaceholder: "नाम से खोजें, किसी भी भाषा में…",
+    searchPlaceholder: "नाम से खोजें, 36 भाषाओं में…",
     language: "भाषा", login: "लॉगिन", signUp: "साइन अप",
     logout: "लॉग आउट", myProfile: "मेरी प्रोफ़ाइल",
     legal: "कानूनी व नियम", pointsRules: "पॉइंट नियम",
@@ -6774,7 +6774,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   ta: {
 
     rankingTitle: "உலக அரசியல்வாதிகளின் நற்பெயர் தரவரிசை",
-    searchPlaceholder: "பெயரால் தேடுக, எந்த மொழியிலும்…",
+    searchPlaceholder: "பெயரால் தேடுக, 36 மொழிகளில்…",
     language: "மொழி", login: "உள்நுழை", signUp: "பதிவு",
     logout: "வெளியேறு", myProfile: "என் சுயவிவரம்",
     legal: "சட்டம் & விதிகள்", pointsRules: "புள்ளி விதிகள்",
@@ -7162,7 +7162,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   vi: {
 
     rankingTitle: "Bảng xếp hạng danh tiếng chính trị gia toàn cầu",
-    searchPlaceholder: "Tìm theo tên, bằng bất kỳ ngôn ngữ nào…",
+    searchPlaceholder: "Tìm theo tên, bằng 36 ngôn ngữ…",
     language: "Ngôn ngữ", login: "Đăng nhập", signUp: "Đăng ký",
     logout: "Đăng xuất", myProfile: "Hồ sơ của tôi",
     legal: "Điều khoản & Quy tắc", pointsRules: "Quy tắc điểm",
@@ -7549,7 +7549,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   },
   th: {
     rankingTitle: "อันดับชื่อเสียงนักการเมืองทั่วโลก",
-    searchPlaceholder: "ค้นหาตามชื่อ ในภาษาใดก็ได้…",
+    searchPlaceholder: "ค้นหาตามชื่อ ใน 36 ภาษา…",
     language: "ภาษา",
     login: "เข้าสู่ระบบ",
     signUp: "สมัครสมาชิก",
@@ -7963,7 +7963,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   },
   id: {
     rankingTitle: "Peringkat Reputasi Politisi Global",
-    searchPlaceholder: "Cari berdasarkan nama, dalam bahasa apa pun…",
+    searchPlaceholder: "Cari berdasarkan nama, dalam 36 bahasa…",
     language: "Bahasa",
     login: "Masuk",
     signUp: "Daftar",
@@ -8377,7 +8377,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   },
   tr: {
     rankingTitle: "Küresel Siyasetçiler İtibar Sıralaması",
-    searchPlaceholder: "İsimle arayın, herhangi bir dilde…",
+    searchPlaceholder: "İsimle arayın, 36 dilde…",
     language: "Dil",
     login: "Giriş yap",
     signUp: "Kayıt ol",
@@ -8791,7 +8791,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   },
   fil: {
     rankingTitle: "Pandaigdigang Ranggo ng Reputasyon ng mga Pulitiko",
-    searchPlaceholder: "Maghanap ayon sa pangalan, sa anumang wika…",
+    searchPlaceholder: "Maghanap ayon sa pangalan, sa 36 na wika…",
     language: "Wika",
     login: "Mag-log in",
     signUp: "Mag-sign up",
@@ -9205,7 +9205,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   },
   pl: {
     rankingTitle: "Globalny ranking reputacji polityków",
-    searchPlaceholder: "Szukaj po nazwisku, w dowolnym języku…",
+    searchPlaceholder: "Szukaj po nazwisku, w 36 językach…",
     language: "Język",
     login: "Zaloguj się",
     signUp: "Zarejestruj się",
@@ -9619,7 +9619,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   },
   nl: {
     rankingTitle: "Wereldwijde reputatieranglijst van politici",
-    searchPlaceholder: "Zoek op naam, in elke taal…",
+    searchPlaceholder: "Zoek op naam, in 36 talen…",
     language: "Taal",
     login: "Inloggen",
     signUp: "Aanmelden",
@@ -10033,7 +10033,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   },
   el: {
     rankingTitle: "Παγκόσμια Κατάταξη Φήμης Πολιτικών",
-    searchPlaceholder: "Αναζήτηση με όνομα, σε οποιαδήποτε γλώσσα…",
+    searchPlaceholder: "Αναζήτηση με όνομα, σε 36 γλώσσες…",
     language: "Γλώσσα",
     login: "Σύνδεση",
     signUp: "Εγγραφή",
@@ -10447,7 +10447,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   },
   ro: {
     rankingTitle: "Clasamentul global al reputației politicienilor",
-    searchPlaceholder: "Caută după nume, în orice limbă…",
+    searchPlaceholder: "Caută după nume, în 36 de limbi…",
     language: "Limbă",
     login: "Autentificare",
     signUp: "Înregistrare",
@@ -10861,7 +10861,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   },
   cs: {
     rankingTitle: "Globální žebříček pověsti politiků",
-    searchPlaceholder: "Hledat podle jména, v jakémkoli jazyce…",
+    searchPlaceholder: "Hledat podle jména, ve 36 jazycích…",
     language: "Jazyk",
     login: "Přihlásit se",
     signUp: "Registrovat se",
@@ -11275,7 +11275,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   },
   hu: {
     rankingTitle: "Globális politikusok reputációs rangsora",
-    searchPlaceholder: "Keresés név alapján, bármilyen nyelven…",
+    searchPlaceholder: "Keresés név alapján, 36 nyelven…",
     language: "Nyelv",
     login: "Bejelentkezés",
     signUp: "Regisztráció",
@@ -11689,7 +11689,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   },
   sv: {
     rankingTitle: "Global rankning av politikers anseende",
-    searchPlaceholder: "Sök efter namn, på valfritt språk…",
+    searchPlaceholder: "Sök efter namn, på 36 språk…",
     language: "Språk",
     login: "Logga in",
     signUp: "Registrera dig",
@@ -12103,7 +12103,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   },
   no: {
     rankingTitle: "Global rangering over politikeres omdømme",
-    searchPlaceholder: "Søk etter navn, på alle språk…",
+    searchPlaceholder: "Søk etter navn, på 36 språk…",
     language: "Språk",
     login: "Logg inn",
     signUp: "Registrer deg",
@@ -12517,7 +12517,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   },
   da: {
     rankingTitle: "Globalt rangliste over politikeres omdømme",
-    searchPlaceholder: "Søg på navn, på alle sprog…",
+    searchPlaceholder: "Søg på navn, på 36 sprog…",
     language: "Sprog",
     login: "Log ind",
     signUp: "Tilmeld dig",
@@ -12931,7 +12931,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   },
   fi: {
     rankingTitle: "Maailmanlaajuinen poliitikkojen mainejärjestys",
-    searchPlaceholder: "Hae nimellä, millä tahansa kielellä…",
+    searchPlaceholder: "Hae nimellä, 36 kielellä…",
     language: "Kieli",
     login: "Kirjaudu sisään",
     signUp: "Rekisteröidy",
@@ -13345,7 +13345,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   },
   bn: {
     rankingTitle: "বিশ্বব্যাপী রাজনীতিবিদদের খ্যাতি র‍্যাঙ্কিং",
-    searchPlaceholder: "নাম দিয়ে খুঁজুন, যেকোনো ভাষায়…",
+    searchPlaceholder: "নাম দিয়ে খুঁজুন, 36টি ভাষায়…",
     language: "ভাষা",
     login: "লগইন",
     signUp: "সাইন আপ",
@@ -13759,7 +13759,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   },
   ur: {
     rankingTitle: "عالمی سیاست دانوں کی ساکھ کی درجہ بندی",
-    searchPlaceholder: "نام سے تلاش کریں، کسی بھی زبان میں…",
+    searchPlaceholder: "نام سے تلاش کریں، 36 زبانوں میں…",
     language: "زبان",
     login: "لاگ ان",
     signUp: "سائن اپ",
@@ -14173,7 +14173,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   },
   ms: {
     rankingTitle: "Penarafan Reputasi Ahli Politik Global",
-    searchPlaceholder: "Cari mengikut nama, dalam apa-apa bahasa…",
+    searchPlaceholder: "Cari mengikut nama, dalam 36 bahasa…",
     language: "Bahasa",
     login: "Log masuk",
     signUp: "Daftar",
@@ -14587,7 +14587,7 @@ const OVERRIDES: Record<LangCode, Partial<Dict>> = {
   },
   mn: {
     rankingTitle: "Дэлхийн улс төрчдийн нэр хүндийн жагсаалт",
-    searchPlaceholder: "Нэрээр хайх, ямар ч хэлээр…",
+    searchPlaceholder: "Нэрээр хайх, 36 хэлээр…",
     language: "Хэл",
     login: "Нэвтрэх",
     signUp: "Бүртгүүлэх",
