@@ -117,13 +117,10 @@ export default function Header() {
           </div>
 
           <Link href="/legal" className="ow-nav-desktop" style={{ fontSize: 14, color: "#10233f", textDecoration: "none", padding: "8px 6px" }}>{t("legal")}</Link>
-          <button
-            className="ow-nav-desktop"
-            onClick={() => window.dispatchEvent(new CustomEvent("ow:open-help"))}
-            style={{ fontSize: 14, color: "#10233f", background: "none", border: "none", cursor: "pointer", padding: "8px 6px", fontFamily: "inherit" }}
-          >
-            {t("pointsRules")}
-          </button>
+          {/* Popup temporarily disabled (Li, 2026-12-10): Points Rules
+              goes straight to the full /points page instead of
+              opening the popup. */}
+          <Link href="/points" className="ow-nav-desktop" style={{ fontSize: 14, color: "#10233f", textDecoration: "none", padding: "8px 6px" }}>{t("pointsRules")}</Link>
           <Link href="/submit" className="ow-nav-desktop" style={{ padding: "8px 14px", borderRadius: 8, background: "#111827", color: "#fff", textDecoration: "none", fontSize: 14, fontWeight: 600 }}>+ {t("submitFigure")}</Link>
           {/* Owner-only admin backend (Li, 2026-12-07): the header shows
               it only to the site owner; the page itself enforces it too. */}
@@ -160,12 +157,10 @@ export default function Header() {
       {menuOpen && (
         <nav style={{ borderTop: "1px solid #e5e7eb", padding: "8px 16px", display: "flex", flexDirection: "column", gap: 4, background: "#fff" }}>
           <Link href="/legal" onClick={() => setMenuOpen(false)} style={{ padding: "10px 4px", textDecoration: "none", color: "#10233f" }}>{t("legal")}</Link>
-          <button
-            onClick={() => { setMenuOpen(false); window.dispatchEvent(new CustomEvent("ow:open-help")); }}
-            style={{ padding: "10px 4px", background: "none", border: "none", cursor: "pointer", color: "#10233f", textAlign: "left", fontSize: 16, fontFamily: "inherit" }}
-          >
-            {t("pointsRules")}
-          </button>
+          {/* Popup temporarily disabled (Li, 2026-12-10): Points Rules
+              goes straight to the full /points page instead of
+              opening the popup. */}
+          <Link href="/points" onClick={() => setMenuOpen(false)} style={{ padding: "10px 4px", textDecoration: "none", color: "#10233f" }}>{t("pointsRules")}</Link>
           <Link href="/submit" onClick={() => setMenuOpen(false)} style={{ padding: "10px 4px", textDecoration: "none", color: "#10233f" }}>+ {t("submitFigure")}</Link>
           {user?.isOwner && (
             <Link href="/admin" onClick={() => setMenuOpen(false)} style={{ padding: "10px 4px", textDecoration: "none", color: "#10233f" }}>{t("admin")}</Link>

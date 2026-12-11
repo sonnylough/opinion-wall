@@ -18,10 +18,19 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
 
+// Temporarily disabled (Li, 2026-12-10 19:30: "暂时disable").
+// Flip back to false to re-enable the popup. While disabled the
+// component renders nothing and ignores the "ow:open-help" event,
+// so the homepage never pops it and Points Rules goes straight to
+// /points (see Header).
+const POPUP_DISABLED = true;
+
 export default function HelpPopup() {
   const { t, user, authReady } = useApp();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+
+  if (POPUP_DISABLED) return null;
 
   useEffect(() => {
     const reopen = () => setOpen(true);
