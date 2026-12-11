@@ -122,7 +122,7 @@ export function DirectFlagImg({ src, alt }: { src: string; alt: string }) {
 // light uniform teal-green mask, like a faded wash — "淡淡的一层
 // 青绿色的类似褪色的遮罩". No bottom light, no dark top, no heavy
 // dimming; the face stays fully visible.) The wash alpha scales
-// continuously with cyan (no thresholds): 0 at 50% positive, 0.20
+// continuously with cyan (no thresholds): 0 at 50% positive, 0.30
 // at 0% positive. The old cyan cone + top-dark horror look (Li,
 // 2026-12-06) was removed the same day. Leaders WITH a real
 // underlight photo still cross-fade to it (the photo itself is the
@@ -220,7 +220,9 @@ function StageLight({ posShare, totalVotes }: { posShare?: number; totalVotes?: 
   const hc = (0.2 + 0.6 * gold).toFixed(2);
   const hm = (0.08 + 0.3 * gold).toFixed(2);
   // Teal-green wash (Li, 2026-12-10 18:44): a light uniform mask,
-  // alpha 0 at 50% positive rising to 0.20 at 0% positive.
+  // alpha 0 at 50% positive rising to 0.30 at 0% positive.
+  // (0.20 was too faint to see — raised to 0.30, 2026-12-10 18:50,
+  // so the tint is light but clearly visible.)
   return (
     <>
       {/* White default spotlight — always on. */}
@@ -279,7 +281,7 @@ function StageLight({ posShare, totalVotes }: { posShare?: number; totalVotes?: 
           style={{
             position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
             transition: "opacity 0.7s",
-            background: `rgba(46, 139, 132, ${(0.20 * cyan).toFixed(2)})`,
+            background: `rgba(46, 139, 132, ${(0.30 * cyan).toFixed(2)})`,
           }}
         />
       )}
