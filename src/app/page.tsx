@@ -20,6 +20,7 @@ import { CONTINENTS, CONTINENT_ZH } from "@/lib/i18n";
 import { LeaderPhoto, FlagImg } from "@/components/Avatar";
 import LeaderName from "@/components/LeaderName";
 import StanceIcon from "@/components/StanceIcon";
+import PkBanner from "@/components/PkBanner";
 import { taiwanBlackoutNow, isTaiwanLeader } from "@/lib/blackout";
 
 const PAGE = 20;
@@ -444,6 +445,10 @@ export default function HomePage() {
         aria-label="Search"
         style={{ display: "block", width: "100%", boxSizing: "border-box", padding: "12px 16px", borderRadius: 999, border: "1px solid #d1d5db", fontSize: 15, background: "#fff" }}
       />
+
+      {/* Weekly PK (Li, 2026-12-10): one compact strip linking to the
+          live PK; renders nothing when no event is live/upcoming. */}
+      <PkBanner />
 
       <h1 ref={titleRef} className="ow-title" style={{ fontSize: titlePx }}>{titleText}</h1>
 

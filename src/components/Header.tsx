@@ -117,6 +117,8 @@ export default function Header() {
           </div>
 
           <Link href="/legal" className="ow-nav-desktop" style={{ fontSize: 14, color: "#10233f", textDecoration: "none", padding: "8px 6px" }}>{t("legal")}</Link>
+          {/* Weekly PK Events (Li, 2026-12-10): one head-to-head PK per week. */}
+          <Link href="/events" className="ow-nav-desktop" style={{ fontSize: 14, color: "#10233f", textDecoration: "none", padding: "8px 6px" }}>{t("events")}</Link>
           {/* Popup temporarily disabled (Li, 2026-12-10): Points Rules
               goes straight to the full /points page instead of
               opening the popup. */}
@@ -157,6 +159,7 @@ export default function Header() {
       {menuOpen && (
         <nav style={{ borderTop: "1px solid #e5e7eb", padding: "8px 16px", display: "flex", flexDirection: "column", gap: 4, background: "#fff" }}>
           <Link href="/legal" onClick={() => setMenuOpen(false)} style={{ padding: "10px 4px", textDecoration: "none", color: "#10233f" }}>{t("legal")}</Link>
+          <Link href="/events" onClick={() => setMenuOpen(false)} style={{ padding: "10px 4px", textDecoration: "none", color: "#10233f" }}>{t("events")}</Link>
           {/* Popup temporarily disabled (Li, 2026-12-10): Points Rules
               goes straight to the full /points page instead of
               opening the popup. */}

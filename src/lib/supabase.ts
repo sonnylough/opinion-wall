@@ -260,6 +260,75 @@ export function voteTag(tagId: string, deviceHash: string) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Weekly PK Events (Li, 2026-12-10). One PK per week: users vote for ONE
+// of the two leaders (one vote per device per event) and comment on the
+// matchup. Event metadata lives in src/data/pk-events.ts (static);
+// votes + comments live in pk_votes / pk_comments (migration 0024).
+// Writes go through SECURITY DEFINER RPCs (same pattern as post_reason
+// / toggle_endorsement); reads are direct anon SELECTs under RLS.
+// When migration 0024 has not been run yet, these calls fail honestly
+// and the PK UI degrades to showing the matchup + leader ratings.
+// ---------------------------------------------------------------------------
+
+export type PkVoteCounts = { leaderA: number; leaderB: number; total: number };
+
+/** Cast a PK vote. One vote per device per event (unique index). */
+export function castPkVote(eventSlug: string, leaderSlug: string, deviceHash: string) {
+  return callRpc<{ ok?: boolean; already_voted?: boolean; error?: string }>("cast_pk_vote", {
+    p_event_slug: eventSlug,
+    p_leader_slug: leaderSlug,
+    p_device_hash: deviceHash,
+  });
+}
+
+/** Post a comment on a PK matchup. Side (leader_slug) is optional. */
+export function postPkComment(args: {
+  eventSlug: string;
+  leaderSlug?: string | null;
+  text: string;
+  originalLang: string;
+  deviceHash: string;
+  collapseLabel?: string | null;
+}) {
+  return callRpc<{ id?: string; collapsed?: boolean; error?: string }>("post_pk_comment", {
+    p_event_slug: args.eventSlug,
+    p_leader_slug: args.leaderSlug ?? null,
+    p_text: args.text,
+    p_original_lang: args.originalLang,
+    p_device_hash: args.deviceHash,
+    p_collapse_label: args.collapseLabel ?? null,
+  });
+}
+
+/** Delete your own PK comment (device must match the author). */
+export function deletePkComment(commentId: string, deviceHash: string) {
+  return callRpc<{ ok?: boolean; error?: string }>("delete_pk_comment", {
+    p_comment_id: commentId,
+    p_device_hash: deviceHash,
+  });
+}
+
+export type PkCommentRow = {
+  id: string;
+  event_slug: string;
+  leader_slug: string | null;
+  account_id: string | null;
+  device_hash: string | null;
+  text: string;
+  original_lang: string;
+  collapsed: boolean;
+  collapse_label: string | null;
+  created_at: string;
+};
+
+export type PkVoteRow = {
+  event_slug: string;
+  leader_slug: string;
+  device_hash: string | null;
+  account_id: string | null;
+};
+
 /** Nominate a figure (name / Wikipedia link / Wikidata QID). */
 export function submitNomination(args: {
   name: string;
