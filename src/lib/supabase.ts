@@ -737,7 +737,12 @@ const isMostlyChinese = (text: string): boolean => {
   const total = text.replace(/\s/g, "").length;
   return total > 0 && cjk / total > 0.3;
 };
-const isChineseTarget = (code: string) => code === "zh-CN" || code === "zh-TW";
+// Targets whose script legitimately uses CJK/kanji characters, so the
+// isMostlyChinese cache-poison guard must NOT apply (Li, 2026-12-11):
+// Japanese translations contain kanji and are kanji-heavy from a Chinese
+// source — without this, valid cached Japanese was treated as poisoned.
+const isKanjiScriptTarget = (code: string) =>
+  code === "zh-CN" || code === "zh-TW" || code === "ja";
 const isWrongScriptName = (text: string, lang: string): boolean => {
   const hangul = (text.match(/[\uac00-\ud7af]/g) || []).length;
   const kana = (text.match(/[\u3040-\u30ff]/g) || []).length;
@@ -761,7 +766,7 @@ export async function translateReason(
     .eq("target_id", reasonId)
     .eq("lang", lang)
     .maybeSingle();
-  if (cached?.text && !( !isChineseTarget(lang) && isMostlyChinese(cached.text) )) return { ok: true, data: { text: cached.text } };
+  if (cached?.text && !( !isKanjiScriptTarget(lang) && isMostlyChinese(cached.text) )) return { ok: true, data: { text: cached.text } };
   // 2) Otherwise ask the translate Edge Function. It needs a translation
   //    service key (see supabase/functions/translate). When the function
   //    is not deployed or no key is configured, this fails honestly and
@@ -803,7 +808,7 @@ export async function translateRole(
     .eq("target_id", targetId)
     .eq("lang", lang)
     .maybeSingle();
-  if (cached?.text && !( !isChineseTarget(lang) && isMostlyChinese(cached.text) )) return { ok: true, data: { text: cached.text } };
+  if (cached?.text && !( !isKanjiScriptTarget(lang) && isMostlyChinese(cached.text) )) return { ok: true, data: { text: cached.text } };
   // 2) Otherwise ask the translate Edge Function.
   const { data, error } = await client.functions.invoke("translate", {
     body: { target_type: "role", target_id: targetId, lang, text, source_lang: sourceLang },
@@ -881,7 +886,7 @@ export async function translateTag(
     .eq("target_id", targetId)
     .eq("lang", lang)
     .maybeSingle();
-  if (cached?.text && !( !isChineseTarget(lang) && isMostlyChinese(cached.text) )) return { ok: true, data: { text: cached.text } };
+  if (cached?.text && !( !isKanjiScriptTarget(lang) && isMostlyChinese(cached.text) )) return { ok: true, data: { text: cached.text } };
   // 2) Otherwise ask the translate Edge Function.
   const { data, error } = await client.functions.invoke("translate", {
     body: { target_type: "tag", target_id: targetId, lang, text, source_lang: sourceLang },

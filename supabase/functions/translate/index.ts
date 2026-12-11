@@ -97,7 +97,14 @@ const isMostlyChinese = (text: string): boolean => {
   const total = text.replace(/\s/g, "").length;
   return total > 0 && cjk / total > 0.3;
 };
-const isChineseTarget = (code: string) => code === "zh-CN" || code === "zh-TW";
+// Targets whose script legitimately uses CJK/kanji characters, so the
+// isMostlyChinese echo guard must NOT apply to them (Li, 2026-12-11):
+// Japanese translations contain kanji, and a Chinese source translated
+// into Japanese is kanji-heavy — the guard was rejecting valid Japanese
+// as "came back in the source language". A pure echo is still caught by
+// the exact-match check below.
+const isKanjiScriptTarget = (code: string) =>
+  code === "zh-CN" || code === "zh-TW" || code === "ja";
 // True when a name transliteration came back in the wrong script (Li,
 // 2026-12-08): the AI defaults to Korean Hangul for Chinese names even
 // when asked for Hindi/Arabic/Persian/Russian. A correct transliteration
@@ -142,7 +149,7 @@ Deno.serve(async (req) => {
       .eq("lang", lang)
       .maybeSingle();
     if (cached?.text) {
-      if (!isChineseTarget(lang) && isMostlyChinese(cached.text)) {
+      if (!isKanjiScriptTarget(lang) && isMostlyChinese(cached.text)) {
         // Poisoned cache row — fall through to re-translate.
       } else if (target_type === "name" && isWrongScriptName(cached.text, lang)) {
         // Poisoned name row (e.g. Korean cached for Hindi) — re-transliterate.
@@ -216,7 +223,7 @@ Deno.serve(async (req) => {
     // attempt deterministic, so retrying the same prompt would not help.
     const badOutput = (t: string, src: string) =>
       (t === src && sourceLang !== lang) ||
-      (!isChineseTarget(lang) && isMostlyChinese(t));
+      (!isKanjiScriptTarget(lang) && isMostlyChinese(t));
     if (badOutput(outText, sourceText)) {
       const retryPrompt =
         `${systemPrompt} You MUST write the translation in ${langName(lang)} using the ${langName(lang)} script and alphabet. Do NOT write in Chinese characters. Do NOT return the original text.`;
@@ -262,7 +269,7 @@ Deno.serve(async (req) => {
     if (outText === sourceText && sourceLang !== lang) {
       return json({ error: "Translation came back unchanged." }, 502);
     }
-    if (!isChineseTarget(lang) && isMostlyChinese(outText)) {
+    if (!isKanjiScriptTarget(lang) && isMostlyChinese(outText)) {
       return json({ error: "Translation came back in the source language." }, 502);
     }
     if (target_type === "name" && isWrongScriptName(outText, lang)) {
