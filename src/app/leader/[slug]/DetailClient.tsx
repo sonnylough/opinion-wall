@@ -642,6 +642,16 @@ export default function DetailClient({ leader }: { leader: Leader }) {
         {/* LEFT column: photo, identity, radar, tags */}
         <div style={{ flex: "0 1 300px", minWidth: 260, maxWidth: "100%" }}>
           <LeaderPhoto slug={leader.slug} name={leader.nameEn} nameZh={leader.nameZh} lang={lang} photoFile={displayPhotoFile} underlightUrl={dbPhoto?.underlightUrl ?? null} grade={grade} posShare={share} totalVotes={total} hideRating={ratingHidden} imgWidth={960} contributeTip={t("contributePortraitTip")} onContribute={() => router.push(`/upload-portrait?leader=${leader.slug}`)} />
+          {/* Portrait lighting note (Li, 2026-12-10 16:54): short
+              professional caption directly under the detail photo —
+              the lighting changes with the rating. Only when a photo
+              exists; the full disclaimer stays at the bottom of the
+              page. */}
+          {displayPhotoFile && (
+            <p style={{ fontSize: 12, color: "#9ca3af", margin: "8px 0 0", lineHeight: 1.6 }}>
+              {t("portraitLightingNote")}
+            </p>
+          )}
           {showDbPhoto && dbPhoto!.photoContributor && (
             <p style={{ fontSize: 13, color: "#6b7280", margin: "8px 0 0" }}>
               {(dbPhoto!.photoLicense === "AI-generated" ? t("aiPortraitBy") : t("portraitBy")).replace("{name}", dbPhoto!.photoContributor)}

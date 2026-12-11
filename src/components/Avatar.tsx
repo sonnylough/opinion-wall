@@ -556,14 +556,19 @@ export function LeaderPhoto({
         </>
       ) : src && !failed ? (
         <>
-          {/* Solid dark base (Li, 2026-12-10 14:01): the normal layer
-              fades below the 50% baseline, so without a pair there
-              must be an opaque dark base under it — otherwise the
-              initials letter would show through. Rendered only once
-              the photo has loaded, so the initials still serve as the
-              loading/failure placeholder. */}
+          {/* TEMPORARY F-like teal base (Li, 2026-12-10 16:53): until
+              underlight photos are uploaded, leaders WITHOUT a pair
+              get a dark-teal base close to the F-grade look (bottom-
+              centre glow, #176b7c -> #0a3641 -> #04141b) instead of
+              the plain black base (Li, 2026-12-10 14:01). The base
+              only shows through when the normal layer fades below
+              the 50% baseline, so the bright side is unchanged.
+              REVERT to background "#000" once real underlight photos
+              exist for these leaders. Rendered only once the photo
+              has loaded, so the initials still serve as the loading/
+              failure placeholder. */}
           {photoLoaded && (
-            <span aria-hidden style={{ position: "absolute", inset: 0, background: "#000" }} />
+            <span aria-hidden style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse 90% 70% at 50% 100%, #176b7c 0%, #0a3641 55%, #04141b 100%)" }} />
           )}
           <img
             key={attempt}
