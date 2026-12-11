@@ -610,7 +610,7 @@ const WORLD1: Row[] = [
   ["to-lam", "Tô Lâm", "苏林", "VN", "Vietnam", "越南", "Asia", "General Secretary of Vietnam", "越南共产党总书记", 15, 12, "Tô_Lâm_20260519_(cropped).jpg"],
   ["anutin-charnvirakul", "Anutin Charnvirakul", "阿努廷·查恩维拉库尔", "TH", "Thailand", "泰国", "Asia", "Prime Minister of Thailand", "泰国总理", 11, 13, "Anutin_Charnvirakul_September_2026_(cropped).jpg"],
   ["recep-tayyip-erdogan", "Recep Tayyip Erdoğan", "雷杰普·塔伊普·埃尔多安", "TR", "Turkey", "土耳其", "Asia", "President of Turkey", "土耳其总统", 36, 41, "Turkish_President_Recep_Tayyip_Erdoğan_in_January_2024_(cropped).jpg"],
-  ["benjamin-netanyahu", "Benjamin Netanyahu", "本雅明·内塔尼亚胡", "IL", "Israel", "以色列", "Asia", "Prime Minister of Israel", "以色列总理", 24, 47, "Benjamin_Netanyahu,_February_2023_(cropped)(b).jpg"],
+  ["benjamin-netanyahu", "Benjamin Netanyahu", "本雅明·内塔尼亚胡", "IL", "Israel", "以色列", "Asia", "Leader of the Opposition", "以色列反对党领袖", 24, 47, "Benjamin_Netanyahu,_February_2023_(cropped)(b).jpg"],
   ["isaac-herzog", "Isaac Herzog", "伊萨克·赫尔佐格", "IL", "Israel", "以色列", "Asia", "President of Israel", "以色列总统", 14, 11, "Isaac_Herzog,_July_2021_(D1233-049).JPG"],
   ["mohammed-bin-salman", "Mohammed bin Salman", "穆罕默德·本·萨勒曼", "SA", "Saudi Arabia", "沙特阿拉伯", "Asia", "Crown Prince of Saudi Arabia", "沙特阿拉伯王储", 28, 25, "الصورة_الرسمية_للأمير_محمد_بن_سلمان_بن_عبدالعزيز_آل_سعود_(مقصوصة).jpg"],
   ["mohamed-bin-zayed", "Mohamed bin Zayed", "穆罕默德·本·扎耶德", "AE", "United Arab Emirates", "阿联酋", "Asia", "President of the UAE", "阿联酋总统", 19, 12, "Mohamed_bin_Zayed_Al_Nahyan_-_2024_(cropped).jpg"],
