@@ -50,7 +50,7 @@ export default function PkPage({ params }: { params: { slug: string } }) {
   const ev = getPkEvent(params.slug);
   if (!ev) {
     return (
-      <div style={{ maxWidth: 1000, margin: "0 auto", padding: "24px 16px" }}>
+      <div style={{ maxWidth: 1600, margin: "0 auto", padding: "24px 16px" }}>
         <h1 style={{ fontSize: 24, fontWeight: 800, color: "#10233f" }}>PK not found</h1>
         <p style={{ color: "#6b7280" }}>
           This PK event does not exist yet. See the current and past events on the{" "}

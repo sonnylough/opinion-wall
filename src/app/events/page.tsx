@@ -117,7 +117,7 @@ export default function EventsPage() {
   const { t } = useApp();
   const events = pkEventsNewestFirst();
   return (
-    <div style={{ maxWidth: 1000, margin: "0 auto", padding: "16px 16px 24px" }}>
+    <div style={{ maxWidth: 1600, margin: "0 auto", padding: "16px 16px 24px" }}>
       <div style={{ fontSize: 13, color: "#6b7280", marginBottom: 8 }}>
         <Link href="/" style={{ color: "#6b7280", textDecoration: "none" }}>{t("home")}</Link>
         {" > "}
