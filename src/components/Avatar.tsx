@@ -139,7 +139,7 @@ function lightLean(posShare?: number, totalVotes?: number): number {
   return Math.min(1, Math.max(-1, ((posShare ?? 50) - 50) / 50));
 }
 
-function lightFilterFor(posShare?: number, totalVotes?: number): string | undefined {
+function lightFilterFor(posShare?: number, totalVotes?: number, strength = 1): string | undefined {
   const lean = lightLean(posShare, totalVotes);
   if (lean > 0) {
     // Gold is a halo now (Li, 2026-12-10 14:21), not an overall
@@ -152,7 +152,9 @@ function lightFilterFor(posShare?: number, totalVotes?: number): string | undefi
     // Horror underlight at full negative (Li, 2026-12-06 21:56: "营造出
     // 恐怖的氛围"): harsher contrast, darker and colder than the old
     // 1.3 / 0.85 / 0.5 — the face goes pale, hard and ghostly.
-    return `contrast(${(1 + 0.45 * c).toFixed(2)}) brightness(${(1 - 0.22 * c).toFixed(2)}) saturate(${(1 - 0.65 * c).toFixed(2)})`;
+    // (Li, 2026-12-10 19:26: no-pair filter halved again — strength
+    // 0.5 scales every deviation from natural by half.)
+    return `contrast(${(1 + 0.45 * c * strength).toFixed(2)}) brightness(${(1 - 0.22 * c * strength).toFixed(2)}) saturate(${(1 - 0.65 * c * strength).toFixed(2)})`;
   }
   return undefined;
 }
@@ -580,7 +582,7 @@ export function LeaderPhoto({
             decoding="async"
             onError={handlePhotoError}
             onLoad={() => setPhotoLoaded(true)}
-            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(effPosShare, effTotalVotes), opacity: photoLoaded ? Math.max(0.3, normalOpacity) : 1, transition: "filter 0.7s, opacity 0.7s" }}
+            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", display: "block", filter: lightFilterFor(effPosShare, effTotalVotes, 0.5), opacity: photoLoaded ? Math.max(0.3, normalOpacity) : 1, transition: "filter 0.7s, opacity 0.7s" }}
           />
         </>
       ) : null}
@@ -593,7 +595,9 @@ export function LeaderPhoto({
           aria-hidden
           style={{
             position: "absolute", inset: 0, pointerEvents: "none",
-            background: `linear-gradient(to top, rgba(34, 211, 238, ${(0.32 * coldWash).toFixed(2)}) 0%, rgba(59, 130, 246, ${(0.18 * coldWash).toFixed(2)}) 100%)`,
+            // (Li, 2026-12-10 19:26: no-pair wash halved again — pair
+            // leaders keep the full wash, no-pair leaders get half.)
+            background: `linear-gradient(to top, rgba(34, 211, 238, ${(0.32 * coldWash * (effectivePair ? 1 : 0.5)).toFixed(2)}) 0%, rgba(59, 130, 246, ${(0.18 * coldWash * (effectivePair ? 1 : 0.5)).toFixed(2)}) 100%)`,
           }}
         />
       )}
