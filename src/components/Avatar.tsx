@@ -241,10 +241,12 @@ function StageLight({ posShare, totalVotes, hideCyan }: { posShare?: number; tot
   // scaling (with cyan instead of gold), screen blend — only the
   // colour is teal-green (teal-300 core, teal-400 mid) instead of
   // gold. Grows bigger and brighter as the share approaches 0%.
+  // (Li, 2026-12-10 19:08: mask too strong — alphas HALVED from
+  // the gold mirror values, so F grade is 0.40 core / 0.19 mid.)
   const tw = (40 + 55 * cyan).toFixed(0);
   const th = (30 + 40 * cyan).toFixed(0);
-  const tc = (0.2 + 0.6 * cyan).toFixed(2);
-  const tm = (0.08 + 0.3 * cyan).toFixed(2);
+  const tc = (0.1 + 0.3 * cyan).toFixed(2);
+  const tm = (0.04 + 0.15 * cyan).toFixed(2);
   return (
     <>
       {/* White default spotlight — always on. */}
