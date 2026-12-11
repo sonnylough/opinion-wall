@@ -117,18 +117,16 @@ export function DirectFlagImg({ src, alt }: { src: string; alt: string }) {
 // glowing gold with scattered gold/red/white confetti; "照片正面的结果
 // 应该是这样的"). This REPLACES the old faint shimmer ("泛着金光, 不要
 // 太明显", 2026-12-06 19:22) — the positive side is now bold, not subtle.
-// cyan = max(0, −lean) — the lower the share, the stronger the cold
-// cyan underlight (strong and dramatic, the reference image's effect).
-// At full negative (Li, 2026-12-06 21:55: "光的范围还要扩大, 一直照到
-// 他脸上, 然后上面变暗") the cyan cone GROWS with the cyan strength —
-// wider, taller, its centre rising so the light washes the whole face —
-// and a top-dark shade fades in above it. Geometry interpolates
-// continuously with cyan (no thresholds): at cyan 0 the cone is the
-// narrow 65%×42% @ 105% chin light; at cyan 1 it is 100%×85% @ 70%,
-// covering the face, with the top darkened to ~0.7 for a horror
-// atmosphere (Li, 2026-12-06 21:56: "营造出恐怖的氛围").
-// (v2/v2.1 tried a low concentrated underlight + eye band instead;
-// Li 2026-12-06 22:17 judged this v1 wash "明显更好" — reverted.)
+// cyan = max(0, −lean) — the lower the share, the stronger the
+// teal-green halo. (Li, 2026-12-10 18:58: put the teal-green light
+// source on the face via algorithm, SAME position as the S-grade
+// gold halo, different color only.) The teal halo mirrors the gold
+// halo exactly — same centre (50% / 15% from the top), same ellipse
+// and alpha scaling, screen blend — only the colour is teal-green
+// instead of gold. Geometry interpolates continuously with cyan
+// (no thresholds). The old bottom cyan cone + top-dark horror look
+// (Li, 2026-12-06) was removed the same day: the light now comes
+// from the top, like the S grade, not from below the chin.
 // A soft white default spotlight is always on, so every portrait is lit
 // and the homepage stays dramatic; the gold/cyan tints fade in smoothly
 // on top of it. 0 votes → share 50 → neutral white only. 0.7s
@@ -221,7 +219,7 @@ const CONFETTI: { x: number; y: number; s: number; color: string; o: number }[] 
   { x: 95, y: 68, s: 1.0, color: "#fbbf24", o: 0.8 },
 ];
 
-function StageLight({ posShare, totalVotes, hideCyan }: { posShare?: number; totalVotes?: number; hideCyan?: boolean }) {
+function StageLight({ posShare, totalVotes }: { posShare?: number; totalVotes?: number }) {
   const lean = lightLean(posShare, totalVotes);
   const gold = Math.max(0, lean);
   const cyan = Math.max(0, -lean);
@@ -234,19 +232,15 @@ function StageLight({ posShare, totalVotes, hideCyan }: { posShare?: number; tot
   const hh = (30 + 40 * gold).toFixed(0);
   const hc = (0.2 + 0.6 * gold).toFixed(2);
   const hm = (0.08 + 0.3 * gold).toFixed(2);
-  // Cyan cone: strong and dramatic; opacity grows as the share drops.
-  const cc = (0.3 + 0.6 * cyan).toFixed(2);
-  const cm = (0.1 + 0.25 * cyan).toFixed(2);
-  // Cyan cone geometry grows with the negative lean (Li, 2026-12-06):
-  // narrow chin light at cyan 0 → wide face-covering wash at cyan 1.
-  const cw = (65 + 35 * cyan).toFixed(0);
-  const ch = (42 + 43 * cyan).toFixed(0);
-  const cy = (105 - 35 * cyan).toFixed(0);
-  // Top-dark shade: fades in with the cyan strength, darkening the top
-  // of the portrait while the underlight climbs the face. At full
-  // negative it reaches 0.7 — the top goes properly dark for the
-  // horror atmosphere (Li, 2026-12-06 21:56).
-  const td = (0.7 * cyan).toFixed(2);
+  // Teal-green halo (Li, 2026-12-10 18:58): the negative mirror of
+  // the gold halo — SAME centre (50% / 15%), SAME ellipse and alpha
+  // scaling (with cyan instead of gold), screen blend — only the
+  // colour is teal-green (teal-300 core, teal-400 mid) instead of
+  // gold. Grows bigger and brighter as the share approaches 0%.
+  const tw = (40 + 55 * cyan).toFixed(0);
+  const th = (30 + 40 * cyan).toFixed(0);
+  const tc = (0.2 + 0.6 * cyan).toFixed(2);
+  const tm = (0.08 + 0.3 * cyan).toFixed(2);
   return (
     <>
       {/* White default spotlight — always on. */}
@@ -295,30 +289,17 @@ function StageLight({ posShare, totalVotes, hideCyan }: { posShare?: number; tot
           ))}
         </span>
       )}
-      {/* Cyan bottom cone — fades in as the share leans negative, and
-          grows to cover the face as the negative lean deepens.
-          Skipped when a real underlight photo exists: the photo
-          replaces the CSS cone (Li, 2026-12-07). */}
-      {cyan > 0 && !hideCyan && (
+      {/* Teal-green halo — the negative mirror of the gold halo
+          (Li, 2026-12-10 18:58): same position (50% / 15% from the
+          top), same growth with the lean, only teal-green instead
+          of gold. The light comes from the top, like the S grade. */}
+      {cyan > 0 && (
         <span
           aria-hidden
           style={{
             position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
             mixBlendMode: "screen", transition: "opacity 0.7s",
-            background: `radial-gradient(ellipse ${cw}% ${ch}% at 50% ${cy}%, rgba(165, 243, 252, ${cc}) 0%, rgba(34, 211, 238, ${cm}) 45%, transparent 75%)`,
-          }}
-        />
-      )}
-      {/* Top-dark shade — darkens the top of the portrait as the cyan
-          underlight climbs the face (full negative only). Also skipped
-          when a real underlight photo exists. */}
-      {cyan > 0 && !hideCyan && (
-        <span
-          aria-hidden
-          style={{
-            position: "absolute", inset: 0, pointerEvents: "none", zIndex: 1,
-            transition: "opacity 0.7s",
-            background: `linear-gradient(to bottom, rgba(8, 12, 28, ${td}) 0%, transparent 55%)`,
+            background: `radial-gradient(ellipse ${tw}% ${th}% at 50% 15%, rgba(94, 234, 212, ${tc}) 0%, rgba(45, 212, 191, ${tm}) 40%, transparent 70%)`,
           }}
         />
       )}
@@ -607,7 +588,7 @@ export function LeaderPhoto({
           }}
         />
       )}
-      <StageLight posShare={effPosShare} totalVotes={effTotalVotes} hideCyan={!!effectivePair} />
+      <StageLight posShare={effPosShare} totalVotes={effTotalVotes} />
       {grade && !hideRating && (
         <span
           style={{
