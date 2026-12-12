@@ -327,12 +327,13 @@ function StageLight({ posShare, totalVotes, hideCyan }: { posShare?: number; tot
   );
 }
 
-// Grade badge colors (Li, 2026-12-08): S gold, A+ silver, A copper —
-// all three bold, S also bigger; the rest are single flat colors:
-// B dark green, C light green, D gray, E light red, F dark red.
+// Grade badge colors (Li, 2026-12-08; D blue per Li, 2026-12-11):
+// S gold, A+ silver, A copper — all three bold, S also bigger;
+// the rest are single flat colors: B dark green, C light green,
+// D blue, E light red, F dark red.
 export const GRADE_COLOR: Record<string, string> = {
   S: "#d4af37", "A+": "#c0c0c0", A: "#cd7f32",
-  B: "#15803d", C: "#22c55e", D: "#9ca3af",
+  B: "#15803d", C: "#22c55e", D: "#3b82f6",
   E: "#f87171", F: "#dc2626", "?": "#9ca3af",
 };
 export function gradeBadgeSize(grade?: string): { size: number; fontSize: number; fontWeight: number } {
