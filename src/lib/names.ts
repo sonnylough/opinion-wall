@@ -76,3 +76,25 @@ export function fallbackDisplayName(id: string, lang: string): string {
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
   return combine(pool, h, Math.floor(h / pool.first.length));
 }
+
+/** Rough script detection for rows with no stored language (rebuttals),
+ * so a generated author name fits the language of the text — a Chinese
+ * post gets a Chinese name (Li, 2026-12-11). Latin text defaults to
+ * English names. */
+export function nameLangForText(text: string): string {
+  if (/[\u3040-\u30ff]/.test(text)) return "ja";
+  if (/[\uac00-\ud7a3]/.test(text)) return "ko";
+  if (/[\u4e00-\u9fff]/.test(text)) {
+    // Traditional-only characters → Traditional Chinese name pool.
+    return /[這裡們為麼國時會說來過還進遠運達選邊個點開關門問間陽陰階際陸]/.test(text) ? "zh-TW" : "zh-CN";
+  }
+  if (/[\u0400-\u04ff]/.test(text)) return "ru";
+  if (/[\u0600-\u06ff]/.test(text)) return "ar";
+  if (/[\u0590-\u05ff]/.test(text)) return "he";
+  if (/[\u0900-\u097f]/.test(text)) return "hi";
+  if (/[\u0b80-\u0bff]/.test(text)) return "ta";
+  if (/[\u0e00-\u0e7f]/.test(text)) return "th";
+  if (/[\u0980-\u09ff]/.test(text)) return "bn";
+  if (/[\u0370-\u03ff]/.test(text)) return "el";
+  return "en";
+}
