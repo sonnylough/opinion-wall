@@ -27,6 +27,7 @@ import type { Dict, LangCode } from "@/lib/i18n";
 import { gradeFromVotes, shareFromVotes, scoreFromVotes, type Leader } from "@/data/leaders";
 import { useApp, countryName } from "@/lib/store";
 import { getDeviceHash } from "@/lib/device";
+import { fallbackDisplayName } from "@/lib/names";
 import { taiwanBlackoutNow, isTaiwanLeader } from "@/lib/blackout";
 import { LeaderPhoto, FlagImg, GRADE_COLOR } from "@/components/Avatar";
 import LeaderName from "@/components/LeaderName";
@@ -474,7 +475,7 @@ export default function PkClient({ event }: { event: PkEvent }) {
               return (
                 <div key={c.id} style={{ border: "1px solid #e5e7eb", borderRadius: 10, padding: "10px 12px" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12, color: "#6b7280", marginBottom: 4 }}>
-                    <span style={{ fontWeight: 700, color: "#374151" }}>Anonymous</span>
+                    <span style={{ fontWeight: 700, color: "#374151" }}>{c.account_id ? "Member" : fallbackDisplayName(c.id, lang)}</span>
                     {c.leader_slug && (
                       <span style={{ padding: "2px 8px", borderRadius: 999, background: "#eef2f7", color: "#10233f", fontWeight: 600 }}>
                         {t("pkBacks").replace("{name}", sideName(c.leader_slug))}

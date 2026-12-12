@@ -11,7 +11,7 @@
 
 import { useState } from "react";
 import { useApp } from "@/lib/store";
-import { UserAvatar, GhostAvatar } from "./Avatar";
+import { UserAvatar } from "./Avatar";
 
 export default function RebuttalThread({
   reasonId, parentStance,
@@ -41,12 +41,12 @@ export default function RebuttalThread({
     <div style={{ marginTop: 10, borderTop: "1px dashed #e5e7eb", paddingTop: 8 }}>
       {list.map((r) => (
         <div key={r.id} style={{ display: "flex", gap: 8, marginBottom: 8, fontSize: 13 }}>
-          {r.anonymous ? <GhostAvatar size={20} /> : <UserAvatar name={r.author} size={20} />}
+          <UserAvatar name={r.author} size={20} verified={!r.anonymous} />
           <div style={{ minWidth: 0 }}>
             <span style={{ fontWeight: 700, marginRight: 6 }}>
               {r.kind === "support" ? t("supportKind") : t("rebuttalKind")}
             </span>
-            <span style={{ color: "#6b7280" }}>{r.anonymous ? t("anonLabel") : r.author}</span>
+            <span style={{ color: "#6b7280" }}>{r.author}</span>
             <span style={{ color: "#9ca3af" }}> · {new Date(r.createdAt).toLocaleDateString(lang === "zh-CN" || lang === "zh-TW" ? "zh-CN" : "en-US")}</span>
             <p style={{ margin: "2px 0 0", lineHeight: 1.5 }}>{r.text}</p>
           </div>

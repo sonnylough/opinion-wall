@@ -31,6 +31,7 @@ import {
   translateReason, moderateReason,
 } from "./supabase";
 import { getDeviceHash, loadLang, saveLang, getDisplayName, setDisplayName, clearSupabaseSession } from "./device";
+import { randomDisplayName, fallbackDisplayName } from "./names";
 import { collapseFor, isDisposableEmail } from "./moderation";
 import type { CollapseLabel } from "./moderation";
 
@@ -785,7 +786,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           text: r.text as string,
           author: r.account_id
             ? (user && r.account_id === user.id ? user.name : "Member")
-            : "Anonymous",
+            : ((r as { display_name?: string | null }).display_name
+              || fallbackDisplayName(r.id as string, lang)),
           anonymous: !r.account_id,
           createdAt: new Date(r.created_at as string).getTime(),
         }));
@@ -831,15 +833,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       const mapped: Post[] = list.map((r) => {
         const m = endorseMap[r.id as string] ?? { likes: 0, dislikes: 0, myVote: 0 as 0 | 1 | -1 };
-        // Anonymous author label (Li, 2026-12-08): no device tail —
-// just "Anonymous". A display name typed in the composer is shown
-// on this device's own posts only (device-local, see lib/device.ts).
+        // Author name (Li, 2026-12-11): never "Anonymous". The stored
+        // display_name (typed in the composer or auto-generated at post
+        // time, migration 0025) is shown to everyone; legacy rows
+        // without one get a stable generated name from the post id.
         const anonAuthor = (() => {
+          const stored = (r as { display_name?: string | null }).display_name;
+          if (stored) return stored;
           if (!r.account_id && r.device_hash === deviceHash) {
             const mine = getDisplayName();
             if (mine) return mine;
           }
-          return "Anonymous";
+          return fallbackDisplayName(r.id as string, (r.original_lang as string) || lang);
         })();
         return {
           id: r.id as string,
@@ -1003,6 +1008,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // and the English page mistranslated it. Falls back to the UI
     // language when the AI is unavailable or did not detect one.
     const originalLang = (!ai.unavailable && ai.detected_lang) ? ai.detected_lang : lang;
+    // Author name (Li, 2026-12-11): an anonymous post always carries a
+    // name — the one typed in the composer, else this device's saved
+    // name, else a fresh generated one matched to the post's language.
+    // It is stored server-side (migration 0025) and shown to everyone;
+    // "Anonymous" never appears as an author.
+    const effectiveDisplayName = user
+      ? null
+      : (opts?.displayName?.trim() || getDisplayName() || randomDisplayName(originalLang));
     const res = await postReason({
       leaderSlug: leader.slug,
       stance,
@@ -1014,6 +1027,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       rebuttingId: opts?.rebuttingId ?? null,
       collapseLabel,
       dimensions: finalDims,
+      displayName: effectiveDisplayName,
     });
     if (!res.ok) return { ok: false, error: res.error };
     if (res.data?.error) {
@@ -1031,12 +1045,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     const id = res.data?.id as string | undefined;
     if (id) {
-      // Anonymous display name is device-local (see lib/device.ts): save
-      // it so this device's own posts keep showing it after a reload.
-      if (!user && opts?.displayName?.trim()) setDisplayName(opts.displayName.trim());
+      // Remember this device's author name so its posts keep one
+      // identity (a name typed in the composer overrides the saved one).
+      if (!user && effectiveDisplayName) setDisplayName(effectiveDisplayName);
       const post: Post = {
         id, leaderSlug: leader.slug, stance, text: trimmed,
-        author: user ? user.name : (opts?.displayName?.trim() || "Anonymous"),
+        author: user ? user.name : (effectiveDisplayName || randomDisplayName(originalLang)),
         anonymous: !user, likes: 0, dislikes: 0, myVote: 0,
         createdAt: Date.now(),
         sourceUrl: sourceUrl?.trim() || undefined,
@@ -1175,18 +1189,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const screen = collapseFor(trimmed, false);
     if (screen.level === "block") return screen.message || "Blocked.";
     if (!supabase) return BACKEND_NOT_CONFIGURED;
-    const res = await rpcAddRebuttal(reasonId, kind, trimmed, getDeviceHash());
+    // Same author-name rule as posts (Li, 2026-12-11): never "Anonymous".
+    const effectiveDisplayName = user
+      ? null
+      : (getDisplayName() || randomDisplayName(lang));
+    const res = await rpcAddRebuttal(reasonId, kind, trimmed, getDeviceHash(), effectiveDisplayName);
     if (!res.ok) return res.error;
     if (res.data?.error) return res.data.error;
     if (res.data?.id) {
+      if (!user && effectiveDisplayName) setDisplayName(effectiveDisplayName);
       setRebuttals((prev) => [...prev, {
         id: res.data.id as string, reasonId, kind, text: trimmed,
-        author: user ? user.name : "Anonymous",
+        author: user ? user.name : (effectiveDisplayName || randomDisplayName(lang)),
         anonymous: !user, createdAt: Date.now(),
       }]);
     }
     return null;
-  }, [user]);
+  }, [user, lang]);
 
   const reportPost = useCallback(async (reasonId: string, reason: string): Promise<string | null> => {
     if (!supabase) return BACKEND_NOT_CONFIGURED;

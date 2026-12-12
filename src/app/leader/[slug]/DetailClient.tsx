@@ -18,7 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Leader, gradeFromVotes, shareFromVotes, scoreFromVotes, subdivisionOf, subdivName } from "@/data/leaders";
 import { useApp, countryName, titleName, votesFromPosts, dimVotesFromPosts } from "@/lib/store";
 import { removeLeader, translateRole } from "@/lib/supabase";
-import { LeaderPhoto, UserAvatar, GhostAvatar, FlagImg, DirectFlagImg, GRADE_COLOR } from "@/components/Avatar";
+import { LeaderPhoto, UserAvatar, FlagImg, DirectFlagImg, GRADE_COLOR } from "@/components/Avatar";
 import LeaderName from "@/components/LeaderName";
 import PostComposer, { RebuttalTarget } from "@/components/PostComposer";
 import PostEditForm from "@/components/PostEditForm";
@@ -358,7 +358,7 @@ export default function DetailClient({ leader }: { leader: Leader }) {
         </div>
       )}
       <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
-        {p.anonymous ? <GhostAvatar size={24} /> : <UserAvatar name={p.author} size={24} />}
+        <UserAvatar name={p.author} size={24} verified={!p.anonymous} />
         <span style={{ fontWeight: 600, fontSize: 13 }}>{p.author}</span>
         {p.editedAt ? <span style={{ fontSize: 11, color: "#9ca3af" }}>· {t("editedLabel")}</span> : null}
         <span style={{ fontSize: 12, color: "#9ca3af", marginLeft: "auto" }}>

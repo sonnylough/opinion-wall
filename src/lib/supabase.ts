@@ -97,7 +97,10 @@ export function logRegistration(deviceHash: string, email: string) {
   });
 }
 
-/** Post a reason. Server enforces uniqueness, length limits, ad token. */
+/** Post a reason. Server enforces uniqueness, length limits, ad token.
+ * displayName (Li, 2026-12-11) is the anonymous author's name — typed
+ * or auto-generated client-side, stored server-side (migration 0025)
+ * and shown to everyone; "Anonymous" never appears as an author. */
 export function postReason(args: {
   leaderSlug: string;
   stance: "positive" | "negative";
@@ -109,6 +112,7 @@ export function postReason(args: {
   rebuttingId?: string | null;
   collapseLabel?: string | null;
   dimensions?: string[];
+  displayName?: string | null;
 }) {
   return callRpc<{ id?: string; collapsed?: boolean; collapse_label?: string | null; needs_source?: boolean; error?: string }>("post_reason", {
     p_leader_slug: args.leaderSlug,
@@ -121,6 +125,7 @@ export function postReason(args: {
     p_rebutting_id: args.rebuttingId ?? null,
     p_collapse_label: args.collapseLabel ?? null,
     p_dimensions: args.dimensions ?? null,
+    p_display_name: args.displayName ?? null,
   });
 }
 
@@ -170,12 +175,14 @@ export function addRebuttal(
   kind: "support" | "rebuttal",
   text: string,
   deviceHash: string,
+  displayName?: string | null,
 ) {
   return callRpc<{ id?: string; error?: string }>("add_rebuttal", {
     p_reason_id: reasonId,
     p_kind: kind,
     p_text: text,
     p_device_hash: deviceHash,
+    p_display_name: displayName ?? null,
   });
 }
 

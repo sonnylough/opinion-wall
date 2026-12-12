@@ -1,6 +1,7 @@
 // Opinion Wall — avatar: NO user uploads, ever.
 // Registered: 28px Morandi initial circle + green verified check.
-// Anonymous: light-gray ghost icon + "Anonymous".
+// Guest poster (Li, 2026-12-11): same initial circle with their
+// display name, no check — "Anonymous" never appears as an author.
 // Leader photos: Wikimedia 250px thumb with initials fallback on error.
 
 "use client";
@@ -21,7 +22,7 @@ export function initialOf(name: string, lang: string): string {
   return first || "?";
 }
 
-export function UserAvatar({ name, size = 28 }: { name: string; size?: number }) {
+export function UserAvatar({ name, size = 28, verified = true }: { name: string; size?: number; verified?: boolean }) {
   return (
     <span style={{ position: "relative", display: "inline-block", width: size, height: size }}>
       <span
@@ -34,32 +35,19 @@ export function UserAvatar({ name, size = 28 }: { name: string; size?: number })
       >
         {initialOf(name, "en")}
       </span>
-      <span
-        style={{
-          position: "absolute", right: -2, bottom: -2, width: Math.round(size * 0.45),
-          height: Math.round(size * 0.45), borderRadius: "50%", background: "#22c55e",
-          color: "#fff", fontSize: Math.round(size * 0.32), display: "flex",
-          alignItems: "center", justifyContent: "center", border: "2px solid #fff",
-        }}
-        title="Verified account"
-      >
-        ✓
-      </span>
-    </span>
-  );
-}
-
-export function GhostAvatar({ size = 28 }: { size?: number }) {
-  return (
-    <span
-      style={{
-        display: "inline-flex", alignItems: "center", justifyContent: "center",
-        width: size, height: size, borderRadius: "50%", background: "#e5e7eb",
-        color: "#9ca3af", fontSize: Math.round(size * 0.55),
-      }}
-      title="Anonymous"
-    >
-      👻
+      {verified && (
+        <span
+          style={{
+            position: "absolute", right: -2, bottom: -2, width: Math.round(size * 0.45),
+            height: Math.round(size * 0.45), borderRadius: "50%", background: "#22c55e",
+            color: "#fff", fontSize: Math.round(size * 0.32), display: "flex",
+            alignItems: "center", justifyContent: "center", border: "2px solid #fff",
+          }}
+          title="Verified account"
+        >
+          ✓
+        </span>
+      )}
     </span>
   );
 }

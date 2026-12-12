@@ -6,11 +6,13 @@
 //               Random per-browser id used for anonymous posting limits,
 //               ad-watch sessions, reports and the 2-registrations-per-day
 //               rule. It is NOT an account and NOT a login.
-//               displayName is the optional name an anonymous poster types
-//               in the composer; it is shown on that device's own posts
-//               only (other devices still see "Anonymous") because
-//               the reasons table has no display-name column to store it
-//               in — a future migration can make it public.
+//               displayName is the author name an anonymous poster uses
+//               (typed in the composer or auto-generated, Li 2026-12-11).
+//               It is stored server-side on each post
+//               (reasons.display_name, migration 0025) and shown to
+//               everyone; the copy here just remembers this device's
+//               name so its posts keep one identity. "Anonymous" never
+//               appears as an author.
 //   ow_lang   : the UI language code (e.g. "en", "zh-CN").
 // No accounts, posts, votes or tokens are ever stored locally.
 
