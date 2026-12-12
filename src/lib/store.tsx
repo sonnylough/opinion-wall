@@ -31,7 +31,7 @@ import {
   translateReason, moderateReason,
 } from "./supabase";
 import { getDeviceHash, loadLang, saveLang, getDisplayName, setDisplayName, clearSupabaseSession } from "./device";
-import { randomDisplayName, fallbackDisplayName, nameLangForText } from "./names";
+import { randomDisplayName, fallbackDisplayName, nameLangForText, nameFitsText } from "./names";
 import { collapseFor, isDisposableEmail } from "./moderation";
 import type { CollapseLabel } from "./moderation";
 
@@ -788,8 +788,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           text: r.text as string,
           author: r.account_id
             ? (user && r.account_id === user.id ? user.name : fallbackDisplayName(r.account_id as string, nameLangForText(r.text as string)))
-            : ((r as { display_name?: string | null }).display_name
-              || fallbackDisplayName(r.id as string, lang)),
+            : (() => {
+                const stored = (r as { display_name?: string | null }).display_name;
+                if (stored && nameFitsText(stored, r.text as string)) return stored;
+                return fallbackDisplayName(r.id as string, nameLangForText(r.text as string));
+              })(),
           anonymous: !r.account_id,
           createdAt: new Date(r.created_at as string).getTime(),
         }));
@@ -841,10 +844,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         // without one get a stable generated name from the post id.
         const anonAuthor = (() => {
           const stored = (r as { display_name?: string | null }).display_name;
-          if (stored) return stored;
+          // Stored name must fit the post's language script — a Chinese
+          // post signed with an English name looks fake (Li, 2026-12-11);
+          // substitute a generated fitting name for display.
+          if (stored && nameFitsText(stored, r.text as string)) return stored;
+          if (stored) return fallbackDisplayName(r.id as string, nameLangForText(r.text as string));
           if (!r.account_id && r.device_hash === deviceHash) {
             const mine = getDisplayName();
-            if (mine) return mine;
+            if (mine && nameFitsText(mine, r.text as string)) return mine;
           }
           return fallbackDisplayName(r.id as string, (r.original_lang as string) || lang);
         })();

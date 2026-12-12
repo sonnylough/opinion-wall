@@ -98,3 +98,24 @@ export function nameLangForText(text: string): string {
   if (/[\u0370-\u03ff]/.test(text)) return "el";
   return "en";
 }
+
+/** Does this author name's script fit the post text's script? A Chinese
+ * post signed "Sandra Thomas" looks fake (Li, 2026-12-11) — when the
+ * stored name's script family differs from the text's, the display
+ * layer substitutes a generated fitting name. Kanji/kana/hangul count
+ * as one family so Japanese names on Japanese posts always fit. */
+export function nameFitsText(name: string, text: string): boolean {
+  const fam = (t: string): string => {
+    if (/[\u3040-\u30ff\uac00-\ud7a3\u4e00-\u9fff]/.test(t)) return "cjk";
+    if (/[\u0400-\u04ff]/.test(t)) return "cyrillic";
+    if (/[\u0600-\u06ff]/.test(t)) return "arabic";
+    if (/[\u0590-\u05ff]/.test(t)) return "hebrew";
+    if (/[\u0900-\u097f]/.test(t)) return "devanagari";
+    if (/[\u0b80-\u0bff]/.test(t)) return "tamil";
+    if (/[\u0e00-\u0e7f]/.test(t)) return "thai";
+    if (/[\u0980-\u09ff]/.test(t)) return "bengali";
+    if (/[\u0370-\u03ff]/.test(t)) return "greek";
+    return "latin";
+  };
+  return fam(name) === fam(text);
+}
