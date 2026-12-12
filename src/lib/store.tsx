@@ -738,7 +738,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // WHOLE query (42501) and the wall shows 0 posts to every logged-out
       // visitor — while the posts sit in the DB as published. Display
       // names are resolved below from the local session instead (own
-      // posts show your name, everyone else's shows "Member" — the embed
+      // posts show your name; other members show a stable generated
+      // English name from their account id (Li, 2026-12-11: no "Member"
+      // as an author name, same rule as no "Anonymous") — the embed
       // never resolved other users' names anyway, accounts RLS is
       // self-read only). Same for the rebuttals query below.
       const { data: reasons, error: reasonsError } = await supabase
@@ -785,7 +787,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           kind: r.kind as "support" | "rebuttal",
           text: r.text as string,
           author: r.account_id
-            ? (user && r.account_id === user.id ? user.name : "Member")
+            ? (user && r.account_id === user.id ? user.name : fallbackDisplayName(r.account_id as string, "en"))
             : ((r as { display_name?: string | null }).display_name
               || fallbackDisplayName(r.id as string, lang)),
           anonymous: !r.account_id,
@@ -852,7 +854,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           stance: r.stance as "positive" | "negative",
           text: r.text as string,
           author: r.account_id
-            ? (user && r.account_id === user.id ? user.name : "Member")
+            ? (user && r.account_id === user.id ? user.name : fallbackDisplayName(r.account_id as string, "en"))
             : anonAuthor,
           anonymous: !r.account_id,
           likes: m.likes,
